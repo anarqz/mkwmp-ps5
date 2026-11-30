@@ -65,9 +65,36 @@ with about 6 GB of free RAM and 70 GB of free disk space (the package is built b
 the game, **version 1.8.0**, as a single `.nup` file. The three builders produce exactly the same package from the same
 `.nup`, byte for byte.
 
-Translating the shaders needs NVIDIA's SM86 instruction specification (`instructions.json`), which cannot be
-redistributed: on Linux and Windows it is generated from `nvdisasm` (`port/sm86/spec/spec.py`); on macOS, point the
-builder to one made on another computer.
+Nothing else to install: no compiler, no Docker, no NVIDIA driver or SDK. The only extra download is the one
+described below, made by the builder itself the first time.
+
+### NVIDIA's SM86 specification, built automatically (builder 1.1.0)
+
+Translating the game's shaders needs NVIDIA's description of its GPU instructions (SM86, `instructions.json`). It
+cannot be shipped with the builder, so the builder makes it on your computer the first time it needs it:
+
+1. It explains what it is about to do and downloads NVIDIA's own tools, `nvdisasm` and `ptxas`, from NVIDIA's servers
+   (the CUDA 12.8 redistributable packages: about 120 MB on Windows, about 80 MB on Linux and macOS), with a progress
+   bar. Each download is checked against a fixed SHA-256 and retried if it arrives damaged.
+2. It runs them once (about a minute) with a small helper that ships ready-built with the builder (`port/sm86/spec`
+   explains how the specification is read), so no C compiler is needed.
+3. It keeps the result and the tools in your user data folder (`PortWorldPS5Builder/sm86`): later builds reuse them.
+
+On **macOS**, NVIDIA does not publish `nvdisasm` for Macs. The builder runs NVIDIA's tools for Linux (arm64) inside a
+minimal, invisible Linux that it starts for a few seconds with macOS's own virtualization framework (Apple silicon;
+nothing to install, no Docker). The result is identical, byte for byte, to the one made on Linux. The pieces of that
+Linux (an Ubuntu 24.04 arm64 kernel, BusyBox and glibc) and their exact versions are listed in the builder's
+`THIRD_PARTY_NOTICES.txt` and `tools/sm86/ORIGEN.txt`.
+
+You can still give the builder a ready-made `instructions.json` ("SM86 specification" field, or `--sm86-spec`), and
+the Windows and Linux builders can save theirs for another computer (`--solo-sm86 FOLDER`, or the button in the
+window): useful for an Intel Mac, where the builder cannot make it.
+
+### Builder version
+
+The builder has its own version, separate from Port World's: the window shows both ("Compilador de FPKG 1.1.0 · compila Port
+World 0.78"). The builder changes when the tool changes; Port World's version is the port's. If a build is cut short
+(for example, a power cut), the next one checks what was already compiled and redoes anything incomplete.
 
 ## How to install
 
