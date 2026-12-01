@@ -416,6 +416,20 @@ void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
 int plat_clipboard_set(const char *utf8) { return (void)utf8, 0; }
 int plat_open_folder(const char *path) { return (void)path, 0; }
 
+// (Port World) an address in the console's browser, through the system service's launcher (libSceSystemService, as
+// PS4 homebrew calls it). Weak: with a payload SDK that has no stub the title still links, and the call answers 0 (the
+// caller shows the address instead). A mod's sign-in on 127.0.0.1 (Nextendo's) then reaches the title itself.
+// TODO(console): confirm it opens the browser, and that the title keeps running behind it.
+// Strong: a weak reference does not keep libSceSystemService under --as-needed, and link_title.sh binds the rest to 0.
+int sceSystemServiceLaunchWebBrowser(const char *uri, void *param);
+
+int plat_open_url(const char *url) {
+    if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
+    int r = sceSystemServiceLaunchWebBrowser(url, NULL);
+    if (r) rt_logf("ps5: the browser did not open (%#x)\n", (unsigned)r);
+    return r == 0;
+}
+
 #include <ps5platform/kernel.h>
 int plat_os_version(char *out, size_t cap) {   // the console's system software, as its settings show it
     struct ps5_kernel_sw_version v = {.size = sizeof v};

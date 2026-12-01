@@ -20,6 +20,7 @@
 #include <pthread.h>
 #include <pthread_np.h>
 #include <execinfo.h>
+#include <setjmp.h>   // (Port World) plat_guard_run
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -2047,6 +2048,11 @@ static uintptr_t code_lo, code_hi;   // the executable's code (ps5_exe_code), re
 #define UC_SP(u) PS5_UC_SP(u)
 #define UC_ERR(u) PS5_UC_ERR(u)
 
+// (Port World) plat_guard_run (platform.h), as anarqz/mkw-recomp's linux_mem.c: the thread's innermost guard and the
+// fault it took; fault_handler jumps back to it once every memory hook above has declined the fault.
+static _Thread_local sigjmp_buf *guard_jb;
+static _Thread_local PlatCrash guard_why;
+
 static void fault_handler(int sig, siginfo_t *si, void *uc) {
     ucontext_t *u = uc;
     uint64_t addr = (uint64_t)(uintptr_t)si->si_addr;
@@ -2085,6 +2091,16 @@ static void fault_handler(int sig, siginfo_t *si, void *uc) {
     if (mem && fault_hook && fault_hook(addr)) return;
     uintptr_t rip = (uintptr_t)UC_PC(u), exe = (uintptr_t)__ehdr_start;
     int ours = rip >= code_lo && rip < code_hi, readable = plat_mem_readable(rip, 1);
+    if (guard_jb && sig != SIGABRT) {   // (Port World) inside plat_guard_run: the guarded call ends here, the game goes on
+        sigjmp_buf *jb = guard_jb;
+        // a built-in plugin is part of the title: "mkw" as the runtime's own code, "no module" for a wild jump
+        guard_why = (PlatCrash){sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
+                                : sig == SIGILL ? "illegal instruction" : "arithmetic exception",
+                                (uint32_t)sig, rip, ours ? rip - exe : rip, -1, 0, ours ? "mkw" : "no module", 0};
+        if (mem) guard_why.access = (err & 16) ? 8 : (err & 2) ? 1 : 0, guard_why.addr = addr;
+        guard_jb = NULL;
+        siglongjmp(*jb, 1);   // off the signal stack, with the signal mask of the guard
+    }
     if (crash_fn && (ours || !readable)) {   // the title (runtime and game code are one executable) or a wild jump
         if (mem) lazy_whose(addr);   // a lazy region, live or given back: whose
         PlatCrash c = {sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
@@ -2138,6 +2154,21 @@ static void fault_install_once(void) {
 static void fault_install(void) {   // once, and every caller returns after it is in place
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, fault_install_once);
+}
+
+int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {   // (Port World) platform.h
+    sigjmp_buf jb;
+    sigjmp_buf *outer = guard_jb;
+    fault_install();
+    if (sigsetjmp(jb, 1)) {
+        guard_jb = outer;
+        if (why) *why = guard_why;
+        return 0;
+    }
+    guard_jb = &jb;
+    fn(arg);
+    guard_jb = outer;
+    return 1;
 }
 
 void plat_mem_lazy_hook(int (*fn)(uint64_t addr)) {

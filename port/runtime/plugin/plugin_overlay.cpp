@@ -2,6 +2,7 @@
 // overlay frame (ui/menu/menu.cpp) on the present thread. Drawn on ImGui's background list: under the menu, the number
 // pad and the notices, which the player must always reach.
 #include <atomic>
+#include <stddef.h>   // (Port World) offsetof
 #include <stdint.h>
 
 #include "imgui.h"
@@ -34,6 +35,25 @@ extern "C" void plugin_overlay_show(MkwOverlayFn fn, int on) {
         if (g_draws[i].fn == fn && g_draws[i].shown.exchange(on != 0) != (on != 0)) g_shown.fetch_add(on ? 1 : -1);
 }
 
+// (Port World) plugin.h: no textures of a plugin's yet (anarqz/mkw-recomp uploads them in the present's command buffer)
+extern "C" uint32_t plugin_texture_create(int w, int h, const uint8_t *rgba, int row_bytes, int flags) {
+    (void)w, (void)h, (void)rgba, (void)row_bytes, (void)flags;
+    return 0;
+}
+extern "C" int plugin_texture_update(uint32_t handle, const uint8_t *rgba, int row_bytes) {
+    (void)handle, (void)rgba, (void)row_bytes;
+    return 0;
+}
+extern "C" void plugin_texture_destroy(uint32_t handle) { (void)handle; }
+// (Port World) ui/overlay/overlay.h: no texture of a plugin's, and no copy of the game's picture for the overlay's Game
+// tile yet (anarqz/mkw-recomp blits it in the present): 0, which the overlay draws as a plain tile
+extern "C" uint64_t plugins_overlay_texture_id(uint32_t handle) { return (void)handle, 0; }
+extern "C" uint64_t plugins_overlay_picture_id(uint32_t *w, uint32_t *h) {
+    if (w) *w = 0;
+    if (h) *h = 0;
+    return 0;
+}
+
 extern "C" int plugins_overlay_wanted(void) { return g_shown.load(std::memory_order_relaxed) > 0; }
 
 static ImDrawList *g_dl;
@@ -53,7 +73,10 @@ static void ov_text_size(const char *utf8, float *w, float *h) {
 extern "C" void plugins_overlay_draw(float width, float height, float scale) {
     if (!plugins_overlay_wanted()) return;
     g_dl = ImGui::GetBackgroundDrawList();
-    MkwOverlay o = {sizeof(MkwOverlay), width, height, scale, ImGui::GetTextLineHeight(), ov_rect, ov_text, ov_text_size};
+    // (Port World) version 1's size: the header has version 5's fields (triangles, events...), which this runtime does
+    // not fill yet; a plugin reads a field only when the size covers it
+    MkwOverlay o = {(uint32_t)offsetof(MkwOverlay, flags), width, height, scale, ImGui::GetTextLineHeight(), ov_rect,
+                    ov_text, ov_text_size};
     for (int i = 0, n = g_n.load(); i < n; i++)
         if (g_draws[i].shown.load(std::memory_order_relaxed)) g_draws[i].fn(&o, g_draws[i].user);
 }

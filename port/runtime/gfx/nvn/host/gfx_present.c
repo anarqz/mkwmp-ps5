@@ -23,6 +23,7 @@
 #include "hacks.h"
 #include "host.h"
 #include "nvn_api.h"
+#include "plugin/plugin.h"   // (Port World) plugins_exit
 #include "ui/menu/menu.h"
 #include "vk.h"
 #include "platform/platform.h"
@@ -75,6 +76,7 @@ void gfx_menu_focus(int open) {
 // done.
 void gfx_window_closed(void) {
     rt_log("gfx: window closed; exiting");
+    plugins_exit();   // (Port World) the plugins' on_exit (mkw_plugin.h)
     fs_save_flush();
     vk_pipeline_save();
     prof_write();   // plat_exit runs no atexit handlers

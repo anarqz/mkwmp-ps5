@@ -18,6 +18,8 @@
 extern "C" {
 #include "cfg.h"
 #include "fs.h"
+#include "gfx.h"
+#include "hacks.h"   // (Port World, the recorder's merge) hacks_locked
 #include "input.h"
 #include "input_map.h"
 #include "platform/platform.h"
@@ -104,6 +106,12 @@ const char *settings_present_name(const char *mode) {
 }
 
 // ---- the tabs
+// Turbo, its speed, Same randomness and Freeze greyed out while a plugin locks the hacks (core/hacks/lock.c: the
+// player is online)
+static void locked_next(void) {
+    if (hacks_locked()) opt_disable_next(UI_MENU_HACKS_LOCKED);
+}
+
 #ifndef __PROSPERO__
 // The window and the picture's shape on it.
 static void tab_screen(float scale) {
@@ -449,6 +457,10 @@ static void tab_advanced(float scale) {
     // Port World: no "Open log folder" nor "Copy system info" (a desktop's folder and clipboard)
     bool ask = opt_button("##reset", UI_MENU_RESET, UI_MENU_RESET_DESC);
     opt_end();
+    if (opt_sinking()) {   // a plugin's page asks the player itself, then settings_confirm_reset
+        if (ask) opt_sink_refuse();
+        return;
+    }
     if (ask) ImGui::OpenPopup("##reset_confirm");   // at the level BeginPopupModal looks it up
 
     // the confirmation, over the menu; Cancel has the cursor first
@@ -489,19 +501,24 @@ static void tab_hacks(float scale) {
     {
         static const char *const vals[] = {"off", "on"};
         const char *names[2] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_ON)};
+        locked_next();   // (Port World) as the other turbo row
         opt_choice_list("PW_TURBO", UI_MENU_TURBO, vals, names, 2, UI_MENU_TURBO_DESC_PS5);
     }
 #else
     static const UiTextId turbo[] = {UI_MENU_OFF, UI_MENU_TURBO_HOLD, UI_MENU_TURBO_TOGGLE, UI_MENU_ON};
+    locked_next();
     opt_choice("PW_TURBO", UI_MENU_TURBO, turbo, 4, UI_MENU_TURBO_DESC);
 #endif
+    locked_next();
     opt_slider("PW_TURBO_SPEED", UI_MENU_TURBO_SPEED, 2, 8, UI_MENU_TURBO_SPEED_DESC, 1, "x%.0f");
     opt_toggle("PW_SKIP_MOVIES", UI_MENU_SKIP_MOVIES, UI_MENU_SKIP_MOVIES_DESC);
+    locked_next();
     row_set_or_not("PW_SEED", UI_MENU_SEED, UI_MENU_SEED_DESC, "1");
     opt_toggle("PW_UNLOCK_ALL", UI_MENU_UNLOCK_ALL, UI_MENU_UNLOCK_ALL_DESC);
     static const UiTextId quick[] = {UI_MENU_OFF, UI_MENU_QUICK_RACE_TT, UI_MENU_QUICK_RACE_GP, UI_MENU_QUICK_RACE_FREE};
     opt_choice("PW_QUICK_RACE", UI_MENU_QUICK_RACE, quick, 4, UI_MENU_QUICK_RACE_DESC);
 #ifndef __PROSPERO__   // (Port World) removed on the PS5: F3 / F4 of a keyboard
+    locked_next();
     opt_toggle("PW_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC);
 #endif
     opt_toggle("PW_CLASSIC_GP", UI_MENU_CLASSIC_GP, UI_MENU_CLASSIC_GP_DESC);
@@ -661,3 +678,29 @@ void settings_tabs_done(void) {
     if (g_tab != TAB_ADVANCED) g_modal = false;
 #endif
 }
+
+// ---- the core tabs replayed into a recorder (plugin API 6: plugin/plugin_overlay.cpp)
+int settings_tab_count(void) { return TAB_COUNT; }
+
+const char *settings_tab_name(int tab) { return tab >= 0 && tab < TAB_COUNT ? menu_text(kTabNames[tab]) : nullptr; }
+
+int settings_tab_record(int tab, OptSink *sink) {
+    if (tab < 0 || tab >= TAB_COUNT || opt_sinking()) return -1;
+    if (tab >= SETTINGS_TAB_DIM) sink->flags |= MKW_SETF_DIM;   // drawn dim in the menu's tab bar
+    opt_sink_begin(sink);
+    switch (tab) {
+#ifndef __PROSPERO__   // (Port World) the PS5 has no Screen, Sound or Advanced page (settings_tabs.h)
+    case TAB_SCREEN: tab_screen(1); break;
+    case TAB_SOUND: tab_sound(1); break;
+    case TAB_ADVANCED: tab_advanced(1); break;
+#endif
+    case TAB_GRAPHICS: tab_graphics(1); break;
+    case TAB_CONTROLS: tab_controls(1); break;
+    case TAB_GENERAL: tab_general(1); break;
+    case TAB_HACKS: tab_hacks(1); break;
+    }
+    opt_sink_end();
+    return 0;
+}
+
+void settings_confirm_reset(void) { reset_all(); }

@@ -514,6 +514,22 @@ int input_pad_label(int pad_id) {
     return (int)plat_cas32(&pad_labels[pad_id - PAD_SOUTH], 0, 0);
 }
 
+// (Port World) input.h: player 1's controller as the game would read it, for the native overlay (ui/overlay), as
+// anarqz/mkw-recomp's input.c (native-ui, 1e8bfb49)
+int input_pad_state(uint64_t *buttons, int32_t sticks[4], int *guide) {
+    uint64_t b = 0;
+    int32_t sl[2] = {0, 0}, sr[2] = {0, 0};
+    plat_mutex_lock(&lock);
+    if (!state) start();
+    if (state > 0) binds_refresh();
+    int ok = state == 1 && pad_read(&b, sl, sr);
+    *guide = ok && pad && SDL_GamepadConnected(pad) && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_GUIDE);
+    plat_mutex_unlock(&lock);
+    *buttons = b;
+    sticks[0] = sl[0], sticks[1] = sl[1], sticks[2] = sr[0], sticks[3] = sr[1];
+    return ok;
+}
+
 void input_map_snapshot(InputMap *m) {
     plat_mutex_lock(&lock);
     if (!state) start();

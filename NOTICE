@@ -25,6 +25,8 @@ MIT License (text below):
   - NVN headers                         Copyright (c) 2020 h1k421               (port/runtime/gfx/nvn/procs/nvn.h)
   - musl                                Copyright (c) 2005-2020 Rich Felker and contributors
   - AMD display-library declarations    Copyright (c) 2016 - 2022 Advanced Micro Devices, Inc.
+  - mkw-recomp native UI (anarqz fork)  Copyright (c) 2026 Alexandre Moraes; parts ported from MKWMP and released
+                                        under MIT by its author               (port/runtime/ui/kit, runtime/plugin)
 
 zlib License:
   - deko3d                              Copyright (C) 2018-2020 fincs        (full notice in port/runtime/gfx/nvn/tex/nvn_tex.c)
@@ -35,7 +37,8 @@ GPL-3.0-or-later (COPYING):
   - PS5_MihawkGen                       Copyright (C) 2026 Mihawk          (port/runtime/third_party/mihawkgen)
 
 Third-party code in its own folder keeps its own license file there: Dear ImGui, bc7enc, nxformat, MihawkGen,
-AMD FidelityFX, Roboto, nvsass-disassembler and DocumentSASS.
+AMD FidelityFX, Roboto, Nunito (SIL Open Font License 1.1: port/runtime/ui/fonts/LICENSE-Nunito.txt),
+nvsass-disassembler and DocumentSASS.
 
 Mario Kart World, Nintendo Switch and Nintendo Switch 2 are trademarks of Nintendo. PlayStation and PS5 are trademarks
 of Sony Interactive Entertainment. PortWorld-PS5 is not affiliated with or endorsed by either.

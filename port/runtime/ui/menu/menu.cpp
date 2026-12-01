@@ -39,6 +39,7 @@ extern "C" {
 #define PORTWORLD_VERSION "0.78"   // la de la release (29/11: 0.78, beta); subirla con cada versión publicada
 #include "ui_text.h"
 #include "plugin/plugin.h"
+#include "ui/overlay/overlay.h"   // (Port World) the native UI's overlay (anarqz/mkw-recomp's native-ui)
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void vk_queue_lock(void);
@@ -225,6 +226,7 @@ static int vk_up(const MenuTarget *t) {
 // Made again when the window height changes; the old texture goes after the queue is idle (CreateFontsTexture).
 static int fonts_up(float scale) {
     menu_look_fonts(scale);
+    overlay_fonts(scale);   // (Port World) ui/overlay: the native overlay's fonts into the same atlas
     vk_queue_lock();   // the upload submits on the queue and waits for it
     int ok = ImGui_ImplVulkan_CreateFontsTexture();
     vk_queue_unlock();
@@ -683,7 +685,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             settings_select(0);
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !menu_notice_shown() && !text_entry_up() && !plugins_overlay_wanted()) {
+        } else if (!g_perf_mode && !menu_notice_shown() && !text_entry_up() && !plugins_overlay_wanted() &&
+                   !overlay_wanted()) {   // (Port World) ui/overlay: the native overlay's toasts and its closing
             return 0;
         }
     }
@@ -741,10 +744,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ui_id_check("in-game menu");
     ImGui::NewFrame();
     plugins_overlay_draw((float)t->width, (float)t->height, scale);
-    if (open) layout_menu(t->width, t->height, scale);
+    // (Port World) ui/overlay: 1 when the native UI's overlay drew (the game's text entry included), in this menu's place
+    int native = overlay_frame(t, open);
+    if (!native && open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
     menu_notice_draw((float)t->width, scale);
-    text_entry_draw((float)t->width, (float)t->height, scale);
+    if (!native) text_entry_draw((float)t->width, (float)t->height, scale);   // the classic keypad
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;

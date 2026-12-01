@@ -193,6 +193,14 @@ void plat_crash_hook(void (*fn)(const PlatCrash *c)) {
     _set_invalid_parameter_handler(crt_invalid_parameter);
 }
 
+// (Port World) platform.h: unguarded on Windows for now. anarqz/mkw-recomp's guard there leaves the exception with an
+// assembly longjmp of its own (plat_jmp.h, for CET shadow stacks); the PS5 and Linux have theirs.
+int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {
+    (void)why;
+    fn(arg);
+    return 1;
+}
+
 // A fresh process gets a fresh layout: Windows places DLLs, heaps and thread stacks at random addresses. The parent
 // waits and exits with the child's code.
 void plat_reexec(void) {

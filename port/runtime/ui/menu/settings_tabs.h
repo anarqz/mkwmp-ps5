@@ -9,6 +9,12 @@ enum { TAB_GRAPHICS, TAB_CONTROLS, TAB_GENERAL, TAB_HACKS, TAB_COUNT };   // no 
 #else
 enum { TAB_SCREEN, TAB_GRAPHICS, TAB_SOUND, TAB_CONTROLS, TAB_GENERAL, TAB_ADVANCED, TAB_HACKS, TAB_COUNT };
 #endif
+// (Port World) the first of the testing tabs, drawn dim (the menu's tab bar, the native UI's Settings page)
+#ifdef __PROSPERO__
+#define SETTINGS_TAB_DIM TAB_HACKS
+#else
+#define SETTINGS_TAB_DIM TAB_ADVANCED
+#endif
 
 void settings_list_gpus(VkInstance inst);   // once: the Vulkan devices the Screen tab offers (PW_GPU_INDEX)
 void settings_select(int tab);              // that tab at the next layout
@@ -22,3 +28,11 @@ int settings_side_fire(void);              // A on one of them this frame (1 or 
 bool settings_in_page(void);               // the cursor is in a page's rows (the bottom buttons take no ImGui focus else)
 void settings_tabs_done(void);              // after the window's own B / Esc handling, each frame
 const char *settings_present_name(const char *mode);   // the menu's name of a PW_VK_PRESENT mode; NULL for another
+
+// Plugin API 6 (plugin/plugin_overlay.cpp): the core tabs (TAB_SCREEN..TAB_HACKS, not the mods') replayed into a
+// recorder (option_rows.h OptSink) instead of ImGui, the same code as the menu's pages. Present thread.
+struct OptSink;
+int settings_tab_count(void);
+const char *settings_tab_name(int tab);              // localised; NULL for a bad tab
+int settings_tab_record(int tab, OptSink *sink);     // 0 done, -1 a bad tab (or a pass is running)
+void settings_confirm_reset(void);                   // the Advanced tab's confirmed reset of every setting

@@ -45,7 +45,11 @@ static const char *const known[] = {
     "LOCALE", "MEMORY", "MENU_SHORTCUT", "MESH_COMPUTE", "MENU_LANG", "MENU_TEST",
     "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MEM_WATCH_SLOW", "MIRROR_GAP", "MODS", "MODS_ACK", "MODS_PLAYED", "MOTION",
     "MOUSE_SENS", "PLAYER",   // PLAYER: the launcher's choice (core/base/players.h), no row: Reset all leaves it
-    "ONE_PER_CORE", "OOM_COOLDOWN_MS", "OPERATION_MODE", "PAD_LAYOUT", "PERF_OVERLAY", "PERF_OVERLAY_TEST", "PERF_SLOW_MS", "PICTURE_FIT", "PLAYER_MODE", "PIPELINE_CACHE", "PIPE_AUTOSAVE_S", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_STALL", "PIPE_SYNC", "PIPE_TRACE", "POOL_SPILL", "PIPE_WAIT", "PRESSURE_SYNC", "PIPE_WORKERS",
+    "ONE_PER_CORE", "OOM_COOLDOWN_MS", "OPERATION_MODE",
+    "OVERLAY_GUARD",   // (Port World) 0: a mod's UI callback that faults ends the game where it faulted (plugin/ui_ext.c)
+    "UI",              // (Port World) native (default): the native UI's overlay as the in-game menu; classic: the old one
+    "UI_THEME", "UI_CONTRAST",   // (Port World) the native UI's look (ui/shell/shell_look.cpp), from the fork
+    "PAD_LAYOUT", "PERF_OVERLAY", "PERF_OVERLAY_TEST", "PERF_SLOW_MS", "PICTURE_FIT", "PLAYER_MODE", "PIPELINE_CACHE", "PIPE_AUTOSAVE_S", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_STALL", "PIPE_SYNC", "PIPE_TRACE", "POOL_SPILL", "PIPE_WAIT", "PRESSURE_SYNC", "PIPE_WORKERS",
     "DEPTH_CLEAR_ALL", "GPU_MEM_LIMIT_HEAP0", "GPU_MEM_LIMIT_HEAP1", "IMG_DEDICATED_KIB", "PS5_BIGCOMMIT", "PS5_BALLAST_MIB", "PS5_BALLAST_FREE_S", "FAIL_ALLOC", "PS5_INCOMP_PARK", "PS5_SWAP_BENCH_MIB", "PS5_SWAP", "PS5_SWAP_MIB", "PS5_SWAP_FREE_MIB", "PS5_SWAP_ONCE", "PS5_SWAP_AGE_S", "PS5_SWAP_SHM", "PS5_SWAP_PACKED", "PS5_SHM_PROBE", "PS5_ZPOOL_FLEX_MIB", "PS5_HEAP_PROFILE", "PS5_TEXHEAP_CENSUS", "PS5_HEAP_CENSUS", "PS5_REGION_CENSUS", "PS5_TEXFREE", "PS5_TEXFREE_TAIL", "PS5_TEXFREE_DISCARD", "PS5_TEXFREE_SWAP_S", "PS5_HEAPFREE", "COPY_SWEEP", "COPY_STORE", "COPY_COLD", "COPY_BYADDR", "COPY_NEVER_AGE", "SPIRV_TRIM", "GEN_RELEASE", "CMDMEM_PROBE", "LEDGER", "PIN_DEDUP", "PS5_MEM_PROBE", "PS5_RECLAIM", "PS5_UNIT_BLOCKS", "PS5_DISPLAY", "PS5_GPU_ACCESS", "PS5_HZ", "PS5_LOG_FSYNC_MS", "PS5_RESERVE_MB", "PS5_RADV_PIECES", "PS5_SPARE_MIB", "PS5_STACK_MB", "PS5_STATS_S", "PS5_STATS_SYNC", "PS5_TSC", "PS5_UNIT_TOP", "PS5_WRITE_WATCH", "PS5_ZERO_SCAN", "REPLAY_PAR", "REPLAY_PAR_DRAWS", "REPLAY_PAR_THREADS", "SEQ_WATCH", "SPARSE_MAX_DIM", "SPARSE_MIN_DIM", "TARGET_REAP", "WW_CHECK",   // (Port World) ours, kept through base updates
     "PROBE", "QUEUE_WAITS", "PROFILE", "PROFILE_CHAINS", "PROFILE_DIR", "PROFILE_FRAMES",
     "PROFILE_MAIN", "PROFILE_RENDER", "PUSH_SKIP", "PUSH_STAGE", "RDOC", "RDOC_DIR", "RDOC_DLL", "REEXEC", "ROMFS_RACE",
@@ -65,6 +69,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"GPU_INDEX", "display"}, {"UPSCALER", "display"}, {"HDR", "display"}, {"SHARPNESS", "display"}, {"PICTURE_FIT", "display"},
     {"DEVICE_PROFILE", "display"}, {"RESOLUTION", "display"}, {"ASPECT", "display"}, {"FPS", "display"}, {"FRAMEGEN", "display"}, {"VRR", "display"}, {"LOW_LATENCY", "display"},
     {"QUALITY", "graphics"}, {"ANISO", "graphics"}, {"TEX_QUALITY", "graphics"}, {"DETAIL_DISTANCE", "graphics"}, {"SHADOW_SIZE", "graphics"},
+    {"UI_THEME", "display"}, {"UI_CONTRAST", "display"},   // (Port World)
     {"MENU_LANG", "language"}, {"LANG", "language"}, {"OPERATION_MODE", "language"}, {"LAN", "language"}, {"LAN_PEERS", "language"},
     {"VOLUME", "audio"}, {"AUDIO_CHANNELS", "audio"}, {"BACKGROUND_MUTE", "audio"},
     {"MOTION", "input"}, {"RUMBLE_STRENGTH", "input"}, {"RUMBLE_CURVE", "input"}, {"RUMBLE_TRIGGERS", "input"},
@@ -130,6 +135,7 @@ static const CfgMeta metas[] = {
     {"DSU", "0", "0|1", LIVE}, {"DSU_SERVER", "127.0.0.1:26760", NULL, LIVE}, {"DSU_SLOT", "0", "0..3", LIVE},
     {"MENU_LANG", "", "en|ja|fr|de|it|es|nl|pt|pt-BR|ru|zh-Hans|zh-Hant|ko|es-419|ca|gl|eu|pl|tr|uk|th", LIVE}, {"UPDATE_CHECK", "1", "0|1", LIVE},
     {"START_SCREEN", "auto", "auto|always|skip", LIVE},   // ui/launcher/launcher.cpp console_start
+    {"UI_THEME", "light", "light|dark", LIVE}, {"UI_CONTRAST", "normal", "low|normal|high|higher", LIVE},   // (Port World) the native UI's look
     {"DISCORD", "0", "0|1", LIVE},   // Discord Rich Presence (core/presence): off by default, the player's friends see it
     {"MODS", "", NULL, RESTART},   // the Mods page's enabled mods, comma-separated in load order; not a menu row
     {"MODS_ACK", "0", "0|1", LIVE},   // the player ticked the Mods page's "I understand" once

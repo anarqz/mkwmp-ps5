@@ -289,6 +289,12 @@ typedef struct {
     uintptr_t ret;             // rip in no module: the word at rsp, the caller's return address after a wild call
 } PlatCrash;
 void plat_crash_hook(void (*fn)(const PlatCrash *c));
+// (Port World, from anarqz/mkw-recomp's platform.h) Runs fn(arg) on this thread and returns 1. If a fault of the
+// kinds above except a stack overflow happens inside it and no memory hook takes it, fn is abandoned where it faulted
+// and this returns 0 with the fault in *why: for a plugin's code that must not end the game (plugin/ui_ext.c,
+// ui/shell/registry.c). What fn held (locks, memory) stays held; nothing of the runtime's may be locked inside it.
+// Nests; the innermost one takes the fault. PS5 and Linux; on Windows fn runs unguarded for now.
+int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why);
 int plat_mem_read(uint64_t addr, void *out, size_t n);    // copies n bytes, 0 instead of faulting on unmapped memory
 int plat_mem_readable(uint64_t addr, uint64_t n);         // every page of [addr, addr + n) can be read; no fault
 void *plat_aligned_alloc(size_t size, size_t align);      // free with plat_aligned_free; NULL on failure
@@ -447,6 +453,9 @@ int plat_stderr_path(char *out, size_t cap);
 
 // ---- desktop: the in-game menu's "Copy system info" and "Open log folder"
 int plat_clipboard_set(const char *utf8);                 // replaces the clipboard's text; 1 on success
+// (Port World) an http(s) address in the system's browser (the PS5's own: the system service that opens it); 1 when
+// the system took it. The caller checked the address (plugin/ui_ext.c).
+int plat_open_url(const char *url);
 int plat_open_folder(const char *path);                   // shows the folder in the file manager; 1 on success
 // A desktop shortcut named name that starts exe with dir as its working directory, each system in its own way: a .lnk
 // made by the shell's IShellLink on Windows; a .desktop entry on the XDG desktop folder on Linux, executable and marked

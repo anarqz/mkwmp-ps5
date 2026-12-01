@@ -265,7 +265,15 @@ typedef enum {
     // the setup's copies found in the usual places (launcher.cpp found_copies): the list's title, the line while it
     // looks, and the kind of a loose copy
     UI_LAUNCH_FOUND, UI_LAUNCH_FOUND_SEARCHING, UI_LAUNCH_FOUND_FOLDER,
-    UI_MENU_LAST_ID = UI_LAUNCH_FOUND_FOLDER,
+    // (Port World) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
+    // native-ui at 1e8bfb49 with their translations
+    UI_PAGE_ABOUT, UI_HOME_GET_MODS, UI_SHELL_MOD_FAULT, UI_MODS_FILTER_NONE, UI_OVERLAY_GAME,
+    UI_OVERLAY_BACK_TO_GAME, UI_OVERLAY_IN_GAME, UI_OVERLAY_QUIT_BODY, UI_OVERLAY_MODS_NOTE, UI_OVERLAY_CLOSE_GAME,
+    UI_OVERLAY_QUIT_APP, UI_SHELL_URL_TITLE, UI_SHELL_URL_COPY,
+    // (Port World) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
+    // native-ui at 1e8bfb49 with their translations
+    UI_MENU_HACKS_LOCKED,
+    UI_MENU_LAST_ID = UI_MENU_HACKS_LOCKED,
     UI_TEXT_COUNT
 } UiTextId;
 
