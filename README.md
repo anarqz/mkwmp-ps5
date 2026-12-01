@@ -15,6 +15,13 @@ legally obtained copy. No keys, no firmware, no Sony SDK files.
 
 ## Where it stands (November 2026)
 
+> [!IMPORTANT]
+> **The 60 fps are real frames, on the most basic PS5.** Port World runs at this speed on the original PS5 (the "fat"
+> model) and on the Slim; I have not tried a PS5 Pro. It includes frame generation, but it is **off** by default and in
+> everything we show: the frame rate you see (about 56–60 fps while racing) comes from the game itself, with nothing made
+> up in between. On top of that, you can turn frame generation on in Port World's menu (*Performance → Frame
+> generation*: auto, 2x, 3x, 4x or 120 fps).
+
 **Version 0.78, beta.** In development since 3 November 2026 (about four weeks so far), with more than 550 test
 runs on the console.
 
@@ -43,22 +50,31 @@ We are working on all of them. What already works:
 - **Long sessions.** It is built and measured to stay stable for hours of play.
 - **Native on the console.** No emulation layer and no Linux: it runs as a regular PS5 title.
 
-## Goals
+## Goals and plans
 
-- Hours of play with no flicker, no hitches and no errors, 1:1 with the original at 60 fps.
-- Then, on top of that: higher resolutions, higher frame rates, frame generation, and local network play.
+First, stability: hours of play with no flicker, no hitches and no errors, 1:1 with the original at 60 fps. Gameplay is
+already almost perfect.
+
+Once it is stable and running well, these are planned:
+
+- **Online / network play.**
+- **Game version 1.9** support.
+- **Community mods**, such as the new tracks the scene is making.
+- **Nintendo Switch controllers** (I do not have any yet to test with).
+- **PS5 Pro** support (I do not have one to test with).
+- Higher resolutions and higher frame rates.
 
 ## What you need
 
 **Console**
 - A PlayStation 5 with **kstuff-lite 1.07 or newer** and **ShadowMountPlus 1.7 or newer** running.
-- Any model (original, digital, Slim, Pro) on a system software version where those run. Tested on an original-model
-  PS5; Slim and Pro not yet.
+- Any model (original, digital, Slim, Pro) on a system software version where those run. Runs on the original
+  PS5 and on the Slim; not yet tried on a Pro.
 - About **30 GB** free on an extended-storage drive or a USB drive (exFAT: the package is a single 28 GB file).
 
 **Computer** (to build it once from your own copy), one of:
 - **macOS** on Apple silicon (`.dmg`),
-- **Linux** x86-64 (`.tar.gz`, portable: nothing to install),
+- **Linux** x86-64 (`.tar.gz`, portable: nothing to install; `create-shortcut.sh` adds it to your applications menu),
 - **Windows** 10/11 x86-64 (`.zip`, portable: extract it with `tar -xf` or Explorer and run `PortWorldPS5Builder.exe`),
 
 with about 6 GB of free RAM and 70 GB of free disk space (the package is built beside your copy of the game), and your own, legally obtained and already decrypted copy of
@@ -68,7 +84,7 @@ the game, **version 1.8.0**, as a single `.nup` file. The three builders produce
 Nothing else to install: no compiler, no Docker, no NVIDIA driver or SDK. The only extra download is the one
 described below, made by the builder itself the first time.
 
-### NVIDIA's SM86 specification, built automatically (builder 1.1.0)
+### NVIDIA's SM86 specification, built automatically (builder 1.1.0 and later)
 
 Translating the game's shaders needs NVIDIA's description of its GPU instructions (SM86, `instructions.json`). It
 cannot be shipped with the builder, so the builder makes it on your computer the first time it needs it:
@@ -84,17 +100,21 @@ On **macOS**, NVIDIA does not publish `nvdisasm` for Macs. The builder runs NVID
 minimal, invisible Linux that it starts for a few seconds with macOS's own virtualization framework (Apple silicon;
 nothing to install, no Docker). The result is identical, byte for byte, to the one made on Linux. The pieces of that
 Linux (an Ubuntu 24.04 arm64 kernel, BusyBox and glibc) and their exact versions are listed in the builder's
-`THIRD_PARTY_NOTICES.txt` and `tools/sm86/ORIGEN.txt`.
+`THIRD_PARTY_NOTICES.txt` and `tools/sm86/SOURCES.txt`.
 
 You can still give the builder a ready-made `instructions.json` ("SM86 specification" field, or `--sm86-spec`), and
-the Windows and Linux builders can save theirs for another computer (`--solo-sm86 FOLDER`, or the button in the
+the Windows and Linux builders can save theirs for another computer (`--save-sm86 FOLDER`, or the button in the
 window): useful for an Intel Mac, where the builder cannot make it.
 
 ### Builder version
 
-The builder has its own version, separate from Port World's: the window shows both ("Compilador de FPKG 1.1.0 · compila Port
+The builder has its own version, separate from Port World's: the window shows both ("FPKG builder 1.1.1 · builds Port
 World 0.78"). The builder changes when the tool changes; Port World's version is the port's. If a build is cut short
 (for example, a power cut), the next one checks what was already compiled and redoes anything incomplete.
+
+Builder 1.1.1: the whole interface and its messages are in English; a second progress bar shows the whole build
+(step N of 6 and the minutes left); and on Windows the compiler tools no longer open console windows (closing one of
+them used to break that part of the build).
 
 ## How to install
 
@@ -143,6 +163,17 @@ The builders (macOS, Linux, Windows) are published only as downloads in the rele
 - Clang/LLVM 18 with the PS5_Vulkan compiler wrapper, and the PS5 payload SDK.
 - RADV (Mesa) built for the PS5 as the Vulkan driver.
 - Python 3 tools and Ninja for the generator, shader translator and build.
+
+## Built with AI, and donations are welcome
+
+This project is vibe coding: it is built with a lot of AI help, and that costs a lot. With the stability and speed it
+is reaching, the same approach could bring other games to the PS5 in the future, such as *The Legend of Zelda*,
+*Pokémon* or *Donkey Kong Bananza*.
+
+Port World is and will stay free. If you would like to support it, any donation is very welcome, and one towards a
+PS5 Pro, to test and tune the port on it, would be especially appreciated. Thank you!
+
+**Donations: [throne.com/elmonomalvad0](https://throne.com/elmonomalvad0)**
 
 ## References
 
