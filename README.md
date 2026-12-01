@@ -72,8 +72,8 @@ Once it is stable and running well, these are planned:
 - Any model (original, digital, Slim, Pro) on a system software version where those run. Developed and tested on an
   original ("fat") PS5; the Slim runs it the same way; not yet tried on a Pro.
 - **The exact setup it is developed and tested with:** original PS5 on system software **11.60**, **kstuff
-  1.15-dr-test3-stable** (fPKG support) and **ShadowMountPlus 1.7beta12**. It also works on other system versions where
-  kstuff and ShadowMountPlus run.
+  1.15-dr-test3-stable** (fPKG support) and **ShadowMountPlus 1.7beta12**. It ran exactly the same on
+  system software 10.01 before, and it also works on other system versions where kstuff and ShadowMountPlus run.
 - About **30 GB** free on an extended-storage drive or a USB drive (exFAT: the package is a single 28 GB file).
 
 **Computer** (to build it once from your own copy), one of:
