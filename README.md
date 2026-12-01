@@ -17,7 +17,7 @@ legally obtained copy. No keys, no firmware, no Sony SDK files.
 
 > [!IMPORTANT]
 > **The 60 fps are real frames, on the most basic PS5.** Port World is developed and tested on an original PS5 (the
-> "fat" model, system software 10.01), and that is where it reaches this speed; the Slim, with the same hardware, runs it
+> "fat" model, system software 11.60), and that is where it reaches this speed; the Slim, with the same hardware, runs it
 > the same way. I have not tried a PS5 Pro. It includes frame generation, but it is **off** by default and in
 > everything we show: the frame rate you see (about 56–60 fps while racing) comes from the game itself, with nothing made
 > up in between. On top of that, you can turn frame generation on in Port World's menu (*Performance → Frame
@@ -71,7 +71,7 @@ Once it is stable and running well, these are planned:
 - A PlayStation 5 with **kstuff-lite 1.07 or newer** and **ShadowMountPlus 1.7 or newer** running.
 - Any model (original, digital, Slim, Pro) on a system software version where those run. Developed and tested on an
   original ("fat") PS5; the Slim runs it the same way; not yet tried on a Pro.
-- **The exact setup it is developed and tested with:** original PS5 on system software **10.01**, **kstuff
+- **The exact setup it is developed and tested with:** original PS5 on system software **11.60**, **kstuff
   1.15-dr-test3-stable** (fPKG support) and **ShadowMountPlus 1.7beta12**. It also works on other system versions where
   kstuff and ShadowMountPlus run.
 - About **30 GB** free on an extended-storage drive or a USB drive (exFAT: the package is a single 28 GB file).
