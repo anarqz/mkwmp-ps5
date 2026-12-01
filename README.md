@@ -130,6 +130,23 @@ them used to break that part of the build).
 3. Let ShadowMountPlus mount it and start Port World from the home screen. Nothing else to copy: on its first start
    the game makes its own data folder for saves and logs (`/mnt/ext1/homebrew/PPSA99180/mkwps5/`).
 
+> [!WARNING]
+> **Windows 11: antivirus false positive.** Microsoft Defender (or another antivirus) may report the builder, or the
+> files it creates while it works, as a threat, and then quarantine them or stop the build. This is a false positive:
+> the builder runs compilers (Clang, LLD) that write many new executable files, and NVIDIA's disassembler is run with
+> a small helper loaded into it to read the GPU instruction data, which antivirus heuristics can mistake for malware.
+> If it happens, the build cannot finish. To build:
+>
+> 1. Check that your download is genuine: its SHA-256 must match `SHA256SUMS.txt` in the release. You can also scan
+>    the `.zip` with any antivirus or upload it to [VirusTotal](https://www.virustotal.com) to confirm it is clean.
+> 2. Add **two folder exclusions**: the folder where you extracted the builder, and the output folder you pick in it.
+>    In Windows Security: *Virus & threat protection → Manage settings → Exclusions → Add or remove exclusions → Add
+>    an exclusion → Folder*.
+> 3. Run the build again: it resumes where it stopped. You can remove the exclusions once the package is built.
+>
+> If SmartScreen shows "Windows protected your PC" when you open `PortWorldPS5Builder.exe`, choose *More info → Run
+> anyway*.
+
 The menu shows the version (v0.78). The builder can still make the older layout (`--format folder`: a `PPSA99180/`
 folder plus `usb_mkwps5/` and your `.nup` copied by hand).
 
