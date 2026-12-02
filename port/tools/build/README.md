@@ -28,7 +28,7 @@ mkdir -p scratchpad/vma && curl -sSfL -o scratchpad/vma/vk_mem_alloc.h \
 Run: `build/mkw --boot` (also `--selftest`, `--probe-loader`).
 
 (Port World) Built-in plugins: `--plugin DIR` (repeatable; Linux and PS5) compiles an outside project's native plugin
-into the executable, for the PS5, which loads no libraries. `DIR` holds a `portworld-plugin.json` (its fields are in
+into the executable, for the PS5, which loads no libraries. `DIR` holds a `builtin-plugin.json` (`portworld-plugin.json` before MKWMP 1.7.0) (its fields are in
 `build.py` above `load_plugin`); its sources become one object in which only its entry point stays global, and
 `build.py` writes the table `runtime/plugin/plugin.c` starts it from (`<out>/rt/builtin_plugins.c`, empty without any).
 Needs `ld.lld` and `llvm-objcopy` beside the target's `llvm-ar` or on `PATH`.

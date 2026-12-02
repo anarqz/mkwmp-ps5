@@ -2826,3 +2826,39 @@ msgstr ""
 msgctxt "UI_MENU_HACKS_LOCKED"
 msgid "Off while you play online (a mod locks it)."
 msgstr ""
+
+#. The boot screen's title, while the game waits for its shaders and pipelines
+msgctxt "UI_BOOT_TITLE"
+msgid "Getting the game ready"
+msgstr "正在准备游戏"
+
+#. Boot screen stage: the graphics device starting
+msgctxt "UI_BOOT_START"
+msgid "Starting the graphics"
+msgstr "正在启动图形"
+
+#. Boot screen stage: the shader files read
+msgctxt "UI_BOOT_LOAD"
+msgid "Loading shaders"
+msgstr "正在加载着色器"
+
+#. Boot screen stage: the shaders compiled for the GPU (the long one on a first start)
+msgctxt "UI_BOOT_COMPILE"
+msgid "Compiling shaders"
+msgstr "正在编译着色器"
+
+#. Boot screen stage: the graphics pipelines built
+msgctxt "UI_BOOT_BUILD"
+msgid "Building pipelines"
+msgstr "正在构建管线"
+
+#. Which stage of three: keep both %d, in this order
+msgctxt "UI_BOOT_STEP"
+msgid "Step %d of %d"
+msgstr "第 %d 步，共 %d 步"
+
+#. Under the boot screen's bar
+msgctxt "UI_BOOT_NOTE"
+msgid ""
+"The first start after installing or updating takes a few minutes. Later starts are much faster."
+msgstr "安装或更新后的首次启动需要几分钟。之后的启动会快得多。"

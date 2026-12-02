@@ -2860,3 +2860,39 @@ msgstr ""
 msgctxt "UI_MENU_HACKS_LOCKED"
 msgid "Off while you play online (a mod locks it)."
 msgstr ""
+
+#. The boot screen's title, while the game waits for its shaders and pipelines
+msgctxt "UI_BOOT_TITLE"
+msgid "Getting the game ready"
+msgstr "게임을 준비하는 중"
+
+#. Boot screen stage: the graphics device starting
+msgctxt "UI_BOOT_START"
+msgid "Starting the graphics"
+msgstr "그래픽을 시작하는 중"
+
+#. Boot screen stage: the shader files read
+msgctxt "UI_BOOT_LOAD"
+msgid "Loading shaders"
+msgstr "셰이더를 불러오는 중"
+
+#. Boot screen stage: the shaders compiled for the GPU (the long one on a first start)
+msgctxt "UI_BOOT_COMPILE"
+msgid "Compiling shaders"
+msgstr "셰이더를 컴파일하는 중"
+
+#. Boot screen stage: the graphics pipelines built
+msgctxt "UI_BOOT_BUILD"
+msgid "Building pipelines"
+msgstr "파이프라인을 만드는 중"
+
+#. Which stage of three: keep both %d, in this order
+msgctxt "UI_BOOT_STEP"
+msgid "Step %d of %d"
+msgstr "%d/%d단계"
+
+#. Under the boot screen's bar
+msgctxt "UI_BOOT_NOTE"
+msgid ""
+"The first start after installing or updating takes a few minutes. Later starts are much faster."
+msgstr "설치하거나 업데이트한 뒤 처음 시작할 때는 몇 분 걸립니다. 이후에는 훨씬 빠르게 시작됩니다."

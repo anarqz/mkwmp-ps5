@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boot_progress.h"
 #include "cfg.h"
 #include "fs.h"
 #include "gfx.h"
@@ -373,6 +374,18 @@ static void prewarm_main(void *arg) {
     return;
 }
 
+// The boot screen while the game waits for the prewarm (core/boot/boot_progress.h, drawn by ui/overlay/overlay_boot.cpp
+// on the present path): a first start builds every shader library and recorded pipeline, minutes on the PS5 (342 s on
+// 01/12/2026), and the player saw a black screen all that time. Frames of the screen alone (gfx_window_early's black
+// image, with the overlay on it), about 30 a second, from the moment the device is up until the prewarm ends.
+static void boot_screen_main(void *arg) {
+    (void)arg;
+    while (boot_progress_active()) {
+        if (vk_ctx()) gfx_window_early();
+        plat_sleep_ms(33);
+    }
+}
+
 // One game per profile folder, whichever player: a second one (a shortcut clicked twice) would commit over the first's
 // save and double the GPU memory. Told in a box as well as in the log: the player started it and has no log open.
 static void lock_profile(void) {
@@ -390,6 +403,12 @@ void rt_boot(void) {
     presence_start();   // core/presence: Discord Rich Presence, on a thread of its own
     if (!rt_config()->shot) vk_pipeline_async_enable();   // a --shot image must not depend on build timing
     // Shaders and pipelines recorded in earlier runs are made ready while the modules load; the guest waits for them.
+    // its screen too, but for a --shot image and without a GPU (PW_GPU=null: gfx_window_early draws nothing)
+    PlatThread *screen = NULL;
+    if (!rt_config()->shot) {
+        boot_progress_begin();
+        if (!(screen = plat_thread_new(boot_screen_main, NULL, "boot screen"))) boot_progress_end();
+    }
     PlatThread *warm = plat_thread_new(prewarm_main, NULL, "prewarm");
     plugins_load();   // the enabled mods' native plugins: their overrides by name go in before the loader binds
     ldr_load(rt_config()->exefs);
@@ -406,6 +425,8 @@ void rt_boot(void) {
     uint64_t held = plat_now_ms();
     if (warm) plat_thread_join(warm);
     else vk_pipeline_prewarm();
+    boot_progress_end();
+    if (screen) plat_thread_join(screen);   // its last frame presented before the game's own
     held = plat_now_ms() - held;
     rt_log("boot: guest starts %llu ms after process start (%llu ms of it waiting for the prewarm)",
            (unsigned long long)(plat_process_uptime_ns() / 1000000), (unsigned long long)held);

@@ -200,7 +200,7 @@ def c_string(s: str) -> str:
 
 
 # (Port World) Built-in plugins: an outside project's native plugin (runtime/plugin/mkw_plugin.h) compiled into the
-# executable, for a system that loads no libraries (the PS5). --plugin DIR names a folder with a portworld-plugin.json:
+# executable, for a system that loads no libraries (the PS5). --plugin DIR names a folder with a builtin-plugin.json:
 #   {"name": "mkwmp",                      the mod's name (mods/<name>, PW_MODS); letters, digits, '-', '_'
 #    "init": "mkw_plugin_init",            its entry point, renamed pw_plugin_<name>_init in the executable
 #    "ui_init": "mkw_ui_init",            optional: its "ui" extension's entry (mkw_ui.h), pw_plugin_<name>_ui_init
@@ -220,8 +220,10 @@ class Plugin:
 
 
 def load_plugin(root: Path, target_name: str) -> Plugin:
-    """The plugin in root (its portworld-plugin.json) for target_name; exits with the reason when it does not fit."""
-    path = root / "portworld-plugin.json"
+    """The plugin in root (its builtin-plugin.json) for target_name; exits with the reason when it does not fit."""
+    path = root / "builtin-plugin.json"
+    if not path.is_file() and (root / "portworld-plugin.json").is_file():
+        path = root / "portworld-plugin.json"   # the name MKWMP used before 1.7.0 (its build_portworld.py)
     try:
         m = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -541,7 +543,7 @@ def main() -> None:
     )  # fmt: skip
     ap.add_argument(
         "--plugin", type=Path, action="append", default=[],
-        help="(Port World) an outside native plugin built into the executable: a folder with portworld-plugin.json "
+        help="(Port World) an outside native plugin built into the executable: a folder with builtin-plugin.json"
              "(repeatable; Linux and PS5)",
     )  # fmt: skip
     ap.add_argument("--dry-run", action="store_true", help="write build.ninja and show what would run")

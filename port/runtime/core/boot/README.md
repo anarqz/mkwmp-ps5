@@ -4,6 +4,7 @@ Boot: the program entry point, the game code tables, module loading, patches and
 
 | File | What it is |
 |---|---|
+| `boot_progress.h`, `boot_progress.c` | What the boot is doing while the game waits for its shaders and pipelines (the step, done / total), for the boot screen: the prewarm's stages report, the present path reads (`ui/overlay/overlay_boot.cpp`) |
 | `main.c`, `boot.c` | Program entry (`PW_ALLOW_PTRACE=1` lets gdb attach; before it, the first constructor tells a CPU without AVX2 so in a box) and boot sequence; `--boot` stops at MKW's first NVN call (1.0.0 `main+0xcf3a5c`, 1.8.0 `main+0xdd07c8`) |
 | `gamelib.c`, `gamelib.h` | Game code tables (modules, functions, ExeFS hashes, patches): linked into `build/mkw`, or loaded from `mkwgame.so`/`mkwgame.dll` in the selected installation folder in the player's build (`build.py --dist`), with its header id |
 | `loader.c` | Loads the modules at their addresses, relocations, import binding, constructor flag (with Switch 2's `PACIBSP`); `--probe-loader` compares against MKW 1.0.0's numbers (another version's are printed only) |

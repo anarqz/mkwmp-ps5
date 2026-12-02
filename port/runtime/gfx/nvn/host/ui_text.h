@@ -273,7 +273,10 @@ typedef enum {
     // (Port World) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
     // native-ui at 1e8bfb49 with their translations
     UI_MENU_HACKS_LOCKED,
-    UI_MENU_LAST_ID = UI_MENU_HACKS_LOCKED,
+    // (Port World) the boot screen while the game waits for its shaders and pipelines (ui/overlay/overlay_boot.cpp,
+    // core/boot/boot_progress.h): the title, the four stages, "Step %d of %d" and the note
+    UI_BOOT_TITLE, UI_BOOT_START, UI_BOOT_LOAD, UI_BOOT_COMPILE, UI_BOOT_BUILD, UI_BOOT_STEP, UI_BOOT_NOTE,
+    UI_MENU_LAST_ID = UI_BOOT_NOTE,
     UI_TEXT_COUNT
 } UiTextId;
 

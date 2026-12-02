@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boot_progress.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -34,6 +35,8 @@ typedef struct { int kind; Lib *b; Layout *l; VkPipeState s; GKey k; const GfxSh
 
 // finished: every library built, no thread left reading SPIR-V (vk_pipeline_prewarm releases it then)
 static struct { PairJob *j; size_t n; volatile int64_t next, done, cs_failed; int no_stall, finished, low; } PJ;
+
+static uint64_t pairs_done(void) { return PJ.done > 0 ? (uint64_t)PJ.done : 0; }   // boot_progress.h's count
 
 // The alpha test functions the game draws with (pipeline_pairs.py: GREATER and GEQUAL in every recorded pipeline with
 // the test on), as GKey.alpha_func: VkCompareOp + 1. The reference is no part of a pipeline (spirv_alpha_test).
@@ -304,6 +307,7 @@ void pairs_prewarm(void) {
     free(ids), free(sh), free(r), free(var), free(mesh_cs);
 
     PJ.j = jobs, PJ.n = nj, PJ.next = PJ.done = PJ.cs_failed = 0;
+    boot_progress_stage(BOOT_STAGE_COMPILE, nj, pairs_done);   // the boot screen: the longest wait of a first start
     PlatThread *t[64];
     int nt = 0, cpus = (int)plat_cpu_count();
     const char *pt = cfg_get("PW_PAIRS_THREADS");   // diagnosis: 1 makes the last PW_PIPE_TRACE line a crash's library

@@ -31,6 +31,10 @@ void overlay_fonts(float scale);
 // 1: the overlay drew what there is, the game's text entry (ui/menu/text_entry.h) included (the menu's layout and its
 // keypad are not called); 0: MKW_UI=classic, or the fonts could not be made (upstream's menu and keypad then).
 int overlay_frame(const MenuTarget *t, int open);
+// menu.cpp boot_frame, between ImGui::NewFrame and ImGui::Render while the game waits for its prewarm
+// (core/boot/boot_progress.h): the boot screen in the native UI's look (overlay_boot.h). 0 with MKW_UI=classic or
+// without the kit's fonts (the menu draws a plain one then).
+int overlay_boot_frame(const MenuTarget *t);
 // ui/menu/menu_sdl.cpp, the window thread: every event of the game's window, density the pixels per window unit. It
 // only looks (the menu and Dear ImGui get the event as before) and only while the menu is open or the game's text
 // entry is up.

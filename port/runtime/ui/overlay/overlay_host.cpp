@@ -23,6 +23,7 @@
 #include "imgui.h"
 #include "kit.h"
 #include "overlay.h"
+#include "overlay_boot.h"
 #include "overlay_entry.h"
 #include "overlay_view.h"
 #include "pages_env.h"
@@ -37,6 +38,7 @@
 #include "ui/menu/text_entry.h"
 
 extern "C" {
+#include "boot_progress.h"   // the boot screen (overlay_boot_frame)
 #include "cfg.h"
 #include "platform/platform.h"
 #include "input.h"
@@ -397,6 +399,42 @@ int overlay_frame(const MenuTarget *t, int open_now) {
 
     H.open_seen = open;
     H.showing = showing;
+    return 1;
+}
+
+// The boot screen: a kit::Ui of its own (nothing of it lives on into the overlay), no input. Before the game runs: the
+// look, the fonts and the words are only the settings' and the catalog's.
+int overlay_boot_frame(const MenuTarget *t) {
+    static std::unique_ptr<kit::Ui> ui;
+    static unsigned theme_seen = ~0u;
+    BootStage stage;
+    uint64_t done = 0, total = 0, since = 0;
+    if (!boot_progress_read(&stage, &done, &total, &since)) {
+        ui.reset();   // the boot is over: the next frames are the game's
+        return 0;
+    }
+    if (!Native() || !H.fonts) return 0;
+    if (!ui) {
+        ui.reset(new kit::Ui);
+        theme_seen = ~0u;
+    }
+    ui->SetFonts(H.fonts);
+    shell::ReadTheme(*ui, &theme_seen);
+    overlay::BootText text;
+    text.title = menu_text(UI_BOOT_TITLE);
+    text.note = menu_text(UI_BOOT_NOTE);
+    text.step = menu_text(UI_BOOT_STEP);
+    text.stages[BOOT_STAGE_START] = menu_text(UI_BOOT_START);
+    text.stages[BOOT_STAGE_LOAD] = menu_text(UI_BOOT_LOAD);
+    text.stages[BOOT_STAGE_COMPILE] = menu_text(UI_BOOT_COMPILE);
+    text.stages[BOOT_STAGE_BUILD] = menu_text(UI_BOOT_BUILD);
+    overlay::BootState state;
+    state.stage = static_cast<int>(stage), state.stages = BOOT_STAGE_COUNT, state.done = done, state.total = total;
+    kit::Input in;
+    in.now_ms = plat_now_ms();
+    ui->BeginFrame(ImGui::GetBackgroundDrawList(), static_cast<float>(t->width), static_cast<float>(t->height), in);
+    overlay::DrawBoot(*ui, text, state);
+    ui->EndFrame();
     return 1;
 }
 

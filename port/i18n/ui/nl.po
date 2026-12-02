@@ -2959,3 +2959,41 @@ msgstr ""
 msgctxt "UI_MENU_HACKS_LOCKED"
 msgid "Off while you play online (a mod locks it)."
 msgstr "Uit zolang je online speelt (een mod vergrendelt het)."
+
+#. The boot screen's title, while the game waits for its shaders and pipelines
+msgctxt "UI_BOOT_TITLE"
+msgid "Getting the game ready"
+msgstr "Het spel wordt voorbereid"
+
+#. Boot screen stage: the graphics device starting
+msgctxt "UI_BOOT_START"
+msgid "Starting the graphics"
+msgstr "Graphics starten"
+
+#. Boot screen stage: the shader files read
+msgctxt "UI_BOOT_LOAD"
+msgid "Loading shaders"
+msgstr "Shaders laden"
+
+#. Boot screen stage: the shaders compiled for the GPU (the long one on a first start)
+msgctxt "UI_BOOT_COMPILE"
+msgid "Compiling shaders"
+msgstr "Shaders compileren"
+
+#. Boot screen stage: the graphics pipelines built
+msgctxt "UI_BOOT_BUILD"
+msgid "Building pipelines"
+msgstr "Pipelines bouwen"
+
+#. Which stage of three: keep both %d, in this order
+msgctxt "UI_BOOT_STEP"
+msgid "Step %d of %d"
+msgstr "Stap %d van %d"
+
+#. Under the boot screen's bar
+msgctxt "UI_BOOT_NOTE"
+msgid ""
+"The first start after installing or updating takes a few minutes. Later starts are much faster."
+msgstr ""
+"De eerste start na installeren of bijwerken duurt een paar minuten. Latere starts gaan veel "
+"sneller."

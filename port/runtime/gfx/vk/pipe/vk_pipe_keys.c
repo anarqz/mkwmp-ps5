@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boot_progress.h"
 #include "cfg.h"
 #include "solid_spv.h"
 #include "vk_spirv_patch.h"
@@ -665,6 +666,14 @@ static int prewarm_mark(char *path, size_t cap) {
     return 1;
 }
 
+// The boot screen's count of the records' pipelines (boot_progress.h): those finished since they were queued, read
+// without the lock (a counter that is only ever added to).
+static uint32_t keys_base;
+static uint64_t keys_done(void) {
+    uint32_t n = __atomic_load_n(&K.built, __ATOMIC_RELAXED) + __atomic_load_n(&K.failed, __ATOMIC_RELAXED);
+    return n > keys_base ? n - keys_base : 0;
+}
+
 static void prewarm_run(void) {
     const char *gpu = rt_config()->gpu;
     if (!A.on || (gpu && !strcmp(gpu, "null"))) return;
@@ -758,6 +767,8 @@ static void prewarm_run(void) {
         else pipe_miss(&s, &k, h, 2, &q), queued += (uint32_t)q;
     }
     K.loading = 0;
+    keys_base = K.built + K.failed;
+    if (queued) boot_progress_stage(BOOT_STAGE_BUILD, queued, keys_done);   // the boot screen's last count
     plat_mutex_unlock(&P.lock);
     free(ids), free(sh);
 

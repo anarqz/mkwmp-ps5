@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boot_progress.h"
 #include "cfg.h"
 #include "nvn_api.h"
 #include "gfx_shader_internal.h"
@@ -228,17 +229,19 @@ const GfxShader *gfx_shader_load_input(const uint8_t iid[32]) {
 // records' integer-input vertex shaders were built from the base program (vk_pipe_keys.c), and the key file was never
 // read after the TOTK magic rename (05/11/2026).
 // read on every core: one by one, 729 shaders took 1 056 ms the guest waited for (pw2, 06/11/2026)
-static struct { const uint8_t (*iids)[32]; const GfxShader **out; size_t n; volatile int64_t next, miss; } PW;
+static struct { const uint8_t (*iids)[32]; const GfxShader **out; size_t n; volatile int64_t next, miss, done; } PW;
 
 static void prewarm_worker(void *arg) {
     plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
     (void)arg;
-    for (int64_t i; (i = plat_inc64(&PW.next) - 1) < (int64_t)PW.n;)
+    for (int64_t i; (i = plat_inc64(&PW.next) - 1) < (int64_t)PW.n;) {
         if (!(PW.out[i] = gfx_shader_load_input(PW.iids[i]))) plat_inc64(&PW.miss);
+        plat_inc64(&PW.done);   // the boot screen's count (boot_progress.h)
+    }
 }
 
 void gfx_shader_prewarm(const uint8_t (*iids)[32], size_t n, const GfxShader **out) {
-    PW.iids = iids, PW.out = out, PW.n = n, PW.next = 0, PW.miss = 0;
+    PW.iids = iids, PW.out = out, PW.n = n, PW.next = 0, PW.miss = 0, PW.done = 0;
     PlatThread *t[64];
     int nt = 0, cpus = (int)plat_cpu_count();
     for (int i = 0; i < cpus && i < 64 && n > 16; i++)
@@ -260,10 +263,14 @@ static void preload_main(void *arg) {
     gfx_shader_prewarm((const uint8_t(*)[32])PL.ids, PL.n, PL.out);
 }
 
+static uint64_t preload_done(void) { return (uint64_t)PW.done; }
+
 PlatThread *gfx_shader_preload_start(void) {
     prepared_paths();
     PL.n = gfx_shader_pack_keys(&PL.ids);
     PL.out = PL.n ? calloc(PL.n, sizeof *PL.out) : NULL;
+    PW.done = 0;
+    if (PL.out) boot_progress_stage(BOOT_STAGE_LOAD, PL.n, preload_done);   // the boot screen's first count
     PlatThread *t = PL.out ? plat_thread_new(preload_main, NULL, "shader preload") : NULL;
     if (!t) free(PL.ids), free(PL.out), PL.ids = NULL, PL.out = NULL;
     return t;
@@ -272,6 +279,7 @@ PlatThread *gfx_shader_preload_start(void) {
 void gfx_shader_preload_join(PlatThread *t) {
     if (!t) return;
     plat_thread_join(t);
+    boot_progress_set(PL.n);   // whole: the later loads of gfx_shader_prewarm reuse PW's counter
     free(PL.ids), free(PL.out), PL.ids = NULL, PL.out = NULL;
 }
 

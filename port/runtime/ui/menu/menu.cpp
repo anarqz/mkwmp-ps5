@@ -38,6 +38,7 @@ extern "C" {
 // Port World's own version, shown in the menu (the release numbering; the git tag goes to the log)
 #define PORTWORLD_VERSION "0.78"   // la de la release (29/11: 0.78, beta); subirla con cada versión publicada
 #include "ui_text.h"
+#include "boot_progress.h"   // the boot screen (boot_frame)
 #include "plugin/plugin.h"
 #include "ui/overlay/overlay.h"   // (Port World) the native UI's overlay (anarqz/mkw-recomp's native-ui)
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
@@ -668,8 +669,36 @@ static void perf_draw(const MenuTarget *t, float scale) {
     dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 235), g_perf_text);
 }
 
+// The boot screen's frame (core/boot/boot_progress.h): before the game runs, so nothing of it is read here (no cups,
+// no performance line, no test hooks, no input): the back end and the fonts as for the menu, then the screen alone, in
+// the native UI's look (ui/overlay/overlay_boot.cpp), or plain with MKW_UI=classic.
+static void boot_plain(const MenuTarget *t, float scale);
+
+static int boot_frame(const MenuTarget *t) {
+    if (g_failed_flag()) return 0;
+    if (!g_ctx_ok) make_context();
+    float scale = menu_look_scale(t->height);
+    if (!vk_up(t) || ((g_font_scale != scale || menu_look_fonts_stale()) && !fonts_up(scale))) {
+        rt_log("menu: Dear ImGui Vulkan back end set-up failed; no boot screen");
+        g_failed.store(1);
+        return 0;
+    }
+    ImGuiIO &io = ImGui::GetIO();
+    io.DisplaySize = ImVec2((float)t->width, (float)t->height);
+    uint64_t now = plat_now_ns();
+    double dt = g_last_ns ? (now - g_last_ns) / 1e9 : 1 / 30.0;
+    io.DeltaTime = (float)(dt < 1e-4 ? 1e-4 : dt > 0.1 ? 0.1 : dt);
+    g_last_ns = now;
+    ImGui_ImplVulkan_NewFrame();
+    ImGui::NewFrame();
+    if (!overlay_boot_frame(t)) boot_plain(t, scale);
+    ImGui::Render();
+    return ImGui::GetDrawData()->TotalVtxCount > 0;
+}
+
 extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot) {
     *shot = NULL;
+    if (boot_progress_active()) return boot_frame(t);
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
     if (g_perf_save.exchange(0)) cfg_save();
@@ -766,6 +795,28 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         }
     }
     return ImGui::GetDrawData()->TotalVtxCount > 0;
+}
+
+// The boot screen with MKW_UI=classic (no kit fonts): the stage, a bar and its count in the menu's font, centred.
+static void boot_plain(const MenuTarget *t, float scale) {
+    BootStage stage;
+    uint64_t done, total, since;
+    if (!boot_progress_read(&stage, &done, &total, &since)) return;
+    static const UiTextId names[BOOT_STAGE_COUNT] = {UI_BOOT_START, UI_BOOT_LOAD, UI_BOOT_COMPILE, UI_BOOT_BUILD};
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    float w = (float)t->width, h = (float)t->height, bw = 720 * scale, bh = 10 * scale;
+    ImVec2 c(w / 2, h / 2);
+    const char *title = menu_text(UI_BOOT_TITLE), *what = menu_text(names[stage]);
+    ImVec2 ts = ImGui::CalcTextSize(title);
+    dl->AddText(ImVec2(c.x - ts.x / 2, c.y - 60 * scale), IM_COL32(255, 255, 255, 240), title);
+    dl->AddRectFilled(ImVec2(c.x - bw / 2, c.y), ImVec2(c.x + bw / 2, c.y + bh), IM_COL32(255, 255, 255, 40), bh / 2);
+    if (total) dl->AddRectFilled(ImVec2(c.x - bw / 2, c.y), ImVec2(c.x - bw / 2 + bw * (float)done / (float)total, c.y + bh),
+                                 IM_COL32(230, 0, 18, 255), bh / 2);
+    char count[64] = "";
+    if (total) snprintf(count, sizeof count, "%llu / %llu", (unsigned long long)done, (unsigned long long)total);
+    dl->AddText(ImVec2(c.x - bw / 2, c.y + bh + 12 * scale), IM_COL32(255, 255, 255, 190), what);
+    ImVec2 cs = ImGui::CalcTextSize(count);
+    dl->AddText(ImVec2(c.x + bw / 2 - cs.x, c.y + bh + 12 * scale), IM_COL32(255, 255, 255, 190), count);
 }
 
 extern "C" void menu_overlay_draw(VkCommandBuffer cb) {
