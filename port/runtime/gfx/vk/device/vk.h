@@ -245,6 +245,7 @@ void vk_mem_gpu_wrote(const VkMemSpan *sp, uint64_t size);
 // it records, ubo bindings take the copy (0: not copied, bind memory), GPU writes of the replay drop the copies they touch.
 void vk_usnap_take(const uint64_t *handles, int n);   // PW_USNAP_AT_SUBMIT (vk_usnap_take.c), on the submitting thread
 void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence);
+void vk_usnap_join(void);   // PW_USNAP_SPLIT: the whole snapshot of the submission in place (replay thread)
 void vk_usnap_end(uint64_t fence);
 int vk_usnap_find(uint64_t addr, uint64_t n, uint64_t align, VkDescriptorBufferInfo *out);
 void vk_usnap_drop(uint64_t addr, uint64_t n);   // the replay makes the GPU write [addr, addr+n) of guest memory

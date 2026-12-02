@@ -53,6 +53,18 @@ committed. Measured on the console: 1% low ~29 fps, 33–100 ms hitches, ASTC de
 | a7673814, e99ed6fe, b188cb6d, 674af978 | shadow draws at 3–4 players; per-thread draw census; `QUEUE_WAITS=auto` | −0.4 µs/draw, less queue-order cost | M | step 0's A/B decides whether to |
 | 9fbe69fc → 90508ff6 | snapshot per submission, buffers up to 256 KiB | flickering shadows/quads with imported memory | M | the PS5's `memory = import` is upstream's UDMABUF case |
 
+### Status (2026-12-02)
+
+- Done: fa77a079, 924e8f43, cb6120ed, de5c3101; fps=auto (8d0df871, 8ca3cf09, 86a6e6e8) and the lock's Automatic
+  (579ce8e4); uniform snapshot (a2b01e00, fdca7413, 5754657b's rows in this tree's table); tex_lock (ea206233,
+  e5625908, 6c9d3e38); e2b04b85. `simtrace` is an empty inline here (core/diag/prof.h).
+- Left out: 57151073 (its hunks land in this tree's own command-copy store; upstream saw the leak only at 1440 on
+  Windows) and d1fde76d (no 2e50b6d9 here); the queue-order commits 674af978 / 436de870 (no nvn_qorder.c here).
+- Next, on its own: the ASTC write-back cache (8381e246 + bbd47714 + f0529143). Its upload and ASTC hunks fail or
+  fuzz against this tree's ASTC path (BC1, its own texpre), and its per-file fsyncs meet the PS5 drive that took 42 s
+  for one pipeline-cache save: merged by hand, its writes throttled.
+- Later: PGO (ffacd27c), PASS_HAZARDS (c9fd1c87).
+
 ### Companions and later fixes (from upstream's own session, 2026-12-02)
 
 - With a2b01e00 / fdca7413: **5754657b** too (the `USNAP_*` rows' order in cfg.c; upstream's CI was red without it).

@@ -12,7 +12,8 @@ sparse and precomputed BC7.
 | `vk_tex_upload.c` | Uploads with deswizzle and ASTC, and the check of whether the storage changed |
 | `vk_tex_alias.c` | Storage aliases (`PW_TEX_ALIAS`) and GPU writes to mirrored textures |
 | `vk_tex_slots.c` | Texture and sampler descriptor slots, and the VkSamplers |
-| `vk_tex_texel.c` | ReadTexels / WriteTexels and CPU reads of what the GPU wrote |
+| `vk_tex_texel.c` | ReadTexels / WriteTexels |
+| `vk_tex_wb.c` | CPU reads of what the GPU wrote: mirrored textures written back to their storage (at an invalidate, memcpy or ReadTexels, and the small ones at their fence; mkw-recomp ea206233, e5625908) |
 | `vk_astc.c` | ASTC on the GPU: decoded by compute and recompressed to BC7 (`PW_ASTC_BC7`) |
 | `vk_sparse.c` | MKW's own: sparse textures as Vulkan sparse images, tiles bound at each `MapVirtual`; cube compatibility only for cube targets; private small-mip backing initialized separately from shared tiles and sparse resources released before allocator shutdown |
 | `vk_texpre.c` | MKW's own: BC7 of the ASTC textures encoded offline (`PW_TEXPRE`, off) |

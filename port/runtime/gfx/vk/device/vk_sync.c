@@ -17,6 +17,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "nvn_api.h"
+#include "prof.h"   // (Kart World) simtrace, from the mkw-recomp a2b01e00 backport
 #include "vk.h"
 #include "vk_sync_ts.h"
 #include "platform/platform.h"
@@ -476,11 +477,13 @@ static void ss_log(void) {
 VkCommandBuffer vk_sync_split(void) { return vk_sync_split_with(NULL, 0); }
 
 VkCommandBuffer vk_sync_split_with(const VkCommandBuffer *extra, int nextra) {
+    simtrace("sp", cur_fence, (uint64_t)nextra, 0);   // PW_SIMTRACE: a part of the submit goes (chunks after it)
     VkCtx *c = vk_ctx();
     VkCommandBuffer cb = slots[cur_slot].cb;
     int ss = (rt_trace & RT_TRACE_PERF) != 0;
     uint64_t q0 = ss ? kern_now_ns() : 0, q1;
     rec_end();   // every command of the part is in cb
+    simtrace("s0", cur_fence, 0, 0);   // PW_SIMTRACE: the recorder thread caught up
     // The extra command buffers (PW_REPLAY_PAR's chunks) come from the pools of the threads that recorded them, and
     // those threads ended them: this thread must not record into them or end them, because their thread may already be
     // recording its next chunk from the same pool, and a VkCommandPool is used by one thread at a time (Vulkan's
@@ -508,7 +511,9 @@ VkCommandBuffer vk_sync_split_with(const VkCommandBuffer *extra, int nextra) {
     vk_sparse_order(cur_fence, 2);   // its sparse binds first: the uploads may copy into the levels they bind
     vk_queue_unlock();
     vk_upload_flush(0);   // the uploads this part asked for precede it in queue order
+    simtrace("su", cur_fence, 0, 0);   // PW_SIMTRACE: uploads flushed
     VkCommandBuffer pro = prologue(c, cur_fence);
+    simtrace("sq", cur_fence, 0, 0);   // prologue made
     if (ss) q1 = kern_now_ns(), ss_ns[SS_SPLIT_PRO] += q1 - q0, q0 = q1;
     VkCommandBufferSubmitInfo cbi[3 + VK_SPLIT_EXTRA] = {
         {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = pro},
@@ -523,7 +528,9 @@ VkCommandBuffer vk_sync_split_with(const VkCommandBuffer *extra, int nextra) {
     VkSemaphoreSubmitInfo sig[2] = {{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .semaphore = part_sem,
                                      .value = part_val + 1, .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT}};
     wb_wait(cur_fence);
+    simtrace("s1", cur_fence, 0, 0);   // PW_SIMTRACE: past the write-back wait
     vk_queue_lock();
+    simtrace("s2", cur_fence, 0, 0);   // holding the queue
     VkSparseOrder so = vk_sparse_order(cur_fence, 1);   // sparse binds made for it, behind every earlier submission
     VkSemaphoreSubmitInfo bw = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .semaphore = so.wsem, .value = so.wait,
                                 .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT},
