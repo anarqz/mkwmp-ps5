@@ -29,8 +29,10 @@ ps5_write_watch = 1
 replay_par_threads = 6
 ; SOLO PRUEBAS (quitar al final 2026-11-19): el contador del menú añade «< 60 fps» por minuto
 perf_overlay_test = 1
-; ritmo fijo a 60 (2026-11-19): el automático saltaba entre 60, 30 y 15 con fotogramas de 17-19 ms (tirones)
-fps = 60
+; (Kart World, 2026-12-02) automatic: mkw-recomp 0.1.21's controller (port/runtime/core/boot/fps_auto.c) moves only on
+; game time lost; on the console races held 1.00x and the 1% low went from ~29 to 47-56 fps against fps = 60, which
+; also ran the race slower than real time where the console could not hold it. Online, MKWMP's lock forces it anyway.
+fps = auto
 ; sin el borrado conjunto de capas de profundidad: p119b, la mejor medida y buena para the maintainer (2026-11-20)
 depth_clear_all = 0
 ; V6 (p163): trozos de 128 dibujos (grabación −6 %, +1 fps)
