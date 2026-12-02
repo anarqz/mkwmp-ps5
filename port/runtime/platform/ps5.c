@@ -270,6 +270,16 @@ PlatThread *plat_thread_new(PlatThreadFn fn, void *arg, const char *name) {
     return plat_thread_new_ex(fn, arg, name, 0);
 }
 
+// The most a thread's or a fiber's lazy stack reserves: PW_PS5_STACK_MB (32 MiB). See plat_thread_new_ex.
+static size_t stack_cap(void) {
+    static size_t cap;
+    if (!cap) {
+        const char *e = getenv("PW_PS5_STACK_MB");
+        cap = (size_t)(e && atoi(e) > 0 ? atoi(e) : 32) << 20;
+    }
+    return cap;
+}
+
 PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
     PlatThread *t = calloc(1, sizeof *t);
     if (!t) return NULL;
@@ -286,12 +296,8 @@ PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, siz
     // 113 reserved ranges of 92519 MiB in all, and from the 53rd thread on a fresh reservation could not be backed
     // (ps5_vrange_commit EINVAL 0x80020016) while other commits still worked: reservations past where the console maps
     // memory. These are backed as touched, so 32 MiB costs nothing more than 16.
-    static size_t cap;
-    if (!cap) {
-        const char *e = getenv("PW_PS5_STACK_MB");
-        cap = (size_t)(e && atoi(e) > 0 ? atoi(e) : 32) << 20;
-    }
-    size_t want = ((stack ? stack : PLAT_STACK_DEFAULT) + (size_t)0xffff) & ~(size_t)0xffff;
+    size_t cap = stack_cap();
+    size_t want =((stack ? stack : PLAT_STACK_DEFAULT) + (size_t)0xffff) & ~(size_t)0xffff;
     if (want > cap) want = cap;
     size_t size = want;
     if (size < STACK_TOP_BACKED) size = STACK_TOP_BACKED;
@@ -549,6 +555,11 @@ PlatFiber *plat_fiber_new(size_t stack, void (*fn)(void *arg), void *arg) {
     PlatFiber *f = calloc(1, sizeof *f);
     if (!f) return NULL;
     // (ps5) Backed as touched, above a guard unit that stays inaccessible: an overflow faults instead of corrupting.
+    // At most stack_cap(), as a thread's: kernel_fiber.c asks 256 MiB (HOST_STACK) for each guest fiber, and on the
+    // console the online lobby's new fibers (nn::async's FiberTaskCoordinator) got reservations whose first commit
+    // failed with EINVAL 0x80020016 (2026-12-02: two 'guest' threads faulted on the top of their fiber stacks), the
+    // failure the sixth console run had with 256 MiB thread stacks. Backed as touched, so 32 MiB costs nothing more.
+    if (stack > stack_cap()) stack = stack_cap();
     void *m = ps5_lazy_alloc(stack, 1);
     if (!m) {
         free(f);
