@@ -333,7 +333,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         wd->AddCircle(ctr, rr * 0.78f, og, 24, 3.0f * scale);
         ImGui::Dummy(ImVec2(rr * 2 + 14 * scale, fh));
         ImGui::SameLine(0, 0);
-        ImGui::Text("Port World  \xc2\xb7  %s", menu_text(UI_MENU_TITLE));
+        ImGui::Text("MKWMP  \xc2\xb7  %s", menu_text(UI_MENU_TITLE));   // (Kart World) the title is MKWMP
     }
     // the program's version alone, right-aligned on the title line (18/11/2026); the build's full tag and the
     // game update stay in the log, where a bug report reads them

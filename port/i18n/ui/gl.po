@@ -305,8 +305,8 @@ msgstr "non se puido gardar a configuración"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s, xogo %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s, xogo %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

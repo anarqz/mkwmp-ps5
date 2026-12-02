@@ -306,8 +306,8 @@ msgstr "ezin izan dira ezarpenak gorde"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s, jokoa %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s, jokoa %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

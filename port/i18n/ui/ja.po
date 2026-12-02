@@ -284,8 +284,8 @@ msgstr "設定を保存できませんでした"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s、ゲーム %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s、ゲーム %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

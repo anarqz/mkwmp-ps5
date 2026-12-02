@@ -283,7 +283,7 @@ msgstr ""
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
+msgid "MKWMP %s, game %s"
 msgstr ""
 
 msgctxt "UI_MENU_FULLSCREEN"

@@ -290,8 +290,8 @@ msgstr "설정을 저장하지 못했습니다"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s, 게임 %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s, 게임 %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

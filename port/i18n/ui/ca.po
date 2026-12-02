@@ -305,8 +305,8 @@ msgstr "no s'ha pogut desar la configuració"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s, joc %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s, joc %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

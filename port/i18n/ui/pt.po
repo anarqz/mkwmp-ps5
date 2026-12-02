@@ -305,8 +305,8 @@ msgstr "não foi possível guardar as definições"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s, jogo %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s, jogo %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

@@ -297,8 +297,8 @@ msgstr "บันทึกการตั้งค่าไม่ได้"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s, เกม %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s, เกม %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"

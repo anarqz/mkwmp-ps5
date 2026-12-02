@@ -283,8 +283,8 @@ msgstr "無法儲存設定"
 
 #. printf format: keep every %... conversion, in the same order.
 msgctxt "UI_MENU_VERSION"
-msgid "Port World %s, game %s"
-msgstr "Port World %s，遊戲 %s"
+msgid "MKWMP %s, game %s"
+msgstr "MKWMP %s，遊戲 %s"
 
 msgctxt "UI_MENU_FULLSCREEN"
 msgid "Fullscreen"
