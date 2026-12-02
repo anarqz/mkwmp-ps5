@@ -1273,15 +1273,27 @@ static void autosave_once(void) {
         ivl = (int64_t)s * 1000;
         if (ivl != 20000) rt_log("vk_pipeline: autosave %s (PW_PIPE_AUTOSAVE_S)", ivl > 0 ? e : "off while running");
     }
-    if (ivl <= 0 || now - last_ms < (uint64_t)ivl) return;
+    // (Kart World) A slow save pushes the next one back: at least 30 times the last save's length. On the PS5 each save
+    // rewrites the whole cache (75 MB) and fsyncs it, and the writes took 3.4, 8.3, 26, 41, 42 s in a row (2026-12-02):
+    // the drive never caught up, and the shaders gfx_shader reads back from it waited behind the writes, so the draws
+    // waiting for their pipelines froze the game ~30 s. After a 40 s save the next comes 20 minutes later.
+    static uint64_t backoff_ms;
+    uint64_t wait = (uint64_t)ivl > backoff_ms ? (uint64_t)ivl : backoff_ms;
+    if (ivl <= 0 || now - last_ms < wait) return;
     // Not in a race (#533, perf-deck: 0.3-1.1 s hitches mid-race on the Deck): the copy holds the driver's cache lock,
     // which the replay's fast links wait on. The keys above still go every 2 s; the cache follows at the next menu.
     if (race_scene_on()) return;
     VkPipeStats s;
     vk_pipeline_stats(&s);
     if (s.graphics + s.compute == last_n) return;
-    last_n = s.graphics + s.compute, last_ms = now;
+    last_n = s.graphics + s.compute;
     vk_pipeline_save();
+    last_ms = plat_now_ms();   // from the save's end: a save that ran long does not count its own time as the wait
+    uint64_t took = last_ms - now;
+    backoff_ms = took * 30;
+    if (took >= 2000)
+        rt_log("vk_pipeline: the cache save took %.1f s: the next autosave waits at least %.0f s", took / 1e3,
+               (backoff_ms > (uint64_t)ivl ? backoff_ms : (uint64_t)ivl) / 1e3);
 }
 
 // On its own thread: the save (vkGetPipelineCacheData and the file write, about 60 ms) and the key appends (a flush to
