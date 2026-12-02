@@ -327,7 +327,10 @@ extern volatile uint64_t nvn_timestamp_last; // nvn_ext.c: the counter timestamp
 void frame_step_present(uint64_t display_ns, int interval); // nvnQueuePresentTexture: the frame's display time and
                                                            // present interval (60 Hz ticks)
 int frame_present_interval(void);   // the interval of the game's last present (1-4), any thread: frame generation's rate
-// PW_FPS=auto (fps_auto.c): the present interval 1-4 from each frame's measured time, with hysteresis
+// PW_FPS=auto (fps_auto.c): the present interval from each frame's measured time, with hysteresis: in vsync ticks of
+// hz (0 is 60; this tree runs the logic at 60 only), 1 to FPS_AUTO_MAX * hz / 60 (15 fps at any rate).
+// (Kart World) mkw-recomp 0.1.21's controller (8d0df871, 8ca3cf09, 86a6e6e8): trials below 30 fps, ups only on game time
+// lost, a trial's first frames not judged on the ramp.
 #define FPS_AUTO_MAX 4
 #define FPS_AUTO_HIST 120
 typedef struct {
@@ -336,10 +339,22 @@ typedef struct {
     int iv, downed;
     double stall_ms;   // how long the frames have been slower than any interval holds (fps_auto.c)
     int fits;          // the last frames before it fitted the interval
+    int hz;            // the vsync rate the interval counts in, 0: 60 (set after fps_auto_reset)
+    // trials toward a faster interval below 30 fps (fps_auto.c): the intervals that held HELD_S, frames left of the
+    // trial under way (from: the interval it left), frames until the next one and its wait in seconds
+    unsigned held, trial, trial_wait;
+    int trial_from, trial_ok;   // trial_ok: one held, not yet HOLD_MIN_S without an up
+    double trial_s;
+    // game time the frames lost (real time past it), decayed over about two seconds: all frames, and those run at this
+    // interval that a stall does not explain (fps_auto.c)
+    double lost, lost_held;
+    int cap;         // the slowest interval the caller uses now, 0: none (fps_auto_cap)
+    int median_up;   // 1: up on the median alone, without the game time lost (the rule before it; set by the caller)
 } FpsAuto;
-void fps_auto_reset(FpsAuto *a);                           // interval 1, no history
-int fps_auto_step(FpsAuto *a, double measured_ms, double real_ms);   // a frame's game measure and real period in,
-                                                                     // the interval to use out
+void fps_auto_reset(FpsAuto *a);   // interval 1, no history
+void fps_auto_cap(FpsAuto *a, int cap);   // the slowest interval in use now (out of a race: 30 fps), 0 none
+// A frame's game measure, real period and game time (below 0: not known, its interval's) in, the interval to use out
+int fps_auto_step(FpsAuto *a, double measured_ms, double real_ms, double game_ms);
 int probe_discord(void);                                   // discord_probe.c: Rich Presence against the local Discord
 int probe_dsu(void);                                       // dsu_probe.c: the DSU motion client against a fake server
 int probe_fps(void);                                       // fps_probe.c: the controller on synthetic frame times

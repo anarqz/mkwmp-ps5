@@ -53,6 +53,21 @@ committed. Measured on the console: 1% low ~29 fps, 33–100 ms hitches, ASTC de
 | a7673814, e99ed6fe, b188cb6d, 674af978 | shadow draws at 3–4 players; per-thread draw census; `QUEUE_WAITS=auto` | −0.4 µs/draw, less queue-order cost | M | step 0's A/B decides whether to |
 | 9fbe69fc → 90508ff6 | snapshot per submission, buffers up to 256 KiB | flickering shadows/quads with imported memory | M | the PS5's `memory = import` is upstream's UDMABUF case |
 
+### Companions and later fixes (from upstream's own session, 2026-12-02)
+
+- With a2b01e00 / fdca7413: **5754657b** too (the `USNAP_*` rows' order in cfg.c; upstream's CI was red without it).
+- With 57151073: **d1fde76d** if this tree has 2e50b6d9 (`OUTPUT_CAP`, a cap that only worked around that leak).
+- tex_lock, ASTC write-back, PGO and fps=auto: the sets above are complete; nothing later supersedes them. 9cd7d01e and
+  d8151502 only matter with texture prefetch, which is not planned here.
+- After 0.1.21, worth a look: **e2b04b85** (a fault racing a trap's release and a new trap retries instead of
+  crashing, #1026); 60a6bc4b + 63c58249 (a stalled shader prewarm no longer starves the game, #1031: only if the prewarm
+  thread runs at a lowered priority); 3402b462 (#1042: only if the PS5 counts cores as Linux does).
+- Plugin API 7 (`game_clock`, `MKW_HACK_CODE_MODS`): draft PR adriadam10/mkw-recomp#1050, not merged; port it when its
+  final diff comes. `rt_game_code_mods()` goes in `core/base/host.h`, never `core/boot/gamelib.h`: build.py hashes
+  gamelib.h into the game id, and a line there rebuilds every game code library. It also forces `PW_FPS=auto` while
+  hacks_lock is held (game.c `fps_setting()`, the menu's row greyed with `UI_MENU_FPS_LOCKED`): that needs the fps=auto
+  port above in place first.
+
 ### Kept in mind, not planned
 
 - Diagnostics that would help the online stall: `MKW_SIMTRACE` (d3c3e87a: every guest wake/block/timeout),

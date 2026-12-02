@@ -83,55 +83,77 @@ volatile uint64_t rt_log_write_since, rt_log_write_tid;
 static void log_write(const char *p, size_t n);
 
 #ifdef __PROSPERO__
-// (ps5) The file writes leave the threads that log: a line goes to the Mac over UDP at once and into a 4 MiB queue that
+// (ps5) The file writes leave the threads that log: a line goes to the Mac over UDP at once and into a 2 MiB queue that
 // one thread writes to the drive. A write there can stall for seconds (run 66: twice 2.1 s in an hour; run 65 stopped
 // for good 21 s in, every thread that logged waiting behind stderr's lock, game threads too). A full queue drops lines
 // and says how many. rt_log_drain writes what is queued on the calling thread: the fatal and exit paths, last.
-#define LOGQ_CAP (4u << 20)
-static char g_logq[LOGQ_CAP];
+// (Kart World) Two buffers of 2 MiB, swapped under the lock: the writer used to copy up to 256 KiB out and move up to
+// 4 MiB down while it held g_logq_lock, and a writer taken off the CPU there held every game thread that logs behind
+// it (2026-12-02, online: the mod's lines into rt_log from game threads stalled 0.3-1.8 s; none once they left those
+// threads). The lock is now held for a pointer swap; a line is still a copy into the filling buffer.
+#define LOGQ_CAP (2u << 20)
+static char g_logq_buf[2][LOGQ_CAP];
+static char *g_logq = g_logq_buf[0];   // the buffer lines go into
 static size_t g_logq_n;
 static uint64_t g_logq_dropped;
 static PlatMutex g_logq_lock = PLAT_MUTEX_INIT;
 static PlatCond g_logq_cv;
 static int g_logq_started;
+static PlatMutex g_logq_write = PLAT_MUTEX_INIT;   // one writer of the taken buffer at a time (the thread, a drain)
 
-static size_t logq_take(char *out, size_t cap) {   // under g_logq_lock
-    size_t n = g_logq_n < cap ? g_logq_n : cap;
-    memcpy(out, g_logq, n);
-    memmove(g_logq, g_logq + n, g_logq_n - n);
-    g_logq_n -= n;
-    return n;
+static char *logq_swap(size_t *n, uint64_t *dropped) {   // under g_logq_lock: the full buffer out, the other one in
+    char *full = g_logq;
+    *n = g_logq_n, *dropped = g_logq_dropped;
+    g_logq = full == g_logq_buf[0] ? g_logq_buf[1] : g_logq_buf[0];
+    g_logq_n = 0, g_logq_dropped = 0;
+    return full;
+}
+
+static void logq_write(const char *p, size_t n, uint64_t dropped) {   // g_logq_write held
+    log_write(p, n);
+    if (dropped) {
+        char note[96];
+        int k = snprintf(note, sizeof note, "[host] log: %llu bytes dropped, the queue to the drive was full\n",
+                         (unsigned long long)dropped);
+        log_write(note, (size_t)k);
+    }
 }
 
 static void logq_main(void *arg) {
     (void)arg;
-    static char chunk[256 << 10];
-    plat_mutex_lock(&g_logq_lock);
     for (;;) {
-        while (!g_logq_n) plat_cond_wait(&g_logq_cv, &g_logq_lock);
-        size_t n = logq_take(chunk, sizeof chunk);
-        uint64_t dropped = g_logq_dropped;
-        g_logq_dropped = 0;
-        plat_mutex_unlock(&g_logq_lock);
-        log_write(chunk, n);
-        if (dropped) {
-            char note[96];
-            int k = snprintf(note, sizeof note, "[host] log: %llu bytes dropped, the queue to the drive was full\n",
-                             (unsigned long long)dropped);
-            log_write(note, (size_t)k);
-        }
+        // the writer owns the taken buffer until the next swap, which only it (or a drain, under g_logq_write) makes
+        plat_mutex_lock(&g_logq_write);
         plat_mutex_lock(&g_logq_lock);
+        while (!g_logq_n && !g_logq_dropped) {
+            plat_mutex_unlock(&g_logq_write);
+            plat_cond_wait(&g_logq_cv, &g_logq_lock);
+            plat_mutex_unlock(&g_logq_lock);
+            plat_mutex_lock(&g_logq_write);
+            plat_mutex_lock(&g_logq_lock);
+        }
+        size_t n;
+        uint64_t dropped;
+        char *full = logq_swap(&n, &dropped);
+        plat_mutex_unlock(&g_logq_lock);
+        logq_write(full, n, dropped);
+        plat_mutex_unlock(&g_logq_write);
     }
 }
 
-void rt_log_drain(void) {
-    static char chunk[256 << 10];
-    for (;;) {
+void rt_log_drain(void) {   // the fatal and exit paths: what is queued, on this thread
+    for (int i = 0; i < 2; i++) {
+        // the writer may be stuck on the drive (run 65): wait for it at most half a second, then leave the lines
+        int got = 0;
+        for (int ms = 0; ms < 500 && !(got = plat_mutex_trylock(&g_logq_write)); ms++) plat_sleep_ms(1);
+        if (!got) return;
         plat_mutex_lock(&g_logq_lock);
-        size_t n = logq_take(chunk, sizeof chunk);
+        size_t n;
+        uint64_t dropped;
+        char *full = logq_swap(&n, &dropped);
         plat_mutex_unlock(&g_logq_lock);
-        if (!n) return;
-        log_write(chunk, n);
+        if (n || dropped) logq_write(full, n, dropped);
+        plat_mutex_unlock(&g_logq_write);
     }
 }
 #endif
@@ -149,8 +171,8 @@ void rt_log_raw(const char *p, size_t n) {
     if (g_logq_started > 0) {
         if (g_logq_n + n <= LOGQ_CAP) memcpy(g_logq + g_logq_n, p, n), g_logq_n += n;
         else g_logq_dropped += n;
-        plat_cond_signal(&g_logq_cv);
         plat_mutex_unlock(&g_logq_lock);
+        plat_cond_signal(&g_logq_cv);   // (Kart World) after the unlock: the woken writer does not find the lock taken
         return;
     }
     plat_mutex_unlock(&g_logq_lock);

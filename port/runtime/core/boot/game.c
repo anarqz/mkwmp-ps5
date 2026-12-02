@@ -98,17 +98,30 @@ static int fixed_interval(const char *fps) {
 
 // PW_FPS=auto: the frame's interval from the time the game measured for the last one ([+0x128], ticks), logged
 // when it changes with the median that moved it.
+// (Kart World) mkw-recomp 8ca3cf09: each frame's game time too (the 60 Hz ticks its present advanced: this tree runs the
+// logic at 60 only), so an up answers game time lost and not late frames the pacer catches up; out of a race the
+// controller stays at 30 at most. PW_FPS_AUTO_LOSS=0 the rule before it (an up on the median alone).
 static int auto_interval(uint64_t obj) {
     static FpsAuto a;
-    static int ready;
-    static uint64_t last;   // when the last frame began: the real period, which the game's measure can fall short of
+    static int ready, loss_mode = -1;
+    static uint64_t last;         // when the last frame began: the real period, which the game's measure can fall short of
+    static uint64_t last_ticks;   // the game's ticks then: the game time the last frame advanced (its present interval)
     if (!ready) fps_auto_reset(&a), ready = 1;
-    uint64_t now = kern_now_ns();
+    if (loss_mode < 0) {
+        loss_mode = rt_knob("FPS_AUTO_LOSS", "1");
+        if (loss_mode != 1) rt_log("game: auto moves up on the median alone (PW_FPS_AUTO_LOSS)");
+    }
+    a.median_up = !RT_KNOB_ON(loss_mode);
+    fps_auto_cap(&a, race_scene_on() ? 0 : OUT_OF_RACE_MAX);   // 20 and 15 only in a race (host_frame_update)
+    uint64_t now = kern_now_ns(), t = atomic_load_explicit(&ticks, memory_order_relaxed);
     double ms = (double)*(const int64_t *)(uintptr_t)(obj + FRAME_MEASURED) * RT_TICK_NS / 1e6;
-    double real = last ? (now - last) / 1e6 / turbo_speed() : 0;
-    last = now;
-    int prev = a.iv, iv = fps_auto_step(&a, ms, real);
-    if (iv != prev) rt_log("game: auto interval %d -> %d (frame %.1f ms, real %.1f ms)", prev, iv, ms, real);
+    double real = last ? (now - last) / 1e6 / turbo_speed() : 0, game = last ? (t - last_ticks) * 1000.0 / 60.0 : -1;
+    last = now, last_ticks = t;
+    double lost = a.lost;   // game time lost up to the frame before (fps_auto.c): what an up answers
+    int prev = a.iv, iv = fps_auto_step(&a, ms, real, game);
+    if (iv != prev)
+        rt_log("game: auto interval %d -> %d (frame %.1f ms, real %.1f ms, game time lost %.0f ms)", prev, iv, ms, real,
+               lost);
     return iv;
 }
 
