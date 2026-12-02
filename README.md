@@ -2,14 +2,13 @@
 
 # PortWorld-PS5
 
-A native PlayStation 5 port of **Mario Kart World** (Nintendo Switch 2, version 1.8.0). It is a static recompilation, not
+A native PlayStation 5 port of a kart racing game for a current handheld console (version 1.8.0 of the game). It is a static recompilation, not
 an emulator: the game's code is translated ahead of time into a native PS5 program, and its graphics run on Vulkan
 through RADV.
 
 **No game files are included, and nothing of the game is ever downloaded.** You build it on your computer from your own
 legally obtained copy. No keys, no firmware, no Sony SDK files.
 
-![Racing on a PS5](docs/images/race-1.jpg)
 
 > Experimental. For research and personal use on your own console.
 
@@ -43,7 +42,6 @@ We are working on all of them. What already works:
 - Full picture quality: 2560×1440, presented as is.
 - Full texture quality: every texture in BC7, no lower-quality formats, no size caps, nothing trimmed.
 
-![Racing on a PS5](docs/images/race-2.jpg)
 
 ## What the port is good at
 
@@ -61,19 +59,17 @@ Once it is stable and running well, these are planned:
 - **Online / network play.**
 - **Game version 1.9** support.
 - **Community mods**, such as the new tracks the scene is making.
-- **Nintendo Switch controllers** (I do not have any yet to test with).
+- **Other controllers** (I do not have any yet to test with).
 - **PS5 Pro** support (I do not have one to test with).
 - Higher resolutions and higher frame rates.
 
 ## What you need
 
 **Console**
-- A PlayStation 5 with **kstuff-lite 1.07 or newer** and **ShadowMountPlus 1.7 or newer** running.
+- A PlayStation 5 able to run unsigned homebrew games from a folder or a package file.
 - Any model (original, digital, Slim, Pro) on a system software version where those run. Developed and tested on an
   original ("fat") PS5; the Slim runs it the same way; not yet tried on a Pro.
-- **The exact setup it is developed and tested with:** original PS5 on system software **11.60**, **kstuff
-  1.15-dr-test3-stable** (fPKG support) and **ShadowMountPlus 1.7beta12**. It ran exactly the same on
-  system software 10.01 before, and it also works on other system versions where kstuff and ShadowMountPlus run.
+- Developed and tested on an original PS5 on system software 11.60 (and before that on 10.01, exactly the same).
 - About **30 GB** free on an extended-storage drive or a USB drive (exFAT: the package is a single 28 GB file).
 
 **Computer** (to build it once from your own copy), one of:
@@ -112,8 +108,8 @@ window): useful for an Intel Mac, where the builder cannot make it.
 
 ### Builder version
 
-The builder has its own version, separate from Port World's: the window shows both ("FPKG builder 1.1.1 · builds Port
-World 0.78"). The builder changes when the tool changes; Port World's version is the port's. If a build is cut short
+The builder has its own version, separate from Port World's: the window title shows both (builder 1.1.1, builds Port
+World 0.78). The builder changes when the tool changes; Port World's version is the port's. If a build is cut short
 (for example, a power cut), the next one checks what was already compiled and redoes anything incomplete.
 
 Builder 1.1.1: the whole interface and its messages are in English; a second progress bar shows the whole build
@@ -123,11 +119,11 @@ them used to break that part of the build).
 ## How to install
 
 1. Download the builder for your system from the releases, open it, pick your `.nup` and an output folder. It
-   produces **one file, `PPSA99180.ffpkg`, with everything inside**: the title, your game, its code, the translated
+   produces **one package file, `PPSA99180.ffpkg`, with everything inside**: the title, your game, its code, the translated
    shaders and the player settings (about 28 GB). It is made from your own copy: never share it.
-2. Copy `PPSA99180.ffpkg` to a folder ShadowMountPlus scans (for example `/mnt/ext1/homebrew/`, or a USB drive
-   formatted as exFAT).
-3. Let ShadowMountPlus mount it and start Port World from the home screen. Nothing else to copy: on its first start
+2. Copy the package file to the folder your console's game loader reads (extended storage or a USB drive formatted
+   as exFAT).
+3. Let the loader register it and start Port World from the home screen. Nothing else to copy: on its first start
    the game makes its own data folder for saves and logs (`/mnt/ext1/homebrew/PPSA99180/mkwps5/`).
 
 > [!WARNING]
@@ -185,21 +181,17 @@ The builders (macOS, Linux, Windows) are published only as downloads in the rele
 - RADV (Mesa) built for the PS5 as the Vulkan driver.
 - Python 3 tools and Ninja for the generator, shader translator and build.
 
-## Built with AI, and donations are welcome
+## Built with AI
 
 This project is vibe coding: it is built with a lot of AI help, and that costs a lot. With the stability and speed it
-is reaching, the same approach could bring other games to the PS5 in the future, such as *The Legend of Zelda*,
-*Pokémon* or *Donkey Kong Bananza*.
+is reaching, the same approach could bring other games to the PS5 in the future.
 
-Port World is and will stay free. If you would like to support it, any donation is very welcome, and one towards a
-PS5 Pro, to test and tune the port on it, would be especially appreciated. Thank you!
-
-**Donations: [throne.com/elmonomalvad0](https://throne.com/elmonomalvad0)**
+Port World is and will stay free.
 
 ## References
 
 Projects this work builds on or has studied: mkw-recomp, totk-pc-recomp, LAS Recomp, MacNativeGames, Savage Wind Recomp,
-SkyboundTotk, Ryujinx, nxnative, Mario Kart World: Pit Stop, PS5_Vulkan, Longshot, Hookshot, PS5_MihawkGen, Eden,
+SkyboundTotk, Ryujinx, nxnative, Pit Stop, PS5_Vulkan, Longshot, Hookshot, PS5_MihawkGen, Eden,
 Eglantine, EglantinePS5, ProsperoEden, AnyPS5, KytyPS5, OpenAGC, OpenProspero AGC, openagc-psbc and ps5-agc-gears.
 Thank you to all of them.
 
@@ -208,6 +200,4 @@ Thank you to all of them.
 GPL-3.0-or-later as a whole ([`COPYING`](COPYING)); every file keeps its own license, see [`NOTICE`](NOTICE). The
 builder lists the third-party tools it carries in `THIRD_PARTY_NOTICES.txt`.
 
-Mario Kart World, Nintendo Switch and Nintendo Switch 2 are trademarks of Nintendo. PlayStation and PS5 are trademarks of
-Sony Interactive Entertainment. This project is not affiliated with or endorsed by either. The screenshots are our
-own captures of the port running, shown to document its state.
+All trademarks belong to their owners. This project is not affiliated with or endorsed by any game publisher or console maker.
