@@ -22,9 +22,13 @@ int hacks_lock(int on) {
     int was = atomic_exchange(&locked, on != 0);   // a frozen game runs again at its next present (freeze.c)
     int stuck = 0;
     if (on && (seed_used() || *cfg_value("PW_SEED"))) stuck |= MKW_HACK_SEED;   // the generators seeded at start
+    // (Kart World, mkw-recomp #1050, API 7) mods' exefs/ code changes built into the game's code: no lock takes them
+    // out, and a patch that changes the game's pacing (a 30 FPS one) changes its speed
+    if (on && rt_game_code_mods() > 0) stuck |= MKW_HACK_CODE_MODS;
     static _Atomic int last_stuck = -1;   // a plugin may call this every second: a line only when something changed
     int stuck_changed = atomic_exchange(&last_stuck, on ? stuck : -1) != (on ? stuck : -1);
     if ((on != 0) != (was != 0) || (on && stuck_changed))
-        rt_log("hacks: %s by a plugin%s", on ? "locked" : "unlocked", stuck & MKW_HACK_SEED ? "; on since the start: seed" : "");
+        rt_log("hacks: %s by a plugin%s%s%s", on ? "locked" : "unlocked", stuck ? "; on since the start:" : "",
+               stuck & MKW_HACK_SEED ? " seed" : "", stuck & MKW_HACK_CODE_MODS ? " code mods" : "");
     return stuck;
 }

@@ -187,6 +187,14 @@ static const void *(*const extension_slot[MAX_PLUGINS])(const char *, uint32_t) 
     S(16), S(17), S(18), S(19), S(20), S(21), S(22), S(23), S(24), S(25), S(26), S(27), S(28), S(29), S(30), S(31)};
 #undef S
 
+// (Kart World, mkw-recomp #1050) Version 7: the game's clock (game.c, 60 Hz ticks counted at presents) and the host's
+// monotonic one (not the guest's, which the turbo speeds up), for a plugin that measures game time against real time.
+// Each read is atomic on its own; a present between the two moves the ticks by one frame.
+static void api_game_clock(uint64_t *game_ticks, uint64_t *mono_ns) {
+    if (game_ticks) *game_ticks = frame_step_ticks();
+    if (mono_ns) *mono_ns = kern_now_ns();
+}
+
 static const MkwPluginApi api_template = {
     .size = sizeof(MkwPluginApi),
     .version = PW_PLUGIN_API_VERSION,
@@ -209,6 +217,7 @@ static const MkwPluginApi api_template = {
     .overlay_show = plugin_overlay_show,
     .on_exit = api_on_exit,
     .hacks_lock = hacks_lock,   // (Port World) version 6's: core/hacks/lock.c
+    .game_clock = api_game_clock,   // (Kart World) version 7's
     // language, profile_name, setting_get, setting_set and extension: per plugin (start_plugin)
 };
 

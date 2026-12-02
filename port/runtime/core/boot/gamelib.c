@@ -57,6 +57,14 @@ const RtGame *rt_game(void) {
     return game;
 }
 
+// (Kart World, mkw-recomp #1050) How many code changes of mods (exefs/ .ips, .pchtxt) the game code was built with:
+// hacks_lock reports them (plugin API 7, MKW_HACK_CODE_MODS). Not fatal without tables, as rt_game is: a plugin may ask
+// from mkw_plugin_init, before the game code loads. Declared in host.h, not gamelib.h, which the game id hashes.
+int rt_game_code_mods(void) {
+    const RtGame *g = game ? game : find(NULL);
+    return g ? g->nimage_patches : 0;
+}
+
 // Without loading it: the start screen keeps no library mapped, so a new setup can replace it (Windows does not let a
 // loaded DLL be overwritten). The id file beside it (build.py --dist, prepare.py) says which headers it was built with;
 // the game's own start loads it and checks it again.

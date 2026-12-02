@@ -16,4 +16,4 @@ sparse and precomputed BC7.
 | `vk_tex_wb.c` | CPU reads of what the GPU wrote: mirrored textures written back to their storage (at an invalidate, memcpy or ReadTexels, and the small ones at their fence; mkw-recomp ea206233, e5625908) |
 | `vk_astc.c` | ASTC on the GPU: decoded by compute and recompressed to BC7 (`PW_ASTC_BC7`) |
 | `vk_sparse.c` | MKW's own: sparse textures as Vulkan sparse images, tiles bound at each `MapVirtual`; cube compatibility only for cube targets; private small-mip backing initialized separately from shared tiles and sparse resources released before allocator shutdown |
-| `vk_texpre.c` | MKW's own: BC7 of the ASTC textures encoded offline (`PW_TEXPRE`, off) |
+| `vk_texpre.c` | MKW's own: BC7 of the ASTC textures encoded offline (`PW_TEXPRE`, off), and the GPU encoder's BC7/BC1 blocks kept from an earlier run (`PW_TEXPRE_WRITEBACK`, mkw-recomp 8381e246/f0529143), read on threads of their own (`PW_TEXPRE_ASYNC`), written by one paced thread (`PW_TEXPRE_FSYNC`, `PW_TEXPRE_WB_PAUSE`) under a size cap (`PW_TEXPRE_MAX_MIB`) |

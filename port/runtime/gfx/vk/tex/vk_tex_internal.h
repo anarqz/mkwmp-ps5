@@ -25,6 +25,7 @@ typedef struct Tex {
     VmaAllocation alloc;          // own memory; NULL when bound into pool memory
     VmaAllocation bound_to;       // the pool memory it is bound into
     uint32_t wgen;                // page generation of the last upload check
+    uint64_t texpre_ticket;       // vk_texpre.c: the queued cache read that filled it (0 none), checked by make_fresh
     uint32_t checked;             // submit_epoch of the last check from a draw binding
     uint32_t seen;                // submit_epoch of the last lookup of any kind (evict_idle: idle since then)
     uint32_t born;                // (fase 1) submit_epoch when the entry was made (PW_TARGET_REAP=2)
@@ -159,6 +160,7 @@ void sweep_released(void);
 
 // vk_tex_upload.c: uploads and the freshness checks
 void make_fresh(Tex *e);
+void upload_again(Tex *e);   // a mirrored texture not GPU-owned uploaded anew (a failed texture cache read)
 void make_fresh_snap(Tex *e);
 void expand_rgb(int format, const uint8_t *src, uint8_t *dst, size_t n);
 void shrink_rgb(int format, const uint8_t *src, uint8_t *dst, size_t n);

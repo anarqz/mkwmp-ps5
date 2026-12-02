@@ -50,7 +50,7 @@ static const char *const known[] = {
     "UI",              // (Port World) native (default): the native UI's overlay as the in-game menu; classic: the old one
     "UI_THEME", "UI_CONTRAST",   // (Port World) the native UI's look (ui/shell/shell_look.cpp), from the fork
     "PAD_LAYOUT", "PERF_OVERLAY", "PERF_OVERLAY_TEST", "PERF_SLOW_MS", "PICTURE_FIT", "PLAYER_MODE", "PIPELINE_CACHE", "PIPE_AUTOSAVE_S", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_STALL", "PIPE_SYNC", "PIPE_TRACE", "POOL_SPILL", "PIPE_WAIT", "PRESSURE_SYNC", "PIPE_WORKERS",
-    "DEPTH_CLEAR_ALL", "GPU_MEM_LIMIT_HEAP0", "GPU_MEM_LIMIT_HEAP1", "IMG_DEDICATED_KIB", "PS5_BIGCOMMIT", "PS5_BALLAST_MIB", "PS5_BALLAST_FREE_S", "FAIL_ALLOC", "PS5_INCOMP_PARK", "PS5_SWAP_BENCH_MIB", "PS5_SWAP", "PS5_SWAP_MIB", "PS5_SWAP_FREE_MIB", "PS5_SWAP_ONCE", "PS5_SWAP_AGE_S", "PS5_SWAP_SHM", "PS5_SWAP_PACKED", "PS5_SHM_PROBE", "PS5_ZPOOL_FLEX_MIB", "PS5_HEAP_PROFILE", "PS5_TEXHEAP_CENSUS", "PS5_HEAP_CENSUS", "PS5_REGION_CENSUS", "PS5_TEXFREE", "PS5_TEXFREE_TAIL", "PS5_TEXFREE_DISCARD", "PS5_TEXFREE_SWAP_S", "PS5_HEAPFREE", "COPY_SWEEP", "COPY_STORE", "COPY_COLD", "COPY_BYADDR", "COPY_NEVER_AGE", "SPIRV_TRIM", "GEN_RELEASE", "CMDMEM_PROBE", "LEDGER", "PIN_DEDUP", "PS5_MEM_PROBE", "PS5_RECLAIM", "PS5_UNIT_BLOCKS", "PS5_DISPLAY", "PS5_GPU_ACCESS", "PS5_HZ", "PS5_LOG_FSYNC_MS", "PS5_RESERVE_MB", "PS5_RADV_PIECES", "PS5_SPARE_MIB", "PS5_STACK_MB", "PS5_STATS_S", "PS5_STATS_SYNC", "PS5_TSC", "PS5_UNIT_TOP", "PS5_WRITE_WATCH", "PS5_ZERO_SCAN", "REPLAY_PAR", "REPLAY_PAR_DRAWS", "REPLAY_PAR_THREADS", "SEQ_WATCH", "SPARSE_MAX_DIM", "SPARSE_MIN_DIM", "TARGET_REAP", "WW_CHECK",   // (Port World) ours, kept through base updates
+    "DEPTH_CLEAR_ALL", "GPU_MEM_LIMIT_HEAP0", "GPU_MEM_LIMIT_HEAP1", "IMG_DEDICATED_KIB", "PS5_BIGCOMMIT", "PS5_BALLAST_MIB", "PS5_BALLAST_FREE_S", "FAIL_ALLOC", "PS5_INCOMP_PARK", "PS5_SWAP_BENCH_MIB", "PS5_SWAP", "PS5_SWAP_MIB", "PS5_SWAP_FREE_MIB", "PS5_SWAP_ONCE", "PS5_SWAP_AGE_S", "PS5_SWAP_SHM", "PS5_SWAP_PACKED", "PS5_SHM_PROBE", "PS5_ZPOOL_FLEX_MIB", "PS5_ZPOOL_FLEX_FLOOR_MIB","PS5_HEAP_PROFILE", "PS5_TEXHEAP_CENSUS", "PS5_HEAP_CENSUS", "PS5_REGION_CENSUS", "PS5_TEXFREE", "PS5_TEXFREE_TAIL", "PS5_TEXFREE_DISCARD", "PS5_TEXFREE_SWAP_S", "PS5_HEAPFREE", "COPY_SWEEP", "COPY_STORE", "COPY_COLD", "COPY_BYADDR", "COPY_NEVER_AGE", "SPIRV_TRIM", "GEN_RELEASE", "CMDMEM_PROBE", "LEDGER", "PIN_DEDUP", "PS5_MEM_PROBE", "PS5_RECLAIM", "PS5_UNIT_BLOCKS", "PS5_DISPLAY", "PS5_GPU_ACCESS", "PS5_HZ", "PS5_LOG_FSYNC_MS", "PS5_RESERVE_MB", "PS5_RADV_PIECES", "PS5_SPARE_MIB", "PS5_STACK_MB", "PS5_STATS_S", "PS5_STATS_SYNC", "PS5_TSC", "PS5_UNIT_TOP", "PS5_WRITE_WATCH", "PS5_ZERO_SCAN", "REPLAY_PAR", "REPLAY_PAR_DRAWS", "REPLAY_PAR_THREADS", "SEQ_WATCH", "SPARSE_MAX_DIM", "SPARSE_MIN_DIM", "TARGET_REAP", "WW_CHECK",   // (Port World) ours, kept through base updates
     "PROBE", "QUEUE_WAITS", "PROFILE", "PROFILE_CHAINS", "PROFILE_DIR", "PROFILE_FRAMES",
     "PROFILE_MAIN", "PROFILE_RENDER", "PUSH_SKIP", "PUSH_STAGE", "RDOC", "RDOC_DIR", "RDOC_DLL", "REEXEC", "ROMFS_RACE",
     "BIND_XF", "DRAIN_HELD", "FLK", "REG_COW", "SLOT_PIN", "REG_LATE", "REG_QUEUED", "REPLAY_ASYNC", "USNAP_CMP",
@@ -59,6 +59,8 @@ static const char *const known[] = {
     "SHADER_MEMO", "SHADOW_SIZE", "SHARED_FONTS", "SHARPNESS", "SHORTCUT_ASKED", "SHOTS", "SHOTS_DIR", "SHOTS_FULL", "SPARSE_IMAGES", "SPARSE_MIB", "SPARSE_NO_BUFFER", "SPIN", "SPIN_HANDOFF_US", "SPLIT_DRAWS", "SPLIT_DRAWS_FIRST", "SPLIT_US", "SPLIT_US_FIRST", "STEAM_X11", "STICK_DEADZONE", "SWITCH2", "SWKBD_ANSWER",
     "SKIP_PROGRAMS", "SWKBD_TEST", "TEX_ALIAS", "TEX_MEMO", "TEX_WB_BYTES", "TRIM_CAP_MIB", "TRIM_EMPTY_MS", "TRIM_GUARD", "TRIM_KEEP_GPU", "UP_CHUNK_MIB", "TRIM_OLDEST", "TEX_QUALITY", "TEX_OVERWRITTEN", "TEX_RELEASED_MIB", "TIMER_1MS", "TRACE", "TURBO", "TURBO_SPEED", "SKIP_MOVIES", "SEED", "UNLOCK_ALL", "QUICK_RACE", "FREEZE_KEYS", "QUALITY", "TRACE_UBO", "TRACE_UBO_OUT", "UBO_SNAPSHOT", "USNAP_PAR", "USNAP_SPLIT", "UPSCALER", "VRR", "VK_DYN_A2C", "VK_DYN_VERTEX", "VK_NO_FLOAT64",
     "SHADOW", "SYS_FREE_MIN_MIB", "TEX_ARRAY_MAX", "TEX_MAX", "TEX_SPARSE_2D_MAX", "ZBLOCK",   // (Port World) ours, kept through base updates
+    "TEXPRE", "TEXPRE_ASYNC", "TEXPRE_JOBS", "TEXPRE_MAX_MIB", "TEXPRE_RECORD", "TEXPRE_WRITEBACK",   // gfx/vk/tex/vk_texpre.c
+    "TEXPRE_FSYNC", "TEXPRE_WB_PAUSE",   // (Port World) its write-back's pacing on the PS5's slow drive
     "VK_PRESENT", "VK_RECORDER", "VK_SSBO_ALIGN", "VK_SUBGROUP", "VK_SUBGROUP_PIN", "VK_TEX_POOL_BLOCK_MIB", "VK_TEX_POOL_MIN", "VK_VALIDATION", "VOLUME", "VRAM_HEADROOM", "VRAM_LOG", "VRAM_MARGIN", "VS_OUTS",
     "UPDATE_AS", "UPDATE_CHECK", "UPDATE_REPO", "START_SCREEN", "WINDOW_SIZE", "ZSTD_CHECK", "ZSTD_NATIVE",
 };
@@ -88,6 +90,9 @@ static const struct { const char *key, *section; } sections[] = {
     {"BIND_SKIP", "performance"}, {"SHADER_MEMO", "performance"}, {"PIPE_MEMO", "performance"}, {"TEX_MEMO", "performance"}, {"DESC_TEMPLATE", "performance"},
     {"PUSH_SKIP", "performance"}, {"SPLIT_DRAWS", "performance"}, {"SPLIT_US", "performance"}, {"SPLIT_DRAWS_FIRST", "performance"}, {"SPLIT_US_FIRST", "performance"}, {"VK_VALIDATION", "performance"},
     {"VK_DYN_A2C", "performance"}, {"VK_DYN_VERTEX", "performance"}, {"VK_SUBGROUP_PIN", "performance"},
+    {"TEXPRE", "performance"}, {"TEXPRE_WRITEBACK", "performance"}, {"TEXPRE_ASYNC", "performance"},
+    {"TEXPRE_MAX_MIB", "performance"}, {"TEXPRE_RECORD", "performance"}, {"TEXPRE_FSYNC", "performance"},
+    {"TEXPRE_WB_PAUSE", "performance"},
     {"TRACE", "diagnostics"}, {"FLIGHT", "diagnostics"}, {"FLIGHT_SPIKE_MS", "diagnostics"},
     {"TURBO", "hacks"}, {"TURBO_SPEED", "hacks"}, {"SKIP_MOVIES", "hacks"}, {"SEED", "hacks"}, {"UNLOCK_ALL", "hacks"}, {"FREEZE_KEYS", "hacks"},
     {"QUICK_RACE", "hacks"}, {"CLASSIC_GP", "hacks"}, {"CLASSIC_VS", "hacks"}, {"MODS", "launcher"}, {"MODS_ACK", "launcher"}, {"MODS_PLAYED", "launcher"},
@@ -150,6 +155,13 @@ static const CfgMeta metas[] = {
     // textures and memory
     {"ASTC", "auto", "auto|gpu|native|cpu", RESTART}, {"MEMORY", "auto", "auto|import|mirror|verify", RESTART},
     {"TEX_ALIAS", "1", "0|1", RESTART}, {"ZSTD_NATIVE", "1", "0|1", RESTART}, {"ZSTD_CHECK", "0", "0|1", RESTART},
+    // (Kart World, mkw-recomp 8381e246 / f0529143) the ASTC texture cache (gfx/vk/tex/vk_texpre.c): off unless TEXPRE
+    // names a folder (1: <data folder>/texpre); with it the GPU encoder's blocks are kept there (WRITEBACK), read on
+    // threads of their own (ASYNC), up to MAX_MIB (0: no cap; 8192 here, mkw-recomp 40960: the PS5's drive is shared).
+    // RECORD unset follows WRITEBACK (on without it). FSYNC and WB_PAUSE (Port World) pace the writer on a slow drive.
+    {"TEXPRE", "", NULL, RESTART}, {"TEXPRE_WRITEBACK", "1", "0|1", RESTART}, {"TEXPRE_ASYNC", "1", "0|1", RESTART},
+    {"TEXPRE_MAX_MIB", "8192", "0..1048576", RESTART}, {"TEXPRE_RECORD", "", "0|1", RESTART},
+    {"TEXPRE_FSYNC", "1", "0|1", RESTART}, {"TEXPRE_WB_PAUSE", "100", "0..1000", RESTART},
     // render fixes
     {"FIX_C0", "1", "0|1", RESTART}, {"FIX_ZERO", "1", "0|1", RESTART},
     {"BIND_SKIP", "1", "0|1", RESTART}, {"SHADER_MEMO", "1", "0|1", RESTART}, {"PIPE_MEMO", "1", "0|1", RESTART}, {"TEX_MEMO", "1", "0|1", RESTART},

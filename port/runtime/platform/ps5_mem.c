@@ -1198,13 +1198,29 @@ static int zpool_class(uint32_t len) {
     for (int c = 0; c < ZPOOL_CLASSES; c++) if (len <= zpool_sz[c]) return c;
     return -1;
 }
+int32_t sceKernelAvailableFlexibleMemorySize(size_t *available);   // ps5platform/kernel.h
+const char *cfg_get(const char *name);                            // core/base/cfg.c
+
 static void *zpool_alloc(uint32_t len) {
     int c = zpool_class(len);
     if (c < 0) return NULL;
     plat_mutex_lock(&zpool_lock);
     if (!zpool_head[c]) {
         void *chunk = NULL;
-        if (zpool_flex_bytes + ZPOOL_CHUNK <= ZPOOL_FLEX_MAX) {
+        // (Kart World) only while the title's flexible memory keeps a floor free (PW_PS5_ZPOOL_FLEX_FLOOR_MIB, default 128):
+        // the cap above was set when ~115-123 MiB stayed free all race (p252), and with MKWMP built in a 20-minute online
+        // session went down to 11 MiB free (2026-12-02); RomFS and the system take theirs from it. Under the floor the
+        // chunk comes from direct memory, as when the flexible map is refused.
+        static int64_t floor_b = -1;
+        if (floor_b < 0) {
+            const char *e = cfg_get("PW_PS5_ZPOOL_FLEX_FLOOR_MIB");
+            long m = e && *e ? atol(e) : 128;
+            floor_b = (int64_t)(m < 0 ? 0 : m) << 20;
+        }
+        size_t flex_free = 0;
+        int flex_room = sceKernelAvailableFlexibleMemorySize(&flex_free) == 0 &&
+                        (int64_t)flex_free >= floor_b + (int64_t)ZPOOL_CHUNK;
+        if (flex_room && zpool_flex_bytes + ZPOOL_CHUNK <= ZPOOL_FLEX_MAX) {
             if (sceKernelMapFlexibleMemory(&chunk, ZPOOL_CHUNK, KPROT_READ | KPROT_WRITE, 0) == 0 && chunk)
                 zpool_flex_bytes += ZPOOL_CHUNK;
             else chunk = NULL;

@@ -289,6 +289,9 @@ void kern_bind_system_event(Cpu *c, uint64_t ev, int autoclear);   // guest thre
 void kern_signal_system_event(uint64_t ev);                // any thread
 int kern_svc(Cpu *c, uint32_t imm);                        // thread/sync SVCs; 1 if handled
 uint64_t kern_now_ns(void);
+// gamelib.c: the mods' code changes (exefs/ .ips, .pchtxt) the game code was built with; 0 without tables, not fatal
+// as rt_game is (hacks_lock's MKW_HACK_CODE_MODS, plugin API 7). Declared here, not in gamelib.h, which the game id hashes.
+int rt_game_code_mods(void);
 extern uint64_t rt_guest_start_ns;   // kern_now_ns when the guest started (boot.c), 0 before
 typedef struct { uint64_t svcs, threads, host_calls; } RtStats;
 RtStats rt_stats(void);                                    // host_calls: hostfn_calls()

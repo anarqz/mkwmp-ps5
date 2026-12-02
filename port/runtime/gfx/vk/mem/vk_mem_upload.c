@@ -432,6 +432,22 @@ static void *staging(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc, int
 
 void *vk_staging(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc) { return staging(size, buf, alloc, 1); }
 
+// (Kart World, mkw-recomp #899 / 8381e246) A staging buffer or NULL, never a trim or a wait: the texture cache's
+// write-back (vk_texpre.c) goes without its copy rather than evict textures or stall the replay for it.
+void *vk_staging_try(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc) {
+    VkCtx *c = vk_ctx();
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size ? size : 16,
+                             .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VmaAllocationCreateInfo aci = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+                                   .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+    // the staging pool once staging() made it (the first upload); the default pool before
+    if (__atomic_load_n(&stg_pool_tried, __ATOMIC_ACQUIRE) && stg_pool && bi.size <= STG_BLOCK / 2) aci.pool = stg_pool;
+    VmaAllocationInfo info;
+    VkResult r = vmaCreateBuffer(c->vma, &bi, &aci, buf, alloc, &info);
+    if (r != VK_SUCCESS && aci.pool) aci.pool = NULL, r = vmaCreateBuffer(c->vma, &bi, &aci, buf, alloc, &info);
+    return r == VK_SUCCESS ? info.pMappedData : NULL;
+}
+
 // Out of memory: released and idle textures go (vk_texture_trim), and, with no vk_upload_begin open (this thread's or
 // another's: the lock waits for it), the open batch is sent and waited for; then the GPU and the batches in flight are
 // waited for and what they held is freed. What was released or evicted while the batch was open waits for it (defer),
@@ -505,6 +521,7 @@ uint64_t vk_upload_flush(int wait) {
     VkCtx *c = vk_ctx();
     uint64_t seq = next_seq;
     if (c && open_active) {
+        vk_texpre_reads_wait();   // texture cache reads into this batch's staging (vk_texpre.c)
         for (int i = 0; i < open_b.nstg; i++) vmaFlushAllocation(c->vma, open_b.stg[i].alloc, 0, VK_WHOLE_SIZE);
         vk_uptime_end(open_b.cb, open_b.ut);
         vk_crumb_end(open_b.cb, VK_CRUMB_UPLOAD, open_b.crumb);
@@ -637,6 +654,7 @@ uint64_t upload_batches(void) { return next_seq; }
 
 // vk_mem_shutdown, the device idle: every batch and dead object goes, and the staging pool.
 void upload_shutdown(VkCtx *c) {
+    vk_texpre_shutdown();   // its writer holds staging buffers until it finishes
     bg_shutdown();
     plat_rmutex_lock(&cmd_lock);
     retire(c, 1);
