@@ -229,10 +229,16 @@ static void hostfn_entry(Cpu *c) {
             return;
         }
     }
-    uint64_t n = __atomic_fetch_add(&s->calls, 1, __ATOMIC_RELAXED);
-    if (__builtin_expect(!n && (rt_trace & RT_TRACE_HOSTCALL), 0)) {
-        char lr[96];
-        rt_log("host call %s from %s", s->name, ldr_describe(c->x[30] - 4, lr, sizeof lr));
+    // (Kart World) as mkw-recomp 924e8f43: ~1.3 million calls a second in a 2-player race, mostly from the threads that
+    // record the draws. The count is a statistic: without the trace it is a plain add (a lost one does not matter); the
+    // locked add bounced its line between those threads (upstream: hostfn_entry 1.20 % -> 0.53 % of the samples).
+    if (__builtin_expect(rt_trace & RT_TRACE_HOSTCALL, 0)) {
+        if (!__atomic_fetch_add(&s->calls, 1, __ATOMIC_RELAXED)) {
+            char lr[96];
+            rt_log("host call %s from %s", s->name, ldr_describe(c->x[30] - 4, lr, sizeof lr));
+        }
+    } else {
+        s->calls++;
     }
     if (s->blocking) {
         hostfn_blocking(c, s->fn);
