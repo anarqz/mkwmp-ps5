@@ -3015,3 +3015,7 @@ msgid ""
 msgstr ""
 "Il primo avvio dopo l'installazione o un aggiornamento richiede qualche minuto. Gli avvii "
 "successivi sono molto più rapidi."
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "Automatica finché una mod la blocca."

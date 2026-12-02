@@ -2981,3 +2981,7 @@ msgid ""
 msgstr ""
 "Kurulum ya da güncellemeden sonraki ilk açılış birkaç dakika sürer. Sonraki açılışlar çok daha "
 "hızlıdır."
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "Bir mod kilitlediği sürece otomatik."

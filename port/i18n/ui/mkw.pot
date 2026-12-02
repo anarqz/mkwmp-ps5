@@ -2810,3 +2810,8 @@ msgctxt "UI_BOOT_NOTE"
 msgid ""
 "The first start after installing or updating takes a few minutes. Later starts are much faster."
 msgstr ""
+
+#. The Frame rate row greyed out while a mod locks the hacks (game.c fps_setting)
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr ""

@@ -2,7 +2,9 @@
 // MkwPluginApi.hacks_lock): while a plugin says the player is online, the hacks that can be used to cheat are ignored
 // whatever portworld.ini or the environment says, where each is read: turbo (turbo.c), freeze (freeze.c) and the input
 // script's playback (input/input_script.c); the menu's Hacks tab greys their rows out with Same randomness
-// (ui/menu/settings_tabs.cpp). The seed applies at start and cannot be taken back live: hacks_lock says when it is on.
+// (ui/menu/settings_tabs.cpp). (Kart World, mkw-recomp 579ce8e4) The frame rate is automatic too (core/boot/game.c
+// fps_setting; the Screen tab greys Frame rate out): a fixed rate the console does not hold runs the race slower than
+// real time, so that player falls behind. The seed applies at start and cannot be taken back live: hacks_lock says when it is on.
 // (PortWorld has no logic rate setting: MKW_HACK_LOGIC_HZ is never returned.) The other hacks (Classic GP / VS,
 // unlock everything, the quick race, skip movies) are left as they are.
 #include <stdatomic.h>

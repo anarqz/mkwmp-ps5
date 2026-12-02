@@ -2896,3 +2896,7 @@ msgctxt "UI_BOOT_NOTE"
 msgid ""
 "The first start after installing or updating takes a few minutes. Later starts are much faster."
 msgstr "설치하거나 업데이트한 뒤 처음 시작할 때는 몇 분 걸립니다. 이후에는 훨씬 빠르게 시작됩니다."
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "모드가 잠그는 동안 자동입니다."

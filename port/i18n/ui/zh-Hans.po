@@ -2862,3 +2862,7 @@ msgctxt "UI_BOOT_NOTE"
 msgid ""
 "The first start after installing or updating takes a few minutes. Later starts are much faster."
 msgstr "安装或更新后的首次启动需要几分钟。之后的启动会快得多。"
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "模组锁定时为自动。"

@@ -235,6 +235,9 @@ static void tab_graphics(float scale) {
     {   // the game's present interval (core/boot/game.c), live; "game" (its own 1-2 choice) is for A/B only
         static const char *const vals[] = {"auto", "60", "30", "20", "15"};
         const char *names[5] = {menu_text(UI_MENU_FPS_AUTO), "60", "30", "20", "15"};
+        // (Kart World, mkw-recomp 579ce8e4) automatic while a plugin holds the hacks' lock, whatever the row says
+        // (core/boot/game.c fps_setting)
+        if (hacks_locked()) opt_disable_next(UI_MENU_FPS_LOCKED);
         opt_choice_list("PW_FPS", UI_MENU_FPS, vals, names, 5, UI_MENU_FPS_DESC);
     }
     {   // frames made between the game's (gfx/vk/device/vk_framegen.c), live

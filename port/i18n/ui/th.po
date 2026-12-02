@@ -2947,3 +2947,7 @@ msgctxt "UI_BOOT_NOTE"
 msgid ""
 "The first start after installing or updating takes a few minutes. Later starts are much faster."
 msgstr "การเริ่มครั้งแรกหลังติดตั้งหรืออัปเดตจะใช้เวลาสักครู่ การเริ่มครั้งต่อไปจะเร็วขึ้นมาก"
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "อัตโนมัติขณะที่ม็อดล็อกไว้"

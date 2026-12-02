@@ -36,6 +36,21 @@ int64_t frame_step_world_us(void) { return seqwatch_since_us(); }
 
 uint64_t frame_step_ticks(void) { return atomic_load_explicit(&ticks, memory_order_relaxed); }
 
+// (Kart World) mkw-recomp 579ce8e4: PW_FPS in effect: "auto" while a plugin holds the hacks' lock (core/hacks/lock.c;
+// MKWMP takes it online), whatever portworld.ini, the environment or the menu says. A fixed rate the console does not
+// hold runs the race in slow motion, since each frame advances its interval and no more; in a session the plugin keeps
+// fair that player falls behind the others, while auto keeps 1.00x down to 15 fps. Logged when the lock overrides a value.
+static const char *fps_setting(void) {
+    const char *v = cfg_value("PW_FPS");
+    static int told;
+    int over = hacks_locked() && strcmp(v, "auto");
+    if (over != told) {
+        told = over;
+        rt_log("game: frame rate %s (PW_FPS %s)", over ? "automatic while a plugin holds the hacks' lock" : "as set", v);
+    }
+    return hacks_locked() ? "auto" : v;
+}
+
 // Game speed, for tools/run/summary.py: game seconds per real second over each window, and how often the interval
 // changed. Below 1 the game runs in slow motion.
 static struct { uint64_t t0; uint32_t clock0; unsigned frames, changes; int interval; } sp;
@@ -53,7 +68,7 @@ static void speed_note(int interval) {
     if (now - sp.t0 < SPEED_WINDOW_NS) return;
     double real = (double)(now - sp.t0) / 1e9;
     rt_log("game: speed %.2fx over %.1f s (%u frames, %u interval changes, PW_FPS %s)",
-           (double)(clock - sp.clock0) / 60.0 / real, real, sp.frames, sp.changes, cfg_value("PW_FPS"));
+           (double)(clock - sp.clock0) / 60.0 / real, real, sp.frames, sp.changes, fps_setting());
     sp.t0 = now, sp.clock0 = clock, sp.frames = sp.changes = 0;
 }
 
@@ -143,7 +158,7 @@ static int auto_want(uint64_t obj) {
 static void host_frame_update(Cpu *c) {
     static int saved = -1;
     uint32_t *fixed = (uint32_t *)(uintptr_t)(c->x[0] + FRAME_FIXED);
-    const char *fps = cfg_value("PW_FPS");
+    const char *fps = fps_setting();   // auto while a plugin holds the hacks' lock
     // A full-screen movie (a cup opening) goes at the game's own choice, 60 or 30 as on the console, whatever PW_FPS
     // says: at 15 it played at 15 and its skip (core/hacks/skip.c, presses counted in 60 Hz ticks) never landed
     // (gp15a, vis2: "no end of the movie after 600 ticks"; Adrià 15/11/2026: "el vídeo no se salta y se ve laggeado")

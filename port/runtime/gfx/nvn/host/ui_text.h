@@ -276,7 +276,8 @@ typedef enum {
     // (Port World) the boot screen while the game waits for its shaders and pipelines (ui/overlay/overlay_boot.cpp,
     // core/boot/boot_progress.h): the title, the four stages, "Step %d of %d" and the note
     UI_BOOT_TITLE, UI_BOOT_START, UI_BOOT_LOAD, UI_BOOT_COMPILE, UI_BOOT_BUILD, UI_BOOT_STEP, UI_BOOT_NOTE,
-    UI_MENU_LAST_ID = UI_BOOT_NOTE,
+    UI_MENU_FPS_LOCKED,   // the Frame rate row greyed out while a mod locks the hacks (game.c fps_setting; mkw-recomp 579ce8e4)
+    UI_MENU_LAST_ID = UI_MENU_FPS_LOCKED,
     UI_TEXT_COUNT
 } UiTextId;
 

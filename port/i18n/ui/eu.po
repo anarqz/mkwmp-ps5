@@ -3009,3 +3009,7 @@ msgid ""
 msgstr ""
 "Instalatu edo eguneratu ondorengo lehen abiarazteak minutu batzuk behar ditu. Hurrengoak askoz "
 "azkarragoak dira."
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "Automatikoa mod batek blokeatzen duen bitartean."

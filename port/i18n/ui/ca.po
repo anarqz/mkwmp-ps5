@@ -2993,3 +2993,7 @@ msgid ""
 msgstr ""
 "La primera arrencada després d'instal·lar o actualitzar triga uns minuts. Les següents són molt "
 "més ràpides."
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "Automàtic mentre un mod el bloqueja."

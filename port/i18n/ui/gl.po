@@ -2982,3 +2982,7 @@ msgid ""
 msgstr ""
 "O primeiro inicio despois de instalar ou actualizar leva uns minutos. Os seguintes son moito máis "
 "rápidos."
+
+msgctxt "UI_MENU_FPS_LOCKED"
+msgid "Automatic while a mod locks it."
+msgstr "Automático mentres un mod o bloquea."
