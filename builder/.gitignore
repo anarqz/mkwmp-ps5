@@ -1,0 +1,3 @@
+# build_exe.ps1's work folder and its .exe
+build-exe/
+dist/

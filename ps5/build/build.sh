@@ -22,7 +22,9 @@ L=${LOGS:-/root/mkwmp-build}; mkdir -p "$L"
 step() { local n=$1; shift; local t=$SECONDS; echo "==> $n"; "$@" > "$L/$n.log" 2>&1 || { tail -n 40 "$L/$n.log"; echo "FAILED: $n (log $L/$n.log)"; exit 1; }; echo "    done in $((SECONDS-t)) s"; }
 export DEBIAN_FRONTEND=noninteractive PATH=/opt/venv/bin:/usr/local/bin:$PATH TC=${TC:-/tc}
 # the version the title reports: this repo's own tags (PortWorld-PS5's v0.* are its history, not ours)
-MKWMP_BUILD_VERSION=$(git -c safe.directory='*' -C "$REPO" describe --tags --always --dirty --exclude 'v0.*' 2>/dev/null || echo dev)
+# (a source without .git, as the builder .exe unpacks it, says it in VERSION)
+MKWMP_BUILD_VERSION=$(git -c safe.directory='*' -C "$REPO" describe --tags --always --dirty --exclude 'v0.*' 2>/dev/null \
+    || cat "$REPO/VERSION" 2>/dev/null || echo dev)
 export MKWMP_BUILD_VERSION
 export UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_CACHE_DIR=/opt/uv/cache UV_PROJECT_ENVIRONMENT=/opt/uv/venv UV_LINK_MODE=copy
 

@@ -29,7 +29,37 @@ import time
 from pathlib import Path
 
 IS_WINDOWS = os.name == "nt"
-REPO = Path(__file__).resolve().parent.parent          # builder/ lives at the repository root
+FROZEN = getattr(sys, "frozen", False)                  # the single .exe (builder/build_exe.ps1, PyInstaller)
+
+
+def source_root() -> Path:
+    """The MKWMP-PS5 source the build runs from.
+
+    From a checkout: the repository around builder/. From the single .exe: the source it carries (source.tar.gz, the
+    repository and its mkwmp/ submodule at the commit the .exe was made from, with VERSION), unpacked once per version
+    into %LOCALAPPDATA%/MKWMP-PS5/source-<version>: a player downloads one file, and the build stays exactly the one
+    that .exe was made with."""
+    if not FROZEN:
+        return Path(__file__).resolve().parent.parent
+    import tarfile
+    bundle = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    version = (bundle / "VERSION").read_text(encoding="utf-8").strip() or "dev"
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "MKWMP-PS5"
+    dest = base / f"source-{version}"
+    done = dest / ".unpacked"
+    if not done.exists():
+        tmp = base / f"source-{version}.part"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        with tarfile.open(bundle / "source.tar.gz") as tar:
+            tar.extractall(tmp, filter="data")      # "data": no absolute paths, links out of the folder or devices
+        shutil.rmtree(dest, ignore_errors=True)
+        tmp.rename(dest)
+        done.write_text(version, encoding="utf-8")
+    return dest
+
+
+REPO = source_root()
 DISTRO = "Ubuntu-24.04"
 PACKAGE = REPO / "port" / "build" / "ps5-install" / "package" / "PPSA99180.ffpkg"
 SUBMODULE_MARKER = REPO / "mkwmp" / "native" / "probe" / "build_builtin.py"
