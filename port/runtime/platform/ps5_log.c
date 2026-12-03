@@ -160,8 +160,8 @@ static void *log_thread(void *arg) {
                 static int m1_tick, probe_done;
                 if (++m1_tick % 60 == 1) {
                     uint64_t pieces = 0, low = 0, gm = 0, fr = ps5_direct_free_mib(&pieces, &low, &gm);
-                    rt_log("ps5: M1 memoria directa libre %llu MiB en %llu trozos (mayor %llu MiB); bloques del juego %u MiB "
-                           "desde %llu MiB", (unsigned long long)fr, (unsigned long long)pieces,
+                    rt_log("ps5: M1 free direct memory %llu MiB in %llu pieces (largest %llu MiB); game blocks %u MiB "
+                           "from %llu MiB", (unsigned long long)fr, (unsigned long long)pieces,
                            (unsigned long long)ps5_largest_free_mib(), (unsigned)gm, (unsigned long long)low);
                 }
                 if (!probe_done && t - t0 >= 140.0) {
@@ -184,10 +184,10 @@ static void *log_thread(void *arg) {
                     uint64_t p[11];
                     radv_ps5_pieces_stats(p);
                     if (p27_tick == 10 || memcmp(p, p27_prev, sizeof p)) {
-                        static const char *const ub[3] = {"sin leer", "APAGADO", "encendido"};
-                        rt_log("ps5: P27 (RADV en piezas, %s): reservas contiguas rechazadas %llu (con P27 apagado %llu, "
-                               "ventana 32 bits %llu); piezas fallidas: sin granulos virtuales %llu, sin rango %llu, "
-                               "sin memoria fisica %llu, sin mapear %llu; reservas hechas en piezas %llu, vivas %llu piezas "
+                        static const char *const ub[3] = {"unread", "OFF", "on"};
+                        rt_log("ps5: P27 (RADV in pieces, %s): contiguous allocations refused %llu (with P27 off %llu, "
+                               "32-bit window %llu); failed pieces: no virtual granules %llu, no range %llu, "
+                               "no physical memory %llu, not mapped %llu; allocations made in pieces %llu, live %llu pieces "
                                "%llu MiB",
                                ub[p[10] < 3 ? p[10] : 0], (unsigned long long)p[0], (unsigned long long)p[1],
                                (unsigned long long)p[2], (unsigned long long)p[3], (unsigned long long)p[4],
@@ -219,7 +219,7 @@ static void *log_thread(void *arg) {
             else if (!dumped && t - moved >= 20.0) {
                 dumped = 1;
                 kern_threads_log(f ? "no new frame for 20 s" : "no frame yet after 20 s");
-                {   // (fase 2) the runtime's side of a hang: who holds the texture lock, and the present queue
+                {   // (phase 2) the runtime's side of a hang: who holds the texture lock, and the present queue
                     void vk_tex_lock_owner(uint32_t *, uint32_t *) __attribute__((weak));
                     void vk_present_state(int *, int *) __attribute__((weak));
                     const char *ps5_thread_name(uint32_t tid, char *out, size_t n);

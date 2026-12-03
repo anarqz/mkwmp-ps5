@@ -165,7 +165,7 @@ static int use_snap(const p_draw_idx_ind *d, int indexed) {
                               (unsigned long long)snap_frame, (unsigned long long)snap_n, (unsigned long long)snap_diff,
                               (unsigned long long)snap_gpu);
         snap_frame = vk_exec_presented, snap_n = snap_diff = snap_gpu = 0;
-        static int last = -1;   // the A/B edges, to count flicker per block (tools/imagen/pops.py)
+        static int last = -1;   // the A/B edges, to count flicker per block (tools/image/pops.py)
         if (snap_mode == 2 && RT_KNOB_ON(snap_mode) != last)
             last = RT_KNOB_ON(snap_mode), rt_log("indb: f%llu snap %s", (unsigned long long)snap_frame, last ? "on" : "off");
     }

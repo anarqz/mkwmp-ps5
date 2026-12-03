@@ -8,7 +8,7 @@
 // PW_USNAP_CMP=1 (a measurement, without PW_USNAP_AT_SUBMIT): taken, but the snapshot still copies guest memory where
 // the recording starts; vk_usnap.c counts
 // per frame the ranges whose bytes changed in between (the replay drawing with the next frame's uniforms or handles,
-// "MKW shadows in bands for a frame"; candados-lectura, the kart's shadow).
+// "MKW shadows in bands for a frame"; read-locks, the kart's shadow).
 #include <stdlib.h>
 #include <string.h>
 

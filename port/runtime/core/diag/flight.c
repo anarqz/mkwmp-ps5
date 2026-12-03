@@ -367,7 +367,7 @@ static int flicker_small(uint64_t frame, uint8_t *rgba, int16_t out[FL_H][FL_W][
     return 1;
 }
 
-// (Port World, fase 1 de la auditoría 2026-11-21) PW_FLIGHT_FLICKER_V2 (default 1 when the detector is on; 0: the
+// (Port World, phase 1 of the audit 2026-11-21) PW_FLIGHT_FLICKER_V2 (default 1 when the detector is on; 0: the
 // score as before): only the positive part of each pixel's score counts, the HUD's zones are skipped (PW_FLIGHT_HUD:
 // "row,col;row,col..." of the 8x6 grid; default MKW's: the items top left, coins and laps bottom left, the map and the
 // place on the right), a whole picture near black for over a second is logged, and each minute's line gives the score's
@@ -403,7 +403,7 @@ static void flicker_main(void *arg) {
     for (;;) {
         plat_sleep_ms(8);
         uint64_t newest = __atomic_load_n(&last_frame, __ATOMIC_ACQUIRE);
-        // (Port World, fase 1) a thumbnail is readable only once its present's fence is done, a few frames after the
+        // (Port World, phase 1) a thumbnail is readable only once its present's fence is done, a few frames after the
         // frame was recorded: score up to FL_LAG behind the newest (asking for newer ones failed every time on Linux:
         // lg27-flk scored 0 frames)
         // A frame not readable yet is waited for (lg27-flk: skipping it scored 1-106 frames a minute), one gone from the
@@ -434,7 +434,7 @@ static void flicker_main(void *arg) {
                                 for (int c = 0; c < 3; c++, n++) {
                                     int ab = abs(f[1][y][x][c] - f[0][y][x][c]), cb = abs(f[1][y][x][c] - f[2][y][x][c]);
                                     int d = (ab < cb ? ab : cb) - abs(f[2][y][x][c] - f[0][y][x][c]);
-                                    // (Port World, fase 1) only what B adds beyond A..C counts: a smooth motion puts B
+                                    // (Port World, phase 1) only what B adds beyond A..C counts: a smooth motion puts B
                                     // between them (d <= 0), and a negative pixel no longer cancels a local spike
                                     if (fl_v2) s += d > 0 ? d : 0;
                                     else s += d;
@@ -448,18 +448,18 @@ static void flicker_main(void *arg) {
                         if (fl_v2 && mo / n > fl_motion) { fl_moving++; continue; }
                         if (s > top) top = s, tz = zy * FL_ZX + zx;
                     }
-                if (fl_v2) {   // a whole picture near black for longer than a fade: what the maintainer calls "pantalla en negro"
+                if (fl_v2) {   // a whole picture near black for longer than a fade: what the maintainer calls "black screen"
                     static uint64_t dark_from;
                     static int dark_said;
                     lum /= (double)FL_W * FL_H * 3;
                     if (lum < 6) {
                         if (!dark_from) dark_from = next - 1, dark_said = 0;
                         else if (!dark_said && next - 1 - dark_from >= 60)
-                            dark_said = 1, rt_log("flight: pantalla negra desde el frame %llu (mas de 1 s)",
+                            dark_said = 1, rt_log("flight: black screen since frame %llu (over 1 s)",
                                                   (unsigned long long)dark_from);
                     } else {
                         if (dark_said)
-                            rt_log("flight: pantalla negra frames %llu-%llu (%.1f s)", (unsigned long long)dark_from,
+                            rt_log("flight: black screen frames %llu-%llu (%.1f s)", (unsigned long long)dark_from,
                                    (unsigned long long)(next - 1), (next - 1 - dark_from) / 60.0);
                         dark_from = 0, dark_said = 0;
                     }

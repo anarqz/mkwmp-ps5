@@ -5,7 +5,7 @@
 // case), else the device profile's default (cfg.c: the Steam Deck), else NULL. Same string semantics as getenv; the pointer stays valid for the process (a value cfg_set replaces
 // is kept). A name without the PW_ prefix goes to getenv unchanged. Safe from any thread once cfg_init has returned.
 const char *cfg_get(const char *name);
-// (hoja de ruta de memoria, fase 0h) PW_FAIL_ALLOC="site:n[,site:n...]": call n of that site fails once on purpose,
+// (memory roadmap, phase 0h) PW_FAIL_ALLOC="site:n[,site:n...]": call n of that site fails once on purpose,
 // so its relief path runs in a short test (sites: cmd_buf, qorder, tex_pin, staging, image). 0 otherwise.
 int rt_fail_site(const char *site);
 

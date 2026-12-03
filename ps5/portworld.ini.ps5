@@ -1,41 +1,41 @@
-; Port World en PS5: candidata a modo jugador p163 (2026-11-21). Igual que portworld.ini.ps5 (la de p128, que se conserva
-; sin cambios para volver a ella) más los trozos de grabación de 128 dibujos (V6). El ejecutable p163 lleva P21, P18 y
-; P26 por defecto. Se usa con work/referencias/p163/eboot.bin; p128 sigue siendo la referencia hasta que the maintainer dé
-; por buena la p163.
-; Port World en PS5: la configuración probada (partidas 60-63, 2026-11-18: 15-30 minutos sin cerrarse; docs/CONTINUATION_LOG.md).
-; Rutas relativas a la carpeta de datos (mkwps5). ps5/toolchain/ftp_install.sh la sube como portworld.ini, y las pruebas la
-; restauran al terminar: es la que se usa al lanzar el juego a mano.
+; Port World on PS5: player-mode candidate p163 (2026-11-21). Same as portworld.ini.ps5 (the p128 one, kept
+; unchanged so we can go back to it) plus the 128-draw recording chunks (V6). The p163 executable has P21, P18 and
+; P26 on by default. Used with work/references/p163/eboot.bin; p128 stays the reference until the maintainer
+; approves p163.
+; Port World on PS5: the tested configuration (runs 60-63, 2026-11-18: 15-30 minutes without closing; docs/CONTINUATION_LOG.md).
+; Paths relative to the data folder (mkwps5). ps5/toolchain/ftp_install.sh uploads it as portworld.ini, and the tests
+; restore it when they finish: it is the one used when the game is launched by hand.
 romfs = Mario Kart World + Update 1.8.0.nup
-; la memoria del juego importada en la GPU (sin copias), solo la que está en nuestros bloques (partida 46)
+; the game's memory imported into the GPU (no copies), only the part that is in our blocks (run 46)
 memory = import
 ps5_gpu_access = 1
 ps5_display = 1920x1080
-; la memoria del juego en bloques nuestros, respaldada por unidades de 64 KiB (partida 60)
+; the game's memory in our own blocks, backed by 64 KiB units (run 60)
 ps5_bigcommit = 1
-; sin texturas dispersas: su relleno de ceros agota el tope de ~32 GiB mapeados de la consola
+; no sparse textures: their zero fill exhausts the console's ~32 GiB mapped limit
 sparse_images = 0
-; las texturas de 8192 o más, recortadas a 2048, y las matrices del suelo a 1024: niveles que el juego no escribe
+; textures of 8192 or more cut down to 2048, and the ground arrays to 1024: mip levels the game does not write
 tex_max = 2048
 tex_array_max = 1024
-; memoria de GPU: la PS5 tiene 12 GB compartidos con el juego
+; GPU memory: the PS5 has 12 GB shared with the game
 gpu_mem_limit = 6144
 tex_released_mib = 128
 vram_headroom = 0
-; resolución interna 1080 mientras se termina la memoria (el original en dock usa 1440: se volverá a ella)
+; internal resolution 1080 while the memory work is finished (the original uses 1440 docked: we will go back to it)
 resolution = 1080
-; aviso de escrituras por software (marcas; sin tocar protecciones): de 17 a ~45 fps (p84, 30 min sin fallos)
+; software write watch (flags; no protection changes): from 17 to ~45 fps (p84, 30 min without failures)
 ps5_write_watch = 1
-; grabación de comandos en 6 hilos y trozos de 192 dibujos: de 47 a ~57 fps (p88, imagen idéntica)
+; command recording on 6 threads in chunks of 192 draws: from 47 to ~57 fps (p88, identical picture)
 replay_par_threads = 6
-; SOLO PRUEBAS (quitar al final 2026-11-19): el contador del menú añade «< 60 fps» por minuto
+; TESTING ONLY (remove at the end, 2026-11-19): the menu counter adds "< 60 fps" per minute
 perf_overlay_test = 1
 ; (Kart World, 2026-12-02) automatic: mkw-recomp 0.1.21's controller (port/runtime/core/boot/fps_auto.c) moves only on
 ; game time lost; on the console races held 1.00x and the 1% low went from ~29 to 47-56 fps against fps = 60, which
 ; also ran the race slower than real time where the console could not hold it. Online, MKWMP's lock forces it anyway.
 fps = auto
-; sin el borrado conjunto de capas de profundidad: p119b, la mejor medida y buena para the maintainer (2026-11-20)
+; without the combined clear of depth layers: p119b, the best measured and good for the maintainer (2026-11-20)
 depth_clear_all = 0
-; V6 (p163): trozos de 128 dibujos (grabación −6 %, +1 fps)
+; V6 (p163): chunks of 128 draws (recording -6 %, +1 fps)
 replay_par_draws = 128
 ps5_tsc = 1
 trim_keep_gpu = 1

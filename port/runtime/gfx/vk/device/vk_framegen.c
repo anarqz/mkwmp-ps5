@@ -367,7 +367,7 @@ int vk_fg_record(VkCommandBuffer cb, VkImage src, int sw, int sh, const int crop
 
 // The frames per game frame the setting asks for now: 0 off (also under the turbo, whose frames are dropped anyway,
 // and while a full-screen movie plays: it goes at the game's own 30 or 60 and a made frame between two of its pictures
-// only repeats or smears them; vis3, 15/11/2026: "duplicado cuando no hace falta"), else 1..VK_FG_MAX, at most what
+// only repeats or smears them; vis3, 15/11/2026: "duplicated when not needed"), else 1..VK_FG_MAX, at most what
 // the swapchain has room for
 // Whether m frames per game frame split the screen's refreshes evenly: every frame shown for the same whole number of
 // refreshes. The game runs at 60 / iv fps (its present interval, from the measured frame interval); m frames of it
@@ -442,7 +442,7 @@ int vk_fg_uneven(void) {
 
 // PW_FG_DUMP=<game frame> (checking, with PW_FG_DUMP_DIR, default "."): from that game frame of frame generation on,
 // four in a row as g<n>.png and the first frame made before each as m<n>.png, read back on the present thread (it
-// waits for the GPU then): tools/imagen/fg_check.py takes three g in a row (the made frame between the first and the
+// waits for the GPU then): tools/image/fg_check.py takes three g in a row (the made frame between the first and the
 // third against the second). PW_SHOTS reads the game's pictures, black on some machines; these are what is shown.
 static struct { uint64_t at; VkBuffer buf; VmaAllocation alloc; void *map; VkDeviceSize size; } D;
 

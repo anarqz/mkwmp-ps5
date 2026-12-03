@@ -62,7 +62,7 @@ def topic(title: str, topics: list[Topic]) -> Topic | None:
 
 def bug_report(title: str, body: str) -> bool:
     """A failure on the player's machine: described in the title, or in the text of a post that is not a request.
-    A log attached counts as a report on its own (#139: only a log link and "me salio este error")."""
+    A log attached counts as a report on its own (#139: only a log link and "I got this error")."""
     if REQUEST.search(title):
         return False
     text = f"{title}\n{classify.FENCE.sub('', body or '')}"

@@ -397,7 +397,7 @@ static int astc_alpha_one(const uint8_t *p, uint64_t size, int bw, int bh) {
 // allocation (VmaBlockVector::AllocatePage), and a pool whose blocks are made on demand only moved that time into
 // CreateBlock (wslow3, wslow4, 06/11/2026). A pool with an explicit block size never falls back to dedicated memory;
 // with its blocks made ahead the load only suballocates. An image the pool cannot hold takes the default path.
-// 8 blocks: the two long frames after «VALE» 2 642 + 2 471 ms → 1 661 + 1 476 (wtp8 / wtp0); race the same (wtp8r 49
+// 8 blocks: the two long frames after «OK» 2 642 + 2 471 ms → 1 661 + 1 476 (wtp8 / wtp0); race the same (wtp8r 49
 // ms, wres1 48).
 #define TEX_POOL_BLOCK (256ull << 20)
 // (Port World) P22: PW_VK_TEX_POOL_BLOCK_MIB=<MiB> (unset: 256 and the rule above) makes the pool on any GPU with

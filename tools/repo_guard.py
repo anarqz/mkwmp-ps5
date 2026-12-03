@@ -33,20 +33,20 @@ def check_paths(paths: Iterable[str]) -> List[str]:
             continue
         for prefix in FORBIDDEN_PATH_PREFIXES:
             if norm.startswith(prefix) or f"/{prefix}" in norm:
-                violations.append(f"ruta prohibida ({prefix}): {norm}")
+                violations.append(f"forbidden path ({prefix}): {norm}")
         lower = norm.lower()
         for ext in FORBIDDEN_EXTENSIONS:
             if lower.endswith(ext):
-                violations.append(f"extensión prohibida ({ext}): {norm}")
+                violations.append(f"forbidden extension ({ext}): {norm}")
         name = PurePosixPath(norm).name
         if name in FORBIDDEN_FILENAMES:
-            violations.append(f"fichero del juego/claves prohibido ({name}): {norm}")
+            violations.append(f"forbidden game/key file ({name}): {norm}")
     return violations
 
 
 def check_clean_sources(root: Path) -> List[str]:
     violations: List[str] = []
-    for sub in ("tools", "port", "ps5", "legacy"):  # 2026-11-16: mkw-recomp vive en port/, lo propio congelado en legacy/
+    for sub in ("tools", "port", "ps5", "legacy"):  # 2026-11-16: mkw-recomp lives in port/, our own old code is frozen in legacy/
         base = root / sub
         if not base.exists():
             continue
@@ -59,7 +59,7 @@ def check_clean_sources(root: Path) -> List[str]:
             rel = item.relative_to(root).as_posix()
             for marker in BOTW_MARKERS:
                 if marker in text:
-                    violations.append(f"resto de BOTW/SavageWind ({marker}) en {rel}")
+                    violations.append(f"BOTW/SavageWind leftover ({marker}) in {rel}")
     return violations
 
 
@@ -83,7 +83,7 @@ def main() -> int:
         for v in violations:
             print(f"repo_guard error: {v}", file=sys.stderr)
         return 2
-    print(f"repo_guard: OK ({len(paths)} rutas verificadas, 0 fugas de dump/generated/BOTW)")
+    print(f"repo_guard: OK ({len(paths)} paths checked, 0 dump/generated/BOTW leaks)")
     return 0
 
 

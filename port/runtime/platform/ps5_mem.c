@@ -1,5 +1,5 @@
 // (ps5) PS5 implementation of platform.h, virtual memory and the fault handler (the parts: ps5_int.h). Design:
-// docs/FASE4_DISENO.md §2-3. The model is Windows' (win32_mem.c), not Linux's: the console does not back an anonymous
+// docs/PHASE4_DESIGN.md §2-3. The model is Windows' (win32_mem.c), not Linux's: the console does not back an anonymous
 // reservation on first touch, and a title's anonymous mappings come from a small flexible budget. So:
 //
 // - Reservations, commits and decommits are the SDK platform's ps5_vrange_* (ps5platform/shm.h): direct memory in
@@ -10,7 +10,7 @@
 //   range of whole console pages; a smaller one is refused untouched, so a freeze never half-applies (memory.c counts
 //   the refusal) and no neighbour page loses an access it had. The loader seals modules to a console page (loader.c).
 // - plat_mem_alloc: a reservation backed a unit at a time by our own fault handler, on any access (lazy_alloc_fault).
-// - No read traps; the soft write watch (plat_mem_written, below: docs/FASE4_DISENO.md §3 step 2),
+// - No read traps; the soft write watch (plat_mem_written, below: docs/PHASE4_DESIGN.md §3 step 2),
 //   only with PW_PS5_WRITE_WATCH=1 while it is validated (otherwise every range untracked, UINT64_MAX: version 1, §3).
 //   plat_mem_poke reports 0 (memory.c sets no read traps, as on Windows): the runtime writes directly, and faults.
 // - pstate keeps, per guest page, what was reserved, committed and how it was protected, as on Linux.
@@ -31,7 +31,7 @@
 #include <zstd.h>
 #include <ps5platform/context.h>   // the console's machine context: uc_mcontext where its kernel puts it
 #include <ps5platform/shm.h>
-#include <ps5platform/heap.h>   // (fase 0) ps5_heap_stats for the cuadre line
+#include <ps5platform/heap.h>   // (phase 0) ps5_heap_stats for the balance line
 
 #include "platform.h"
 #include "ps5_int.h"
@@ -427,7 +427,7 @@ static int64_t big_unit[BIG_CAP][BIG_UNITS];
 //   U_PARKED = fixed reservation at va, phys kept in big_unit (>= 0) -> ~2 us warm-back on CPU touch
 //   U_ZERO   = reclaimed all-zero unit (64 KiB -> 0 B), fixed reservation at va, phys released
 //   U_PACKED = zstd-1 compressed blob in big_zblob/big_zlen (in flexible memory zpool), phys released
-//   U_SWAPPED = (p271, fase 3) its 64 KiB (or its packed blob) in the swap store on the second internal drive, slot in
+//   U_SWAPPED = (p271, phase 3) its 64 KiB (or its packed blob) in the swap store on the second internal drive, slot in
 //               big_zblob (slot + 1), blob length in big_zlen (0: the raw unit); fixed reservation at va, phys released
 enum { U_NONE = 0, U_LIVE = 1, U_PARKED = 2, U_ZERO = 3, U_PACKED = 4, U_RESTORING = 5, U_SWAPPED = 6 };
 #define U_NOT_LIVE(st) ((st) == U_PARKED || (st) == U_ZERO || (st) == U_PACKED || (st) == U_RESTORING || (st) == U_SWAPPED)
@@ -437,7 +437,7 @@ static void *big_zblob[BIG_CAP][BIG_UNITS];
 static uint16_t big_zlen[BIG_CAP][BIG_UNITS];
 static uint32_t big_stamp[BIG_CAP][BIG_UNITS];     // seconds since boot: park time (U_PARKED) or hot-until (U_LIVE)
 static uint32_t big_io[BIG_CAP][BIG_UNITS];        // p291: active syscall I/O window from ps5_mem_ensure_resident only
-// (hoja de ruta de memoria, fase 3a) PW_PS5_INCOMP_PARK=1: an incompressible cold unit stays U_PARKED (its memory kept,
+// (memory roadmap, phase 3a) PW_PS5_INCOMP_PARK=1: an incompressible cold unit stays U_PARKED (its memory kept,
 // a touch maps it back in ~2 us) instead of going back to U_LIVE with a 15-min cooldown, and is flagged here, so the
 // reclaim line can count how many the game touches again, and how long after: the units a swap store would hold.
 // Measurement only: no memory is given back.
@@ -447,7 +447,7 @@ static uint32_t texfree_swap_s;   // p283: PW_PS5_TEXFREE_SWAP_S, 0 = the store'
 static uint64_t st_texfree_parked, st_texfree_swapped, st_texfree_discarded;
 static uint8_t swap_back[BIG_CAP][BIG_UNITS];   // p274: read back from the swap store once: it is not swapped out again
 static uint64_t st_incomp_parked, st_incomp_wake[4];   // woken under 60 s, 5 min, 15 min, later after parking
-// (fase 3c) seconds since boot when the GPU side last named the unit as storage of a texture it holds its own copy of
+// (phase 3c) seconds since boot when the GPU side last named the unit as storage of a texture it holds its own copy of
 // (vk_texture_census: mirrored, not GPU-written): the incompressible units' wakes are told apart by it.
 static uint32_t big_tex[BIG_CAP][BIG_UNITS];
 static uint64_t st_incomp_wake_tex[4];
@@ -538,11 +538,11 @@ static uint64_t spare_size(void) {
     }
     return (uint64_t)mib << 20;
 }
-// (hoja de ruta de memoria, fase 0g) PW_PS5_BALLAST_MIB=<MiB> (0 = off): direct memory held from the start and never
+// (memory roadmap, phase 0g) PW_PS5_BALLAST_MIB=<MiB> (0 = off): direct memory held from the start and never
 // mapped, as the spare run is, in runs of 16 MiB: the title plays with that much less, as it does hours into a session.
 // A test that is clean with 1024 MiB of ballast has that margin. Taken once, on the mem watch's first tick; never given
 // back. Worst case: the title runs out of memory and closes.
-static uint64_t g_ballast_bytes;   // (fase 0) what ballast_once holds, for the cuadre line
+static uint64_t g_ballast_bytes;   // (phase 0) what ballast_once holds, for the balance line
 // (27/11, fable.md P4) PW_PS5_BALLAST_FREE_S=<s>: the ballast goes back to the system that many seconds after boot, so
 // the ladder can check that the free memory comes back to >= 1.500 MiB within 60 s and the F4/F5 stop
 #define BALLAST_RUNS 256
@@ -670,7 +670,7 @@ static int32_t big_find_idx(uint64_t b) {   // under big_lock
     return -1;
 }
 
-// (fase 3c) the GPU side names [addr, addr + n) as storage of a texture it holds its own copy of; every 10 s from
+// (phase 3c) the GPU side names [addr, addr + n) as storage of a texture it holds its own copy of; every 10 s from
 // vk_texture_census (tex lock held; big_lock is never held while taking the tex lock, so the order is safe).
 static uint32_t ps5_now_s(void);   // below
 void ps5_mem_note_tex(uint64_t addr, uint64_t n) {
@@ -803,7 +803,7 @@ static int unit_top(void) {
     }
     return on;
 }
-// (fase 2, hueco mayor) The contiguous direct memory our own code asks for: the largest single request so far and the
+// (phase 2, largest gap) The contiguous direct memory our own code asks for: the largest single request so far and the
 // requests no free range could take, for the game's blocks (block_alloc) and the C heap / shm (ps5p_allocate_direct).
 // RADV no longer needs one range per buffer (PS5_Mesa 53cc83ff: chunks), so these are what the largest free block is for.
 static uint64_t contig_blk_max, contig_blk_fail, contig_heap_max, contig_heap_fail;
@@ -831,7 +831,7 @@ static int block_alloc(uint64_t size, int64_t *at) {   // 0 on success, as sceKe
 // bottom-up between RADV's Vulkan textures and shattering largest_free_block. Safe before main() (no malloc, no cfg_get).
 static int64_t g_heap_top_lo = INT64_MAX;
 static uint64_t g_heap_top_cnt;
-// (hoja de ruta de memoria, fase 0c) What the driver holds, by kind, without changing it: RADV's PS5 layer gives every
+// (memory roadmap, phase 0c) What the driver holds, by kind, without changing it: RADV's PS5 layer gives every
 // buffer (VkDeviceMemory, VMA blocks, command streams, rings, shader arenas) through radv_ps5_memory_alloc and takes it
 // back with radv_ps5_memory_free; both are wrapped at link time (ps5/toolchain/link_title.sh). The calls come from other
 // objects of the archive (radv_ps5_bo.c, radv_ps5_cs.c, radv_ps5_winsys.c), which the wrap reaches; the platform file's
@@ -858,7 +858,7 @@ void ps5_radv_big_log(void) {   // once a minute (ps5_heapprof_log): pages of 64
     }
 }
 static uint64_t radv_n[6], radv_b[6], radv_peak[6], radv_fail;
-// (hoja de memoria, fase 2) Who owns each 64 KiB page of direct memory that RADV holds, one bit per page (12 GiB:
+// (memory roadmap, phase 2) Who owns each 64 KiB page of direct memory that RADV holds, one bit per page (12 GiB:
 // 24 KiB), so the holes probe (ps5_holes_log) can say between whose allocations the free memory lies. Diagnostic only:
 // the third field of PS5_Mesa's struct radv_ps5_memory is the direct-memory offset (-1 on the host).
 // PS5_Mesa 75238ae (mesa7523): physical is -1 when several 2 MiB-aligned chunks back the buffer (53cc83ff82b,
@@ -888,11 +888,11 @@ static void radv_owner_mark1(int64_t physical, uint64_t bytes, int on) {
 static int radv_class(uint64_t bytes, int window32) {
     return window32 ? 0 : bytes <= (64u << 10) ? 1 : bytes <= (2u << 20) ? 2 : bytes <= (8u << 20) ? 3 : bytes <= (32u << 20) ? 4 : 5;
 }
-// (fase 2, «quién pide la memoria del controlador») RADV's buffers by the code that asked for them: on each
+// (phase 2, «who asks for the driver's memory») RADV's buffers by the code that asked for them: on each
 // radv_ps5_memory_alloc, the first four code addresses found on the stack above the wrap (RADV goes without frame
 // pointers, so a scan, not a walk) make a site; live count and bytes per site, and which site each buffer came from (by
 // its CPU address) so the free takes it off. mkw+offsets for llvm-addr2line on mkw.elf. Diagnostic only.
-// PW_RSITE_PROBE 1 brings it back; off since p243 (its 2 MiB table answered the question, fase 2 closing).
+// PW_RSITE_PROBE 1 brings it back; off since p243 (its 2 MiB table answered the question, phase 2 closing).
 #ifndef PW_RSITE_PROBE
 #define PW_RSITE_PROBE 0
 #endif
@@ -980,7 +980,7 @@ _Bool __wrap_radv_ps5_memory_alloc(uint64_t bytes, uint64_t alignment, _Bool win
     int k = radv_class(got, (uintptr_t)h->cpu < (4ull << 30));   // the same rule as the free's: by address
     radv_owner_mark((const struct pw_radv_memory_full *)out, 1);
     rsite_note((uintptr_t)h->cpu, got);
-    {   // (fase 4.5, p267) every buffer of 32 MiB or more RADV asks for itself (not VMA's, not our pools), once, with
+    {   // (phase 4.5, p267) every buffer of 32 MiB or more RADV asks for itself (not VMA's, not our pools), once, with
         // the time since boot: which fixed reserves are made and when (the mesh ring of 128 MiB, the zero block)
         extern _Thread_local int pw_vk_alloc_tag;
         if (got >= (32ull << 20) && !pw_vk_alloc_tag) {
@@ -1174,7 +1174,7 @@ static const uint32_t zpool_sz[ZPOOL_CLASSES] = {4096, 8192, 16384, 24576, 32768
 static void *zpool_head[ZPOOL_CLASSES];
 static PlatMutex zpool_lock = PLAT_MUTEX_INIT;
 static uint64_t zpool_flex_bytes, zpool_dir_bytes, zpool_used_bytes;
-// (fase 4.5, p254) the flexible part's cap: 200 MiB until p253, while ~115-123 MiB of the title's 720 flexible stayed
+// (phase 4.5, p254) the flexible part's cap: 200 MiB until p253, while ~115-123 MiB of the title's 720 flexible stayed
 // free all race long (p252) and the zpool took 60 MiB of direct memory on top. PW_PS5_ZPOOL_FLEX_MIB (default 288)
 // moves ~88 of them to flexible memory; a refused flexible map still falls back to direct chunks as before.
 static uint64_t zpool_flex_max(void) {
@@ -1327,7 +1327,7 @@ static int unit_back_do(uint64_t at_addr, int64_t *slot, uint32_t owner) {
     return 1;
 }
 
-// ---- (fase 3 reabierta, p271; fable.md P3 27/11) Swap store: guest units cold for SWAP_AGE_S (p243's probe:
+// ---- (phase 3 reopened, p271; fable.md P3 27/11) Swap store: guest units cold for SWAP_AGE_S (p243's probe:
 // 0 re-reads after 15 min) go to a file on the second internal drive when free memory is short: an incompressible
 // parked unit as its 64 KiB, a packed unit as its zstd blob. A touch reads it back (fault path, outside big_lock, with
 // the unit U_RESTORING as for a packed one) and checks its XXH3 hash. PW_PS5_SWAP=1; PW_PS5_SWAP_MIB (2048) the file's
@@ -1386,7 +1386,7 @@ static int unit_ensure_live_locked(int32_t idx, uint64_t b, uint32_t u, int why)
             if (!big_incomp[idx][u] && st_park_n) st_park_n--;
             st_wake_park++;
             note_wake_why_locked(idx, u, why);
-            if (big_incomp[idx][u]) {   // fase 3a: an incompressible unit the game wanted back
+            if (big_incomp[idx][u]) {   // phase 3a: an incompressible unit the game wanted back
                 uint32_t dt = ps5_now_s() - parked_s;
                 st_incomp_wake[dt < 60u ? 0 : dt < 300u ? 1 : dt < 900u ? 2 : 3]++;
                 big_incomp[idx][u] = 0;
@@ -1626,7 +1626,7 @@ int plat_mem_decommit(uint64_t addr, uint64_t n) {
                         unit_give(units[u]);
                         units[u] = -1;
                         big_state[idx][u] = U_NONE;
-                        if (big_incomp[idx][u]) {   // fase 3a: not in st_park_n
+                        if (big_incomp[idx][u]) {   // phase 3a: not in st_park_n
                             big_incomp[idx][u] = 0;
                             if (st_incomp_parked) st_incomp_parked--;
                         } else if (st_park_n) st_park_n--;
@@ -1861,7 +1861,7 @@ int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end) {
     return v == PS_FREE ? PLAT_MEM_FREE : v == PS_RESERVED ? PLAT_MEM_RESERVED : v - PS_NONE;
 }
 
-// ---- soft write watch (plat_mem_written): docs/FASE4_DISENO.md §3, step 2
+// ---- soft write watch (plat_mem_written): docs/PHASE4_DESIGN.md §3, step 2
 // The game's code marks a byte per 4 KiB page at every store (cpu.h WW_MARK, after the store); the runtime marks what it
 // and the kernel write into guest memory (ps5_ww_note: commit, decommit, file reads, sockets). A query lists the marked
 // pages of the range and, on reset, clears them (an exchange per page: a store marking after the clear is seen next
@@ -2341,7 +2341,7 @@ void *plat_flex_alloc(size_t n) {
             sceKernelMunmap(addr, aligned);
         }
     }
-    // (fase 2/4, p273; fable.md P5) a large buffer the flexible memory cannot take (it holds the zpool) is not a heap
+    // (phase 2/4, p273; fable.md P5) a large buffer the flexible memory cannot take (it holds the zpool) is not a heap
     // block: p272's 74 MiB malloc (nup_read's destination, a romfs file) was the heap's largest contiguous request.
     // Here it is 2 MiB pieces of direct memory, each found on its own, mapped one after another in a reserved range:
     // no contiguous run needed. CPU only, as the heap.
@@ -2502,7 +2502,7 @@ static int unit_all_rw(uint64_t ub) {
     return 1;
 }
 
-// (hoja de ruta de memoria, fase 3b) PW_PS5_SWAP_BENCH_MIB=<MiB> (0 = off): on the reclaimer's thread, before it
+// (memory roadmap, phase 3b) PW_PS5_SWAP_BENCH_MIB=<MiB> (0 = off): on the reclaimer's thread, before it
 // starts, write that many MiB to swap/bench.bin in the data folder (the external drive: the working directory) in
 // 64 KiB units, read them back in a scrambled order, compare, log the speeds and delete the file. What a swap store's
 // unit costs on this drive. Measurement only.
@@ -2604,7 +2604,7 @@ static void swap_init(void) {
     swap_slots = n, swap_nfree = n;
     swap_fd = fd;
     rt_logf("ps5: swap store on: %s, %ld MiB in 64 KiB slots; units cold for %u s or more, below %u MiB free "
-            "(PW_PS5_SWAP, fase 3)\n", path, mib, SWAP_AGE_S, swap_free_mib);
+            "(PW_PS5_SWAP, phase 3)\n", path, mib, SWAP_AGE_S, swap_free_mib);
 }
 
 // p271: one pass of the swap store's writer (the reclaimer's thread): up to max units cold for SWAP_AGE_S (incompressible
@@ -2681,14 +2681,14 @@ static void swap_pass(uint32_t now, uint32_t max) {
     }
 }
 
-// (hoja de ruta de memoria, fase 0, cierre: el cuadre) One line with every owner of the title's memory taken now, by
+// (memory roadmap, phase 0, closing: the balance line) One line with every owner of the title's memory taken now, by
 // this one thread, in this order: libps5platform's heap (fresh, not the 30 s cache), its shared memory, RADV by class,
 // the game's blocks (ub), the zpool, the spare run and the ballast, direct free and flexible free and configured; then
 // the process's mappings walked with sceKernelVirtualQuery (bytes committed as flexible, direct, stack and other, and
-// the names that hold the most of each). tools/run/cuadre.py checks that the owners plus free make 12,016 + 720 MiB
-// within 150. PW_CUADRE_S (default 60, 0 off) between lines; also at the reclaim thread's second 1 (boot1s) and at
+// the names that hold the most of each). tools/run/balance.py checks that the owners plus free make 12,016 + 720 MiB
+// within 150. PW_BALANCE_S (default 60, 0 off) between lines; also at the reclaim thread's second 1 (boot1s) and at
 // the first frame (frame1, from vk_mem_log.c): the boot photograph of step 0f. took: how long it all took.
-// (hoja de memoria, fase 2, sonda «huecos») The free runs of direct memory: how many, by size, where, and between whose
+// (memory roadmap, phase 2, the «gaps» probe) The free runs of direct memory: how many, by size, where, and between whose
 // allocations (R: RADV, G: the game's 4 MiB slabs, O: anything else: C heap, shm, zpool, spare, our own), plus the
 // five largest. Says whether the largest free block is cut by RADV's own churn (2e/2d), by the game's slabs or by the
 // boundary between the two zones. Read-only: sceKernelDirectMemoryQuery, the RADV bitmap and the slab table (racy reads,
@@ -2748,7 +2748,7 @@ static void ps5_holes_log(const char *tag) {
         last_own = own_of(q.end - 0x10000), last_end = off = q.end;
     }
     char line[1200];
-    int w = snprintf(line, sizeof line, "mem: huecos %s t=%u: %llu runs, %llu MiB free; by size <=2M %llu/%llu, <=8M %llu/%llu, "
+    int w = snprintf(line, sizeof line, "mem: gaps %s t=%u: %llu runs, %llu MiB free; by size <=2M %llu/%llu, <=8M %llu/%llu, "
                      "<=32M %llu/%llu, <=128M %llu/%llu, more %llu/%llu; between", tag, ps5_now_s(), (unsigned long long)n,
                      (unsigned long long)(freeb / M), (unsigned long long)hn[0], (unsigned long long)(hb[0] / M),
                      (unsigned long long)hn[1], (unsigned long long)(hb[1] / M), (unsigned long long)hn[2],
@@ -2773,11 +2773,11 @@ static void ps5_holes_log(const char *tag) {
     for (int b = 0; b < 24 && (int64_t)b << 29 < total; b++) w += snprintf(line + w, sizeof line - (size_t)w, " %llu", (unsigned long long)(band[b] / M));
     rt_logf("%s (count/MiB)\n", line);
 }
-void ps5_heapprof_log(void);   // ps5_heapprof.c (fase 4): the C heap by caller, once a minute when on
+void ps5_heapprof_log(void);   // ps5_heapprof.c (phase 4): the C heap by caller, once a minute when on
 static void ps5_texheap_census(void);   // p281, below
 static void ps5_heap_census(void);      // p284, below
 static void ps5_region_census(void);    // p285, below
-void ps5_cuadre_log(const char *tag) {
+void ps5_balance_log(const char *tag) {
     uint64_t t0 = plat_now_ns();
     struct ps5_heap_stats h = {0};
     ps5_heap_stats(&h);
@@ -2821,7 +2821,7 @@ void ps5_cuadre_log(const char *tag) {
     }
     uint64_t t2 = plat_now_ns();
     const uint64_t M = 1ull << 20;
-    rt_logf("mem: cuadre %s t=%u: direct total %llu free %llu (largest %llu) = game_ub %llu + radv %llu (failed %llu) + "
+    rt_logf("mem: balance %s t=%u: direct total %llu free %llu (largest %llu) = game_ub %llu + radv %llu (failed %llu) + "
             "heap_c %llu (in use %llu, peak %llu, segs %u, arenas %u, libc fallbacks %llu) + zpool_dir %llu + spare %llu + "
             "ballast %llu; shm committed %llu objects %llu views %llu ranges %llu; flexible configured %llu free %llu, "
             "zpool_flex %llu; mapped committed: flexible %llu direct %llu stack %llu other %llu (reserved %llu, %llu "
@@ -2839,7 +2839,7 @@ void ps5_cuadre_log(const char *tag) {
     static const char *cname[C_N] = {"flexible", "direct", "stack", "other"};
     for (int c = 0; c < C_N; c++) {   // the eight names holding most of each class, 1 MiB and over
         char line[640];
-        int n = snprintf(line, sizeof line, "mem: cuadre %s names %s:", tag, cname[c]);
+        int n = snprintf(line, sizeof line, "mem: balance %s names %s:", tag, cname[c]);
         for (int k = 0; k < 8; k++) {
             int best = -1;
             for (int i = 0; i < nby; i++)
@@ -2860,7 +2860,7 @@ void ps5_cuadre_log(const char *tag) {
     ps5_region_census();    // p285
 }
 
-// p281 (Pit Stop fff608d/578bbb7, MIT; P3 of docs/HOJA_DE_RUTA_MEMORIA.md): PW_PS5_TEXHEAP_CENSUS=1 walks, once a
+// p281 (Pit Stop fff608d/578bbb7, MIT; P3 of docs/MEMORY_ROADMAP.md): PW_PS5_TEXHEAP_CENSUS=1 walks, once a
 // minute, agl::TextureDataMgr's compactible heap over its texture pool (nvn_api_core.c finds the pool), read only, and
 // logs its blocks by mark with how much of each is live (backed), parked, packed or swapped, zero: on their console the
 // free blocks held 300-1,349 MiB backed, the game's growth. Layout (1.8.0, theirs): the control object right after the
@@ -3300,7 +3300,7 @@ static void texfree_discard(uint32_t now) {
     }
 }
 
-// p278 (CANDIDATAS «almacén en RAM del sistema»): PW_PS5_SHM_PROBE=1 waits up to 120 s for the shared object
+// p278 (candidates list, «store in system RAM»): PW_PS5_SHM_PROBE=1 waits up to 120 s for the shared object
 // /mkwps5store (256 MiB, made by the shmhold.elf payload), maps it read-only and checks its pattern: can the title see
 // memory a payload holds? Off by default; it only reads, and any failure just logs.
 static void shm_probe(void) {
@@ -3429,7 +3429,7 @@ static void *ps5_reclaim_thread(void *arg) {
                     // Incompressible (>52 KiB) or zpool full: wake back to U_LIVE with 15-min cooldown (p213) so we
                     // stop re-parking and re-compressing incompressible pages every 60 s.
                     uint64_t ub = b + (uint64_t)u * UNIT;
-                    if ((incomp_park_on() || (big_texfree[idx][u] && texfree_discard_on())) && blob == NULL && zlen == 0) {   // fase 3a / p291: keep original park stamp if big_texfree so 15s discard fires on time
+                    if ((incomp_park_on() || (big_texfree[idx][u] && texfree_discard_on())) && blob == NULL && zlen == 0) {   // phase 3a / p291: keep original park stamp if big_texfree so 15s discard fires on time
                         big_incomp[idx][u] = 1;
                         if (!big_texfree[idx][u]) big_stamp[idx][u] = now;
                         st_incomp_parked++;
@@ -3476,7 +3476,7 @@ static void *ps5_reclaim_thread(void *arg) {
                     if (sceKernelReserveVirtualRange(&r, UNIT, 0x10, 0) == 0 && r == (void *)(uintptr_t)ub) {
                         big_state[idx][u0] = U_PARKED;
                         big_stamp[idx][u0] = now;
-                        big_incomp[idx][u0] = 0;   // fase 3a: a flag left from an earlier life of this unit
+                        big_incomp[idx][u0] = 0;   // phase 3a: a flag left from an earlier life of this unit
                         big_texfree[idx][u0] = 0;   // p282
                         st_park_n++;
                         parked++;
@@ -3615,29 +3615,29 @@ static void *ps5_reclaim_thread(void *arg) {
             sceKernelUsleep(200);
         }
 
-        {   // (fase 0, cierre) the cuadre line: at second 1, then every PW_CUADRE_S (default 60)
-            static int cuadre_s = -1;
-            static uint32_t last_cuadre_s;
-            if (cuadre_s < 0) {
+        {   // (phase 0, closing) the balance line: at second 1, then every PW_BALANCE_S (default 60)
+            static int balance_s = -1;
+            static uint32_t last_balance_s;
+            if (balance_s < 0) {
                 const char *cfg_get(const char *name);
-                const char *e = cfg_get("PW_CUADRE_S");
-                cuadre_s = e && *e ? atoi(e) : 60;
+                const char *e = cfg_get("PW_BALANCE_S");
+                balance_s = e && *e ? atoi(e) : 60;
                 int rt_player_mode(void);
-                if (rt_player_mode()) cuadre_s = 0;   // player mode: no memory reports
+                if (rt_player_mode()) balance_s = 0;   // player mode: no memory reports
             }
-            if (cuadre_s > 0 && now >= 1u && (!last_cuadre_s || now >= last_cuadre_s + (uint32_t)cuadre_s)) {
-                ps5_cuadre_log(last_cuadre_s ? "tick" : "reclaim1");
-                last_cuadre_s = now;
+            if (balance_s > 0 && now >= 1u && (!last_balance_s || now >= last_balance_s + (uint32_t)balance_s)) {
+                ps5_balance_log(last_balance_s ? "tick" : "reclaim1");
+                last_balance_s = now;
             }
         }
         {   // p271: the swap store's writer, every 5 s, 256 units (16 MiB) at most
             static uint32_t last_swap_s;
             if (swap_fd >= 0 && now >= last_swap_s + 5u) last_swap_s = now, swap_pass(now, 256);
         }
-        if (now >= last_log_s + 10u) {   // (fase 0a) every 10 s: work/tools/ledger.py reads it
+        if (now >= last_log_s + 10u) {   // (phase 0a) every 10 s: work/tools/ledger.py reads it
             last_log_s = now;
             uint64_t pinned_u = 0, incomp_u = 0, live_u = 0, incomp_tex_u = 0;
-            uint64_t age_pk[4] = {0}, age_ic[4] = {0}, age_pc[4] = {0};   // p269 (fase 3, fable.md P3): cold units by age
+            uint64_t age_pk[4] = {0}, age_ic[4] = {0}, age_pc[4] = {0};   // p269 (phase 3, fable.md P3): cold units by age
             uint64_t dup_u[8] = {0}, ww[WAKE_WHY_N], wtw[WAKE_WHY_N];   // p290 (TRASPASO §8): dup_tex residency & wake callers
             big_enter();
             uint64_t pk = st_park_n, zr = st_zero_n, pc = st_pack_n;

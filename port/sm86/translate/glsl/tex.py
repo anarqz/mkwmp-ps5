@@ -205,7 +205,7 @@ class TexOps:
         comps = [c for c in range(4) if i.v("wmsk", 0xF) >> c & 1]
         if i.v("f16rm", 0):
             # (c0, c1) to Rd, (c2, c3) to Rd2, or Rd+1 without one: Rd+1 for
-            # both dropped the alpha of the button icons next to the title's «Pulsa», read from Rd2 (01/11/2026).
+            # both dropped the alpha of the button icons next to the title's «Press», read from Rd2 (01/11/2026).
             dests = [rd, rd2 if rd2 != RZ else dests[1]]
             pairs = [comps[k : k + 2] for k in range(0, len(comps), 2)]
             vals = [f"packHalf2x16(vec2(tv[{p[0]}], {f'tv[{p[1]}]' if len(p) > 1 else '0.0'}))" for p in pairs]

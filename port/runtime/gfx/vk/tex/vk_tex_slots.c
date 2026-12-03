@@ -154,7 +154,7 @@ static void unresolved_note(int id, const TexSlot *s) {
 // PW_REG_LATE=1 (a measurement, with PW_REG_QUEUED off): the replay resolving a slot that the game registered again
 // after the submission being recorded was made. Registrations apply at once on the game's thread while the replay
 // records a few submits behind: such a lookup gets what the game put there for a later frame (vk_backend.c reg_queued;
-// "MKW shadows in bands for a frame"; candados-lectura, the kart's shadow). One line a frame with the count
+// "MKW shadows in bands for a frame"; read-locks, the kart's shadow). One line a frame with the count
 // and the first slots.
 uint32_t vk_tex_reg_limit;   // replay thread: the last registration made before the submission being recorded; 0 none
 
@@ -174,7 +174,7 @@ static void late_note(int id, const TexSlot *s) {
 }
 
 // ---------------------------------------------------------------- PW_FLK=1 (Port World, 21/11/2026)
-// Flicker sentinels without images (docs/DETECTOR_PARPADEO.md, layer A): count every lookup of a sampled slot that will
+// Flicker sentinels without images (docs/FLICKER_DETECTOR.md, layer A): count every lookup of a sampled slot that will
 // not draw the right content, by cause, under tex_lock on the replay's threads. Nothing is copied and presentation is
 // untouched. F1: the image has no content yet (never uploaded and no GPU write recorded: made or remade and sampled
 // before anything filled it). F2: the slot resolves to no image (zero stand-in). F6: within one submission the slot
@@ -187,8 +187,8 @@ static int flk_on(void) {
     return on;
 }
 static struct { uint64_t n[5], tot[5], at, sec; unsigned shown[5]; } FLK;
-static const char *const flk_name[5] = {"F1 sin contenido", "F2 sustituto cero", "F6 cambio dentro del envio",
-                                        "F4 recreada tras quitarla", "F5 re-subida al poco de crearse"};
+static const char *const flk_name[5] = {"F1 no content", "F2 zero stand-in", "F6 change within the submission",
+                                        "F4 recreated after removal", "F5 re-uploaded soon after creation"};
 
 static void flk_event(int k, int id, uint32_t w, uint32_t h, uint32_t fmt, uint32_t w2, uint32_t h2, uint32_t fmt2) {
     uint64_t f = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);

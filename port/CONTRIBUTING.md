@@ -38,7 +38,7 @@
 - **Back end** changes (replay, translator, textures, memory) are checked in seconds on frame captures:
   `PW_CAPTURE` records a few frames once, and [tools/test/replay.sh](tools/test/replay.sh) replays them against the
   game's own image. A game run is for what never reaches the back end (CPU, loading).
-- **Rendering** fixes are judged on the final screen image against the console's (`tools/imagen/vsref.py`), never on
+- **Rendering** fixes are judged on the final screen image against the console's (`tools/image/vsref.py`), never on
   an intermediate pass.
 - **Shader translator** changes that touch control flow are checked off the GPU first (`tools/shaders/flow_check.py`
   on every program); a broken structured loop can hang the GPU of the whole desktop.

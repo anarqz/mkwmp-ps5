@@ -32,7 +32,7 @@ typedef struct {
     int32_t x, y;
     int logged;
     char text[48], node[40];   // node: the phase it waits for, "" when none or already started
-    int occ;                   // (fase 0i) the node's start it waits for: 1 the first (as before), n the n-th ("Node*n+")
+    int occ;                   // (phase 0i) the node's start it waits for: 1 the first (as before), n the n-th ("Node*n+")
 } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
@@ -56,7 +56,7 @@ static int script_parse(char *line, int ln, ScriptEv *out) {
     int occ = 1;
     if ((line[0] >= 'A' && line[0] <= 'Z') && sscanf(line, "%39[A-Za-z0-9_]+%n", node, &skip) == 1 && skip) timed = 0;
     else if ((line[0] >= 'A' && line[0] <= 'Z') && sscanf(line, "%39[A-Za-z0-9_]*%d+%n", node, &occ, &skip) == 2 && skip && occ >= 1)
-        timed = 0;   // (fase 0i) "Node*n+ticks": ticks after the node's n-th start
+        timed = 0;   // (phase 0i) "Node*n+ticks": ticks after the node's n-th start
     else node[0] = 0, skip = timed, occ = 1;
     if (sscanf(line + skip, "%lf %31s%n", &at, name, &off) < 2 || at < 0) return 0;
     off += skip;
@@ -88,7 +88,7 @@ static int script_parse(char *line, int ln, ScriptEv *out) {
 static void script_load(void);
 
 // seqwatch.c: a phase started; the script lines waiting for it count their ticks from now.
-// (fase 0i) Each node's starts are counted, so a line "Node*n+ticks" lands after the n-th one (a second cup's menus).
+// (phase 0i) Each node's starts are counted, so a line "Node*n+ticks" lands after the n-th one (a second cup's menus).
 static struct { char name[40]; int n; } phase_seen[64];
 static int phase_nseen;
 void input_script_phase(const char *node) {

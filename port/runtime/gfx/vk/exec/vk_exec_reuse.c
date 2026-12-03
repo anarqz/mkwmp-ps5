@@ -1,7 +1,7 @@
 // PW_REUSE=1|check|ab: a draw whose replay state equals the state of a
 // draw recorded in one of the last submissions gets that draw's packets again (vk_rec_reuse.c) instead of being
 // replayed. MKW draws a race frame like the one two frames before (87.5 % of the draws, period 2: recruns.py), and
-// replaying a draw costs ~3.3 us of the replay thread (ceil*, medidas.tsv).
+// replaying a draw costs ~3.3 us of the replay thread (ceil*, measurements.tsv).
 // - Key: the program, the draw's payload, the fixed-function state, targets and pass, the occlusion query state. Each
 //   key may hold several entries (the frame alternates two sets of buffers), told apart by their inputs: a hash of
 //   the vertex buffers, the storage blocks of the stages the draw binds (c0 holds them all) and the texture handles of

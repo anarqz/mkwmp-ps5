@@ -47,9 +47,9 @@ void catchReturnFromMain(int status) { title_exit(status); }   // the title's CR
 
 void plat_exit(int code) { title_exit(code); }
 
-// The title's data folder on a USB drive, never the console's internal SSD (CLAUDE.md, docs/FASE4_DISENO.md §4):
+// The title's data folder on a USB drive, never the console's internal SSD (CLAUDE.md, docs/PHASE4_DESIGN.md §4):
 // PW_PS5_ROOT, else the first of /mnt/usb<N>/mkwps5 (N 0-7), /mnt/ext<N>/mkwps5 (N 0-1), /app0/mkwps5 that exists
-// (/app0 only counts when the title folder itself sits on an external drive, as docs/FASE5_PRUEBA.md installs it). It becomes the game folder (PW_GAME_DIR:
+// (/app0 only counts when the title folder itself sits on an external drive, as docs/PHASE5_TEST.md installs it). It becomes the game folder (PW_GAME_DIR:
 // exefs/, romfs/ or the .nup that portworld.ini names, profile/, logs/, portworld.ini, the pipeline cache and spirv/) and the working
 // directory, so the diagnostics' relative paths (build/, dump/) land on the drive too. Without one the title closes
 // having written nothing. Called first in main (core/boot/main.c), before any setting is read.

@@ -148,7 +148,7 @@ PS5 = Target(
 )  # fmt: skip
 # (ps5) the files with a PS5 counterpart (gfx_window_ps5.c, swkbd_ps5.c) and the menu's SDL glue (no ImGui input or
 # renderer on the console yet: the in-game menu stays closed)
-# that open message boxes. Their PS5 versions come in step 3 of docs/FASE4_DISENO.md; until then they stay out.
+# that open message boxes. Their PS5 versions come in step 3 of docs/PHASE4_DESIGN.md; until then they stay out.
 # (ps5) gfx_window_ps5.c replaces gfx_window_sdl.c; input and audio keep their SDL3 code over sdl_ps5.c (a subset of SDL3).
 PS5_LATER = {"gfx/nvn/host/gfx_window_sdl.c", "sdk/swkbd/swkbd_sdl.c",
              "third_party/imgui/backends/imgui_impl_sdl3.cpp", "third_party/imgui/backends/imgui_impl_sdlrenderer3.cpp",

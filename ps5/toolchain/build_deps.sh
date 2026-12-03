@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Fase 4: las bibliotecas de terceros que el runtime enlaza, construidas para la PS5, y los envoltorios
-# del compilador que usan ellas y port/tools/build/build.py --target ps5.
+# Phase 4: the third-party libraries the runtime links, built for the PS5, and the compiler wrappers
+# that they and port/tools/build/build.py --target ps5 use.
 #
-#   ps5/toolchain/run.sh bash /work/ps5/toolchain/build_deps.sh      (desde el Mac; resultado en /tc/mkw/deps)
+#   ps5/toolchain/run.sh bash /work/ps5/toolchain/build_deps.sh      (from the Mac; output in /tc/mkw/deps)
 #
-# Las mismas versiones que la versión de jugador de PC (port/tools/build/sysroot.py): zstd 1.5.7 entero (el
-# runtime también comprime: la caché de pipelines), la cabecera de xxHash 0.8.3; Opus 1.5.2 (Linux usa la
-# del sistema) y libvpx 1.14.1 (Linux: libvpx 6 del sistema; aquí, con su ensamblador x86 para que los vídeos no vayan en C).
-# El compilador es el envoltorio de PS5_Vulkan (tooling/prospero-clang18: destino x86_64-sie-ps5, -fno-plt,
-# -femulated-tls, desnormales IEEE), para todo el título.
+# The same versions as the PC player build (port/tools/build/sysroot.py): full zstd 1.5.7 (the
+# runtime also compresses: the pipeline cache), the xxHash 0.8.3 header; Opus 1.5.2 (Linux uses the
+# system one) and libvpx 1.14.1 (Linux: the system's libvpx 6; here, with its x86 assembly so video decoding does not run in C).
+# The compiler is PS5_Vulkan's wrapper (tooling/prospero-clang18: target x86_64-sie-ps5, -fno-plt,
+# -femulated-tls, IEEE denormals), for the whole title.
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 TC=${TC:-/tc}
@@ -17,7 +17,7 @@ out=$TC/mkw/deps bin=$TC/mkw/bin dl=$TC/deps/downloads work=$TC/mkw/deps-build
 mkdir -p "$out/include" "$out/lib" "$bin" "$dl" "$work"
 FLAGS="-O2 -march=znver2 -fno-omit-frame-pointer -ffunction-sections -fdata-sections"
 
-# Envoltorios: un ejecutable (make, cmake y ninja necesitan una ruta, no «sh guion»); C++ con clang++ como compilador
+# Wrappers: an executable (make, cmake and ninja need a path, not "sh script"); C++ with clang++ as the compiler
 for pair in ps5cc:clang ps5cxx:clang++; do
     name=${pair%%:*} drv=${pair#*:}
     cat > "$bin/$name" <<EOF
@@ -26,12 +26,12 @@ PS5_PAYLOAD_SDK=$sdk PS5_CLANG=\${PS5_CLANG:-\$(command -v $drv-18 || command -v
 EOF
     chmod +x "$bin/$name"
 done
-export PATH="$bin:$sdk/bin:$PATH"   # prospero-lld: el que busca el driver del destino PS5
+export PATH="$bin:$sdk/bin:$PATH"   # prospero-lld: the one the PS5 target's driver looks for
 
-fetch() {   # url sha256 nombre: entero o nada
+fetch() {   # url sha256 name: whole or nothing
     local f="$dl/$3"
     [[ -f $f ]] || { curl -fsSL --retry 5 --retry-all-errors --proto '=https' -o "$f.part" "$1" && mv "$f.part" "$f"; }
-    echo "$2  $f" | sha256sum -c --quiet || { rm -f "$f"; echo "suma distinta: $1" >&2; exit 1; }
+    echo "$2  $f" | sha256sum -c --quiet || { rm -f "$f"; echo "checksum mismatch: $1" >&2; exit 1; }
     printf '%s' "$f"
 }
 done_tag() { [[ -f $out/.$1 && $(< "$out/.$1") == "$2" ]]; }
@@ -54,7 +54,7 @@ if ! done_tag zstd 1.5.7; then
     echo "zstd 1.5.7"
 fi
 
-cmake_lib() {   # nombre dir_fuente opciones...: estática, sin programas; las pruebas de CMake no enlazan ejecutables
+cmake_lib() {   # name source_dir options...: static, no programs; CMake's checks do not link executables
     local name=$1 src=$2
     shift 2
     cmake -S "$src" -B "$work/$name-build" -G Ninja -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
@@ -70,7 +70,7 @@ if ! done_tag opus 1.5.2; then
     a=$(fetch https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz \
         65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1 opus-1.5.2.tar.gz)
     rm -rf "$work/opus" && mkdir "$work/opus" && tar -xzf "$a" -C "$work/opus" --strip-components=1
-    # Zen 2 tiene AVX2: sin detección en tiempo de ejecución (cpuid sí existe, pero no hace falta)
+    # Zen 2 has AVX2: no runtime detection (cpuid does exist, but it is not needed)
     cmake_lib opus "$work/opus" -DOPUS_BUILD_PROGRAMS=OFF -DOPUS_BUILD_TESTING=OFF -DOPUS_INSTALL_PKG_CONFIG_MODULE=OFF \
         -DOPUS_INSTALL_CMAKE_CONFIG_MODULE=OFF -DOPUS_X86_PRESUME_AVX2=ON -DOPUS_DISABLE_INTRINSICS=OFF
     echo 1.5.2 > "$out/.opus"
@@ -82,7 +82,7 @@ if ! done_tag vpx 1.14.1; then
         901747254d80a7937c933d03bd7c5d41e8e6c883e0665fadcb172542167c7977 libvpx-1.14.1.tar.gz)
     rm -rf "$work/vpx" "$work/vpx-build" && mkdir "$work/vpx" "$work/vpx-build"
     tar -xzf "$a" -C "$work/vpx" --strip-components=1
-    # x86_64-linux-gcc: el ABI System V de la consola; nasm para su ensamblador. Sin detección de CPU (Zen 2 fijo).
+    # x86_64-linux-gcc: the console's System V ABI; nasm for its assembly. No CPU detection (fixed Zen 2).
     (cd "$work/vpx-build" && CC=ps5cc CXX=ps5cxx AR="$sdk/bin/llvm-ar" LD="$sdk/bin/prospero-clang" AS=nasm STRIP="$sdk/bin/llvm-strip" \
         CFLAGS="$FLAGS" CXXFLAGS="$FLAGS" "$work/vpx/configure" --target=x86_64-linux-gcc --prefix="$out" \
         --disable-examples --disable-tools --disable-docs --disable-unit-tests --disable-install-bins \
@@ -103,7 +103,7 @@ if [[ -f $sdl/SDL_version.h ]]; then
     cp /work/port/build/sysroot/usr/local/share/licenses/SDL3/LICENSE.txt "$out/include/SDL3/" 2>/dev/null || true
     echo "SDL3 headers $(awk '/define SDL_(MAJOR|MINOR|MICRO)_VERSION/ {printf "%s.", $3}' "$sdl/SDL_version.h" | sed 's/\.$//')"
 elif [[ ! -f $out/include/SDL3/SDL_version.h ]]; then
-    echo "faltan las cabeceras de SDL3: genera antes el sysroot de Linux (port/tools/build/sysroot.py)" >&2
+    echo "SDL3 headers missing: generate the Linux sysroot first (port/tools/build/sysroot.py)" >&2
     exit 1
 fi
 

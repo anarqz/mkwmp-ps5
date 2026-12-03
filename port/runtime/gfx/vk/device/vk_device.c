@@ -14,7 +14,7 @@
 #include "platform/platform.h"
 
 static VkCtx g_vk;
-// (fase 2, mem: radv sites in platform/ps5_mem.c) who called vkAllocateMemory on this thread: 1 VMA (timed_alloc), 2 our
+// (phase 2, mem: radv sites in platform/ps5_mem.c) who called vkAllocateMemory on this thread: 1 VMA (timed_alloc), 2 our
 // own pools (vk_mem_back.c), 0 neither (RADV's own buffers: shaders, descriptors, command streams, rings).
 _Thread_local int pw_vk_alloc_tag;
 static int g_ready;
@@ -27,7 +27,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL timed_alloc(VkDevice d, const VkMemoryAllo
                                                   const VkAllocationCallbacks *cb, VkDeviceMemory *mem) {
     static int64_t n_slow, ns_all, bytes_all;
     uint64_t t0 = plat_now_ns();
-    pw_vk_alloc_tag = 1;   // (fase 2) RADV's buffer is VMA's (platform/ps5_mem.c, mem: radv sites)
+    pw_vk_alloc_tag = 1;   // (phase 2) RADV's buffer is VMA's (platform/ps5_mem.c, mem: radv sites)
     VkResult r = vkAllocateMemory(d, info, cb, mem);
     pw_vk_alloc_tag = 0;
     int64_t dt = (int64_t)(plat_now_ns() - t0);
@@ -283,7 +283,7 @@ static int create_device(void) {
     OPTIONAL_EXT(has_robustness2, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME, rob2, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT);
     OPTIONAL_EXT(has_device_fault, VK_EXT_DEVICE_FAULT_EXTENSION_NAME, fault, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT);
     // Task and mesh programs; without it their draws are skipped.
-    // (fase 4.5, p268) PS5: RADV draws task/mesh as compute passes (vk_mesh_cs.c: native mesh lost the device on RADV),
+    // (phase 4.5, p268) PS5: RADV draws task/mesh as compute passes (vk_mesh_cs.c: native mesh lost the device on RADV),
     // and the extension enabled made it reserve its task emulation buffer at device creation (radv_device.c
     // task_emu_bo, RADV_TASK_EMU_BYTES: 4 + 1 + 64 MiB in the 32-bit window, p267: «radv own buffer of 69 MiB at 0 s»)
     // that nothing used. Left out there unless PW_MESH_COMPUTE=0 asks for native mesh shaders.

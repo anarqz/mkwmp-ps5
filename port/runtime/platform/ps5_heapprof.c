@@ -1,4 +1,4 @@
-// (hoja de ruta de memoria, fase 4, paso 1) The C heap by caller: which code holds its memory, and which grows.
+// (memory roadmap, phase 4, step 1) The C heap by caller: which code holds its memory, and which grows.
 // SPDX-License-Identifier: GPL-3.0-or-later  (modelled on PS5 Lichii's ps5/src/heap_profile.cpp, GPL-3)
 //
 // ps5_heap_profile = 1 (PW_PS5_HEAP_PROFILE): one allocation in every 256 KiB the heap hands out is kept with the
@@ -177,7 +177,7 @@ void __wrap_ps5_heap_free(void *p) {
     __real_ps5_heap_free(p);
 }
 
-// From ps5_cuadre_log (every ~10 s): switches on at the first call when the ini asks for it; logs once a minute.
+// From ps5_balance_log (every ~10 s): switches on at the first call when the ini asks for it; logs once a minute.
 void ps5_heapprof_log(void) {
     static int checked;
     static uint32_t last;
@@ -201,7 +201,7 @@ void ps5_heapprof_log(void) {
     last = now;
     // A copy of the table taken under the lock (memcpy, no allocation), then sorted outside it: the ten stacks holding
     // most, the ten that grew most since the first log (p245: what the slope is made of), and the growth by the first
-    // frame alone (the code that called malloc, whatever called it), the «origen» of the hoja's fase 4 step 1.
+    // frame alone (the code that called malloc, whatever called it), the «origin» of the roadmap's phase 4 step 1.
     static HpStack *snap;
     static int based;
     if (!snap && !(snap = __real_ps5_heap_calloc(HP_STACKS, sizeof *snap))) return;

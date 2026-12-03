@@ -125,7 +125,7 @@ static int bind_range(VkExec *ex, uint64_t addr, uint64_t size, uint64_t align, 
     if (ru_cap) ru_note_bad(RUB_VOLATILE);   // bytes copied at record time
     memcpy(scratch(ex, n, &b, &o), (const void *)(uintptr_t)addr, n);
     // PW_TRACE_SCRATCH=1 (diagnosis): each copy at record time, with its replay position and a hash of the bytes: two
-    // recording orders of a capture told apart by what such a copy found (the title's order fault, grabacion-paralela).
+    // recording orders of a capture told apart by what such a copy found (the title's order fault, parallel-recording).
     static int trace_scratch = -1;
     if (trace_scratch < 0) trace_scratch = cfg_get("PW_TRACE_SCRATCH") && atoi(cfg_get("PW_TRACE_SCRATCH"));
     if (trace_scratch) {
@@ -758,7 +758,7 @@ static VkDescriptorSet dc_bind(VkExec *ex, const VkPipeInfo *info, uint32_t s, V
 
 // PW_TRACE_BINDS=1 (diagnosis): per draw, its replay position, program and what each binding names in terms stable
 // from one run to the next (a buffer's guest address and range, a texture's game handle and the layout given), so two
-// recording orders of a capture show the first draw that binds something else (grabacion-paralela, the title's fault).
+// recording orders of a capture show the first draw that binds something else (parallel-recording, the title's fault).
 static void trace_binds(const VkExec *ex, const VkPipeInfo *info, const VkDescSlot *d) {
     static int on = -1;
     if (on < 0) on = cfg_get("PW_TRACE_BINDS") && atoi(cfg_get("PW_TRACE_BINDS"));

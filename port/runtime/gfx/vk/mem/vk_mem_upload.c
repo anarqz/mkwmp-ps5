@@ -249,7 +249,7 @@ static void collect_locked(VkCtx *c, int async) {
     }
 }
 
-// H-UPORD probe (23/11/2026, auditoría total S4): the PW_REPLAY_PAR chunk this thread is recording, -1 none. A split
+// H-UPORD probe (23/11/2026, full audit S4): the PW_REPLAY_PAR chunk this thread is recording, -1 none. A split
 // sends the open batch before its part (vk_sync_split_with), and chunks after that part may already have added to it:
 // vk_upload_open_max_chunk tells the split, which counts it (vk_exec_par.c send_ready). Measurement only.
 static _Thread_local int up_chunk = -1;
@@ -316,7 +316,7 @@ VkCommandBuffer vk_upload_begin(void) {
     return open_b.cb;
 }
 
-// (fase 2, congelados p237-V5/p238/p240) The upload batch's lock alone, for vk_sparse.c: whoever takes sp_lock and may
+// (phase 2, freezes p237-V5/p238/p240) The upload batch's lock alone, for vk_sparse.c: whoever takes sp_lock and may
 // make a slot block (new_block, slot_get: vk_upload_begin under sp_lock) takes this first, so the order is always
 // cmd_lock -> sp_lock, as in the ASTC upload (vk_sparse_clip_copies inside the batch) and vk_upload_flush.
 void vk_upload_lock(void) {

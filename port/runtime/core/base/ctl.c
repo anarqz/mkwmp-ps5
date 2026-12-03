@@ -125,7 +125,7 @@ void ctl_run(char *line) {
 // (ps5) PW_CTL=<port> (ctl = <port> in portworld.ini): one command per UDP datagram (lines in it run in order), from the
 // local network (a Mac's tools/run/ctl-style script: `echo "screen /mnt/ext1/.../menu.png" | nc -u -w1 <console> <port>`);
 // answers are the log's "ctl:" lines, mirrored over UDP like the rest. A development channel: off unless set, and on
-// the release's list of what goes (docs/FASE5_PRUEBA.md §8).
+// the release's list of what goes (docs/PHASE5_TEST.md §8).
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>

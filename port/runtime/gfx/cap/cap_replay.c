@@ -139,7 +139,7 @@ int cap_replay_main(int argc, char **argv) {
     uint64_t t_start = plat_now_ns(), t_state = 0, mem_bytes = 0, submits = 0, sub_ns = 0, presents = 0, frame = 0;
     uint64_t frame_sub0 = 0;   // sub_ns at the last present
     // The thread's CPU time in the submits: their wall time also holds the waits for the GPU, which in a replay is busier
-    // than the CPU (a 91 % shorter recording left the wall time as it was, 08/11/2026, grabacion-reutilizada).
+    // than the CPU (a 91 % shorter recording left the wall time as it was, 08/11/2026, reused-recording).
     uint64_t sub_cpu = 0, frame_cpu0 = 0;
     size_t bufcap = 0;
     uint8_t *buf = NULL;
@@ -237,7 +237,7 @@ int cap_replay_main(int argc, char **argv) {
                 cap_in_read(in, rec, hd[0]);
                 cap_in_read(in, offs, 4 * hd[1]);
                 // PW_CAP_RECS=<dir> (a measurement): recordings over 64 KiB saved there as they are in the capture, to
-                // compare one frame's ops with the next (tools/analisis/nvn/recdiff.py).
+                // compare one frame's ops with the next (tools/analysis/nvn/recdiff.py).
                 const char *rd = cfg_get("PW_CAP_RECS");
                 if (rd && hd[0] > (64u << 10)) {
                     char rp[1024];

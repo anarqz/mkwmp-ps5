@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Auditoría técnica de archivos y paquetes de ps5/builder antes de publicar un repositorio o release.
+"""Technical audit of ps5/builder files and packages before publishing a repository or release.
 
-Comprueba recursivamente directorios, archivos sueltos, archivos comprimidos (.zip, .tar, .tar.gz, .tgz, .tar.zst,
-.AppImage, .dmg) y paquetes finales autoextraíbles (.exe con cola PWBLDR01) para detectar:
-1. Símbolos de funciones levantadas del juego (`f_700*`, `f_710*`, `guest_main_`, etc.) en objetos `.o` y archivos `.a`
-   (incluidos todos sus miembros) mediante `llvm-nm` obligatorio.
-2. Secuencias binarias prohibidas (`FORBIDDEN_BYTES`: `build_id` de `exefs/main` 1.8.0 y 1.0.0) en todo el contenido
-   de cada archivo (lectura por bloques con solape).
-3. Código C/cabeceras generados (`main_*.c`, `sdk_*.c`, `subsdk0_*.c`, `subsdk1_*.c`, `layout.h`, `layout.json`,
-   `patches.h` o definiciones `f_7[0-9a-f]{9}(`) y shaders SPIR-V (`.spv` o magia `03 02 23 07` / `07 23 02 03` fuera de
-   la lista blanca de SHA-256 del runtime).
-4. Nombres de módulos del juego (`main`, `sdk`, `subsdk0`, `subsdk1`, `main.npdm`, `rtld`, `eboot.bin`, `eboot.elf`,
-   `mkw.elf`) y cabeceras binarias `NSO0`, `NRO0`, `NUP\\x01`, `SELF` (`0x1D3D154F`) o superbloque UFS2 `.ffpkg`.
-5. Archivos prohibidos ocultos dentro de contenedores comprimidos o adjuntos al final de un ejecutable `.exe`.
+Recursively checks directories, loose files, archives (.zip, .tar, .tar.gz, .tgz, .tar.zst, .AppImage, .dmg) and
+final self-extracting packages (.exe with a PWBLDR01 trailer) to detect:
+1. Symbols of functions lifted from the game (`f_700*`, `f_710*`, `guest_main_`, etc.) in `.o` objects and `.a` archives
+   (all of their members included), using a mandatory `llvm-nm`.
+2. Forbidden byte sequences (`FORBIDDEN_BYTES`: the `build_id` of `exefs/main` 1.8.0 and 1.0.0) anywhere in the
+   contents of each file (read in overlapping chunks).
+3. Generated C code/headers (`main_*.c`, `sdk_*.c`, `subsdk0_*.c`, `subsdk1_*.c`, `layout.h`, `layout.json`,
+   `patches.h` or `f_7[0-9a-f]{9}(` definitions) and SPIR-V shaders (`.spv` or magic `03 02 23 07` / `07 23 02 03`) not
+   on the runtime's SHA-256 allowlist.
+4. Game module names (`main`, `sdk`, `subsdk0`, `subsdk1`, `main.npdm`, `rtld`, `eboot.bin`, `eboot.elf`,
+   `mkw.elf`) and binary headers `NSO0`, `NRO0`, `NUP\\x01`, `SELF` (`0x1D3D154F`) or a `.ffpkg` UFS2 superblock.
+5. Forbidden files hidden inside archives or appended to the end of an `.exe` executable.
 """
 from __future__ import annotations
 
@@ -33,15 +33,15 @@ SPIRV_MAGIC_LE = b"\x03\x02\x23\x07"
 SPIRV_MAGIC_BE = b"\x07\x23\x02\x03"
 
 FORBIDDEN_MAGICS: tuple[tuple[bytes, str], ...] = (
-    (b"NSO0", "Binario ejecutable de Switch (NSO0)"),
-    (b"NRO0", "Módulo dinámico de Switch (NRO0)"),
-    (b"NUP\x01", "Paquete de juego (.nup)"),
-    (b"\x4f\x15\x3d\x1d", "Ejecutable PS5 firmado (eboot.bin / SELF)"),
+    (b"NSO0", "Switch executable binary (NSO0)"),
+    (b"NRO0", "Switch dynamic module (NRO0)"),
+    (b"NUP\x01", "Game package (.nup)"),
+    (b"\x4f\x15\x3d\x1d", "Signed PS5 executable (eboot.bin / SELF)"),
 )
 
 FORBIDDEN_BYTES: tuple[tuple[bytes, str], ...] = (
-    (bytes.fromhex("d00e4f399e411d06"), "build_id binario de exefs/main 1.8.0 (d00e4f399e411d06)"),
-    (bytes.fromhex("9e244438c3d8ef1c"), "build_id binario de exefs/main 1.0.0 (9e244438c3d8ef1c)"),
+    (bytes.fromhex("d00e4f399e411d06"), "binary build_id of exefs/main 1.8.0 (d00e4f399e411d06)"),
+    (bytes.fromhex("9e244438c3d8ef1c"), "binary build_id of exefs/main 1.0.0 (9e244438c3d8ef1c)"),
 )
 
 FORBIDDEN_FILENAMES: frozenset[str] = frozenset({
@@ -77,7 +77,7 @@ FORBIDDEN_SUFFIXES: frozenset[str] = frozenset({
 LIFTED_C_FUNC_RE = re.compile(rb"\bf_7[0-9a-f]{9}\s*\(")
 LIFTED_SYM_RE = re.compile(r"^_?(?:f_7[0-9a-f]{9}|f_700|f_710|guest_main_)")
 
-# Lista blanca explícita (SHA-256 en minúsculas) para SPIR-V propios del runtime si se empaquetan como .spv sueltos.
+# Explicit allowlist (lowercase SHA-256) for the runtime's own SPIR-V if they are packaged as loose .spv files.
 ALLOWED_RUNTIME_SPV_SHA256: frozenset[str] = frozenset()
 
 ONEFILE_MAGIC = b"PWBLDR01"
@@ -86,7 +86,7 @@ UFS2_SBLOCK_OFFSET = 65536 + 1372
 
 
 def find_llvm_nm(explicit: Path | None = None) -> Path:
-    """Localiza un binario llvm-nm o nm funcional; lanza RuntimeError si no existe."""
+    """Finds a working llvm-nm or nm binary; raises RuntimeError if there is none."""
     candidates: list[Path] = []
     if explicit is not None:
         candidates.append(explicit)
@@ -101,7 +101,7 @@ def find_llvm_nm(explicit: Path | None = None) -> Path:
         if cand.is_file() and os.access_ok(cand):
             return cand
     raise RuntimeError(
-        "No se encontró llvm-nm (ni nm) en --llvm-nm, tools/ ni PATH; la auditoría de símbolos en .o/.a es obligatoria."
+        "llvm-nm (or nm) not found in --llvm-nm, tools/ or PATH; the .o/.a symbol audit is mandatory."
     )
 
 
@@ -120,7 +120,7 @@ class os:  # helper namespace for access check
 
 
 def scan_stream_for_forbidden_bytes(path: Path, label: str, violations: list[str]) -> bytes:
-    """Lee todo el archivo por bloques con solape de 31 bytes buscando FORBIDDEN_BYTES y LIFTED_C_FUNC_RE."""
+    """Reads the whole file in chunks overlapping by 31 bytes, looking for FORBIDDEN_BYTES and LIFTED_C_FUNC_RE."""
     overlap = 31
     chunk_size = 256 * 1024
     head = b""
@@ -139,10 +139,10 @@ def scan_stream_for_forbidden_bytes(path: Path, label: str, violations: list[str
             buf = tail + chunk
             for seq, desc in FORBIDDEN_BYTES:
                 if desc not in found_bytes and seq in buf:
-                    violations.append(f"{label}: contiene secuencia binaria prohibida ({desc})")
+                    violations.append(f"{label}: contains a forbidden byte sequence ({desc})")
                     found_bytes.add(desc)
             if is_c_or_h and not found_c_re and LIFTED_C_FUNC_RE.search(buf):
-                violations.append(f"{label}: código C define función levantada del juego (f_7xxxxxxxxx)")
+                violations.append(f"{label}: C code defines a function lifted from the game (f_7xxxxxxxxx)")
                 found_c_re = True
             tail = buf[-overlap:] if len(buf) >= overlap else buf
     return head
@@ -161,7 +161,7 @@ def check_ufs2_superblock(path: Path) -> bool:
 
 
 def check_symbols_with_nm(path: Path, label: str, llvm_nm: Path, violations: list[str]) -> None:
-    """Inspecciona todos los símbolos definidos en un .o o en todos los miembros de un .a."""
+    """Inspects every symbol defined in a .o or in every member of a .a."""
     try:
         proc = subprocess.run(
             [str(llvm_nm), "--defined-only", str(path)],
@@ -172,10 +172,10 @@ def check_symbols_with_nm(path: Path, label: str, llvm_nm: Path, violations: lis
             timeout=30,
         )
     except Exception as e:
-        violations.append(f"{label}: error ejecutando {llvm_nm}: {e}")
+        violations.append(f"{label}: error running {llvm_nm}: {e}")
         return
     if proc.returncode != 0:
-        violations.append(f"{label}: {llvm_nm.name} falló con código {proc.returncode}: {proc.stderr.strip()[:200]}")
+        violations.append(f"{label}: {llvm_nm.name} failed with code {proc.returncode}: {proc.stderr.strip()[:200]}")
         return
     for line in proc.stdout.splitlines():
         line_s = line.strip()
@@ -184,12 +184,12 @@ def check_symbols_with_nm(path: Path, label: str, llvm_nm: Path, violations: lis
         parts = line_s.split()
         sym = parts[-1]
         if LIFTED_SYM_RE.match(sym):
-            violations.append(f"{label}: contiene símbolo levantado del juego ({sym})")
+            violations.append(f"{label}: contains a symbol lifted from the game ({sym})")
             return
 
 
 def extract_zstd_stream(zst_data: bytes | Path, dst_tar: Path) -> None:
-    """Descomprime un flujo .zst usando el módulo Python zstandard o el binario zstd."""
+    """Decompresses a .zst stream using the zstandard Python module or the zstd binary."""
     try:
         import zstandard as zstd  # type: ignore
         dctx = zstd.ZstdDecompressor()
@@ -203,7 +203,7 @@ def extract_zstd_stream(zst_data: bytes | Path, dst_tar: Path) -> None:
         pass
     zstd_bin = shutil.which("zstd")
     if not zstd_bin:
-        raise RuntimeError("Se necesita el módulo Python 'zstandard' o el binario 'zstd' para auditar archivos .zst")
+        raise RuntimeError("The 'zstandard' Python module or the 'zstd' binary is needed to audit .zst files")
     if isinstance(zst_data, Path):
         subprocess.run([zstd_bin, "-d", "-q", "-f", str(zst_data), "-o", str(dst_tar)], check=True)
     else:
@@ -216,7 +216,7 @@ def extract_zstd_stream(zst_data: bytes | Path, dst_tar: Path) -> None:
 
 
 def check_onefile_payload(path: Path, label: str, llvm_nm: Path, violations: list[str], allowed_spv: set[str]) -> None:
-    """Si un ejecutable termina con [uint64_t offset][magic == 'PWBLDR01'], extrae y audita su payload Zstd/tar."""
+    """If an executable ends with [uint64_t offset][magic == 'PWBLDR01'], extracts and audits its Zstd/tar payload."""
     try:
         size = path.stat().st_size
         if size < 24:
@@ -228,13 +228,13 @@ def check_onefile_payload(path: Path, label: str, llvm_nm: Path, violations: lis
         if magic != ONEFILE_MAGIC:
             return
         if payload_off >= size - 16:
-            violations.append(f"{label}: cola PWBLDR01 con payload_offset inválido ({payload_off})")
+            violations.append(f"{label}: PWBLDR01 trailer with an invalid payload_offset ({payload_off})")
             return
         with path.open("rb") as f:
             f.seek(payload_off)
             payload = f.read(size - 16 - payload_off)
     except OSError as e:
-        violations.append(f"{label}: error leyendo cola PWBLDR01: {e}")
+        violations.append(f"{label}: error reading the PWBLDR01 trailer: {e}")
         return
 
     with tempfile.TemporaryDirectory(prefix="verify_onefile_") as td:
@@ -247,13 +247,13 @@ def check_onefile_payload(path: Path, label: str, llvm_nm: Path, violations: lis
             with tarfile.open(tar_path, "r:*") as tf:
                 tf.extractall(extract_dir, filter="data")
         except Exception as e:
-            violations.append(f"{label}: no se pudo extraer el payload PWBLDR01 para auditarlo: {e}")
+            violations.append(f"{label}: could not extract the PWBLDR01 payload to audit it: {e}")
             return
         scan_path(extract_dir, f"{label}[PWBLDR01]", llvm_nm, violations, allowed_spv)
 
 
 def scan_archive(path: Path, label: str, llvm_nm: Path, violations: list[str], allowed_spv: set[str]) -> None:
-    """Extrae recursivamente contenedores (.zip, .tar, .tar.gz, .tgz, .tar.zst, .AppImage, .dmg) y los audita."""
+    """Recursively extracts containers (.zip, .tar, .tar.gz, .tgz, .tar.zst, .AppImage, .dmg) and audits them."""
     name_low = path.name.lower()
     with tempfile.TemporaryDirectory(prefix="verify_arc_") as td:
         td_path = Path(td)
@@ -272,7 +272,7 @@ def scan_archive(path: Path, label: str, llvm_nm: Path, violations: list[str], a
                 with tarfile.open(path, "r:*") as tf:
                     tf.extractall(out_dir, filter="data")
             elif name_low.endswith(".appimage"):
-                # Intentar --appimage-extract o extracción como archivo si es squashfs/tar
+                # Try --appimage-extract, or extraction as an archive if it is squashfs/tar
                 res = subprocess.run(
                     [str(path), "--appimage-extract"],
                     cwd=str(out_dir),
@@ -285,7 +285,7 @@ def scan_archive(path: Path, label: str, llvm_nm: Path, violations: list[str], a
                     if unsquash:
                         subprocess.run([unsquash, "-d", str(out_dir / "squashfs-root"), str(path)], check=True)
                     else:
-                        raise RuntimeError("No se pudo extraer .AppImage para auditar su interior")
+                        raise RuntimeError("Could not extract the .AppImage to audit its contents")
             elif name_low.endswith(".dmg"):
                 seven_z = shutil.which("7z")
                 if seven_z:
@@ -300,9 +300,9 @@ def scan_archive(path: Path, label: str, llvm_nm: Path, violations: list[str], a
                     finally:
                         subprocess.run(["hdiutil", "detach", str(mnt), "-force"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 else:
-                    raise RuntimeError("Se necesita 7z o macOS hdiutil para auditar el interior de un .dmg")
+                    raise RuntimeError("7z or macOS hdiutil is needed to audit the contents of a .dmg")
         except Exception as e:
-            violations.append(f"{label}: error abriendo contenedor comprimido para auditoría: {e}")
+            violations.append(f"{label}: error opening the archive for auditing: {e}")
             return
         scan_path(out_dir, f"{label}!", llvm_nm, violations, allowed_spv)
 
@@ -328,38 +328,38 @@ def scan_file(path: Path, label: str, llvm_nm: Path, violations: list[str], allo
     suffix_low = path.suffix.lower()
 
     if name in FORBIDDEN_FILENAMES or name_low in FORBIDDEN_FILENAMES:
-        violations.append(f"{label}: nombre de archivo bloqueado ({name})")
+        violations.append(f"{label}: blocked file name ({name})")
 
     if suffix_low in FORBIDDEN_SUFFIXES:
-        violations.append(f"{label}: extensión de archivo bloqueada ({suffix_low})")
+        violations.append(f"{label}: blocked file extension ({suffix_low})")
 
     for pat in GENERATED_C_GLOBS:
         if fnmatch.fnmatch(name_low, pat):
-            violations.append(f"{label}: archivo C generado del juego ({name})")
+            violations.append(f"{label}: generated C file of the game ({name})")
             break
 
     head = scan_stream_for_forbidden_bytes(path, label, violations)
 
     for magic, desc in FORBIDDEN_MAGICS:
         if head.startswith(magic):
-            violations.append(f"{label}: cabecera binaria bloqueada ({desc})")
+            violations.append(f"{label}: blocked binary header ({desc})")
 
     if check_ufs2_superblock(path):
-        violations.append(f"{label}: contiene superbloque UFS2 de imagen .ffpkg")
+        violations.append(f"{label}: contains the UFS2 superblock of a .ffpkg image")
 
     is_spv_magic = head.startswith(SPIRV_MAGIC_LE) or head.startswith(SPIRV_MAGIC_BE)
     if suffix_low == ".spv" or is_spv_magic:
         digest = hashlib.sha256(path.read_bytes()).hexdigest().lower()
         if digest not in allowed_spv:
-            violations.append(f"{label}: shader SPIR-V no incluido en la lista blanca del runtime (sha256 {digest[:16]}…)")
+            violations.append(f"{label}: SPIR-V shader not on the runtime allowlist (sha256 {digest[:16]}...)")
 
     if suffix_low in (".o", ".a", ".obj", ".lib"):
         check_symbols_with_nm(path, label, llvm_nm, violations)
 
-    # Si tiene cola autoextraíble PWBLDR01 (.exe o binario Linux one-file), extraerla y auditarla
+    # If it has a PWBLDR01 self-extracting trailer (.exe or one-file Linux binary), extract and audit it
     check_onefile_payload(path, label, llvm_nm, violations, allowed_spv)
 
-    # Si es un archivo comprimido/imagen (.zip, .tar.zst, .AppImage, .dmg...), auditar su interior recursivamente
+    # If it is an archive/image (.zip, .tar.zst, .AppImage, .dmg...), audit its contents recursively
     if is_archive_name(name_low):
         scan_archive(path, label, llvm_nm, violations, allowed_spv)
 
@@ -381,28 +381,28 @@ def verify_directory_clean(
     llvm_nm: Path | None = None,
     allowed_spv_sha256: set[str] | None = None,
 ) -> list[str]:
-    """Ejecuta todas las comprobaciones sobre `root` (directorio o archivo final) y lanza SystemExit(1) si hay fallos."""
+    """Runs every check on `root` (a directory or a final package) and raises SystemExit(1) on any violation."""
     nm_bin = find_llvm_nm(llvm_nm)
     allowed = {h.lower() for h in (allowed_spv_sha256 or ALLOWED_RUNTIME_SPV_SHA256)}
     violations: list[str] = []
     scan_path(root, str(root), nm_bin, violations, allowed)
     if violations:
         for v in violations:
-            print(f"[BLOQUEADO] {v}", file=sys.stderr)
+            print(f"[BLOCKED] {v}", file=sys.stderr)
         raise SystemExit(1)
-    print(f"OK: {root} superó las comprobaciones técnicas de verify_clean_repo (usando {nm_bin.name}).")
+    print(f"OK: {root} passed the verify_clean_repo technical checks (using {nm_bin.name}).")
     return violations
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Audita un directorio o paquete final contra fugas de binarios/código del juego.")
-    parser.add_argument("targets", nargs="*", default=["."], help="Directorios o paquetes finales (.exe, .AppImage, .dmg, .zip) a auditar.")
-    parser.add_argument("--llvm-nm", type=Path, default=None, help="Ruta explícita a llvm-nm.")
+    parser = argparse.ArgumentParser(description="Audits a directory or final package for leaked game binaries/code.")
+    parser.add_argument("targets", nargs="*", default=["."], help="Directories or final packages (.exe, .AppImage, .dmg, .zip) to audit.")
+    parser.add_argument("--llvm-nm", type=Path, default=None, help="Explicit path to llvm-nm.")
     parser.add_argument(
         "--allow-spv-sha256",
         action="append",
         default=[],
-        help="SHA-256 de un shader SPIR-V propio del runtime permitido (repetible).",
+        help="SHA-256 of an allowed SPIR-V shader of the runtime's own (repeatable).",
     )
     args = parser.parse_args(argv)
     nm_bin = find_llvm_nm(args.llvm_nm)

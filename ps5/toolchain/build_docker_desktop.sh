@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Compila incrementalmente el runtime PS5 y enlaza eboot.bin usando Docker Desktop y volúmenes Linux ext4
-# superpuestos sobre /Volumes/MKWBUILD montado en solo lectura (:ro), sin tocar /Volumes/MKWBUILD.
-# Uso:
-#   ps5/toolchain/build_docker_desktop.sh [work/referencias/p290-mesa7523/eboot.bin] [libvulkan_radeon.ps5.a.mesa7523]
+# Incrementally compiles the PS5 runtime and links eboot.bin using Docker Desktop and Linux ext4 volumes
+# layered over /Volumes/MKWBUILD mounted read-only (:ro), without touching /Volumes/MKWBUILD.
+# Usage:
+#   ps5/toolchain/build_docker_desktop.sh [work/references/p290-mesa7523/eboot.bin] [libvulkan_radeon.ps5.a.mesa7523]
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
 export DOCKER_HOST="unix://$HOME/.docker/run/docker.sock"
@@ -11,7 +11,7 @@ out_eboot=${1:-"$here/work/scratch/eboot.bin"}
 radv_name=${2:-libvulkan_radeon.ps5.a.mesa7523}
 
 [[ -d /Volumes/MKWBUILD/ps5tc ]] || {
-    echo "falta /Volumes/MKWBUILD (hdiutil attach /Volumes/WORK/MKWBUILD.sparsebundle -readonly)" >&2
+    echo "/Volumes/MKWBUILD missing (hdiutil attach /Volumes/WORK/MKWBUILD.sparsebundle -readonly)" >&2
     exit 1
 }
 if ! docker info >/dev/null 2>&1; then

@@ -1,5 +1,5 @@
 // --probe-framegen: frame generation's passes (gfx/vk/device/vk_framegen.c) on two pictures, without the game. Reads
-// $PW_FG_PROBE/a.rgba and b.rgba (uint32 width and height, then the RGBA8 rows; tools/imagen/fg_check.py writes them
+// $PW_FG_PROBE/a.rgba and b.rgba (uint32 width and height, then the RGBA8 rows; tools/image/fg_check.py writes them
 // from PNGs), makes the frame halfway between them as the present thread does and writes it to $PW_FG_PROBE/mid.png,
 // with the vectors of each level of the search in $PW_FG_PROBE/flow.bin (uint32 width and height of the grid, then six
 // grids of float16 x, y: vk_fg_flow's levels), then times 20 game frames with one, two and three made frames each (2x,

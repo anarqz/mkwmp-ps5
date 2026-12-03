@@ -18,7 +18,7 @@
 
 #define PAGE 0x1000ull
 #define GiB (1ull << 30)
-#ifdef __PROSPERO__   // (ps5) the console grants fixed reservations from 0x10_0000_0000 (docs/FASE4_DISENO.md §2)
+#ifdef __PROSPERO__   // (ps5) the console grants fixed reservations from 0x10_0000_0000 (docs/PHASE4_DESIGN.md §2)
 #define LOW_SEARCH_FROM 0x1000000000ull
 #else
 #define LOW_SEARCH_FROM 0x100000000ull

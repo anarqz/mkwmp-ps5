@@ -357,8 +357,8 @@ def main() -> None:
 
     jobs, gen_jobs = fit(0.5), fit(0.7)
     # setup.log only (stderr): what the machine gave the setup, and below each step's time, so two setups (Linux and
-    # Windows, or a player's and ours) compare step by step (Adrià 13/11/2026: "los logs de preparación deberían
-    # guardar tiempos"; 0.1.10's Windows setup took twice the Linux one and nothing said where)
+    # Windows, or a player's and ours) compare step by step (Adrià 13/11/2026: "the setup logs should
+    # keep timings"; 0.1.10's Windows setup took twice the Linux one and nothing said where)
     print(
         f"machine: {os.cpu_count()} threads, {mem_gb():.1f} GB, {free:.1f} GB free, {jobs} compile and {gen_jobs} "
         f"generate jobs, {sys.platform}",

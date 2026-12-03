@@ -36,7 +36,7 @@ extern "C" {
 #include "ui/menu/menu.h"
 
 // Port World's own version, shown in the menu (the release numbering; the git tag goes to the log)
-#define PORTWORLD_VERSION "0.78"   // la de la release (29/11: 0.78, beta); subirla con cada versión publicada
+#define PORTWORLD_VERSION "0.78"   // the release's (29/11: 0.78, beta); raise it with each published version
 #include "ui_text.h"
 #include "boot_progress.h"   // the boot screen (boot_frame)
 #include "plugin/plugin.h"

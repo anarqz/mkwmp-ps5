@@ -251,7 +251,7 @@ uint64_t plat_mem_populated(uint64_t addr, uint64_t n, uint64_t (*runs)[2], uint
 // without changing its protection; 0 no, never import it; -1 unknown (import as before).
 int plat_mem_gpu_ready(uint64_t addr, uint64_t n);
 // The page holding addr is resident now: reading it faults nothing back in (PS5: its unit is live, not parked, zeroed
-// or packed). A hint without locks held after it returns; elsewhere 1. (fase 4: the recording-copy sweep reads marks
+// or packed). A hint without locks held after it returns; elsewhere 1. (phase 4: the recording-copy sweep reads marks
 // only where that costs nothing.)
 int plat_mem_live(uint64_t addr);
 // p263: the page holding addr reads all zeros and is not backed (PS5: its unit was reclaimed as zero); 0 elsewhere.

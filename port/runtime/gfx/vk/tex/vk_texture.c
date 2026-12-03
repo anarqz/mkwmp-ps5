@@ -31,7 +31,7 @@
 #include "platform/platform.h"
 
 PlatRMutex tex_lock;
-// (fase 2, congelamientos) Who holds tex_lock, for the hang report: thread id (0 free) and depth. Racy read, no lock.
+// (phase 2, freezes) Who holds tex_lock, for the hang report: thread id (0 free) and depth. Racy read, no lock.
 void vk_tex_lock_owner(uint32_t *owner, uint32_t *depth) {
     *owner = __atomic_load_n(&tex_lock.owner, __ATOMIC_RELAXED), *depth = tex_lock.depth;
 }
@@ -164,7 +164,7 @@ void vk_texture_stats(uint64_t *images, uint64_t *uploads, uint64_t *reuploads) 
 }
 
 typedef struct { uint64_t lo, hi, fence, bytes; int cls; } CensusSpan;
-#define CENSUS_CL 512   // (fase 1) target classes counted (96 dropped the 6144x6144 sparse ones in p229-p232)
+#define CENSUS_CL 512   // (phase 1) target classes counted (96 dropped the 6144x6144 sparse ones in p229-p232)
 void ps5_mem_note_tex(uint64_t addr, uint64_t n) __attribute__((weak));   // platform/ps5_mem.c; absent elsewhere
 static int census_by_lo(const void *a, const void *b) {
     uint64_t x = ((const CensusSpan *)a)->lo, y = ((const CensusSpan *)b)->lo;
@@ -173,7 +173,7 @@ static int census_by_lo(const void *a, const void *b) {
 
 void vk_texture_census(VkTexCensus *s) {
     VkCtx *c = vk_ctx();
-    static PlatMutex census_mx = PLAT_MUTEX_INIT;   // (fase 1) the static class tables below
+    static PlatMutex census_mx = PLAT_MUTEX_INIT;   // (phase 1) the static class tables below
     plat_mutex_lock(&census_mx);
     memset(s, 0, sizeof *s);
     lock();
@@ -181,7 +181,7 @@ void vk_texture_census(VkTexCensus *s) {
     int nsp = 0, ncl = 0;
     static struct { uint32_t w, h, fmt, n; uint64_t bytes, stale, sto, st600, ov, gpu; uint32_t n600, small600; } cl[CENSUS_CL];   // under lock
     uint64_t cl_lost = 0;
-    struct { uint32_t w, h, d, fmt, n; uint64_t bytes, sto; } scl[32];   // (fase 1) sparse targets by class
+    struct { uint32_t w, h, d, fmt, n; uint64_t bytes, sto; } scl[32];   // (phase 1) sparse targets by class
     int nscl = 0;
     for (uint32_t i = 0; i < by_key.cap; i++) {
         const Tex *e = by_key.vals[i];
@@ -202,10 +202,10 @@ void vk_texture_census(VkTexCensus *s) {
             }
             else if (e->pub.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)) {
                 s->target_bytes += bytes, s->target_n += bytes != 0;
-                if (e->pub.gpu_owned) s->target_gpu_bytes += bytes;   // (fase 1) written by the GPU: a real render target
+                if (e->pub.gpu_owned) s->target_gpu_bytes += bytes;   // (phase 1) written by the GPU: a real render target
                 else if (e->pub.mirrored) s->target_cpu_bytes += bytes;   // uploaded from its storage, never rendered
                 uint32_t age = (uint32_t)(submit_epoch - e->seen);
-                if (bytes) {   // (fase 1, medida) by last use
+                if (bytes) {   // (phase 1, measured) by last use
                     if (age <= 60) s->target_age60_bytes += bytes;
                     else if (age <= 600) s->target_age600_bytes += bytes;
                     else s->target_ageold_bytes += bytes;
@@ -242,13 +242,13 @@ void vk_texture_census(VkTexCensus *s) {
             if (bytes > (64ull << 20)) s->big_bytes += bytes;
             if (e->pub.mirrored && !e->pub.gpu_owned && !e->gpu_dirty && bytes) {
                 s->dup_n++, s->dup_store_bytes += e->t.L.size;
-                if (ps5_mem_note_tex) ps5_mem_note_tex(e->pub.addr, e->t.L.size);   // fase 3c (PS5 only)
+                if (ps5_mem_note_tex) ps5_mem_note_tex(e->pub.addr, e->t.L.size);   // phase 3c (PS5 only)
                 if (fmt >= 0x79 && fmt <= 0x94) s->dup_astc_store_bytes += e->t.L.size;
             }
         }
     }
     unlock();
-    {   // (fase 1, medida) the twenty largest classes, before the six-class loop below empties them
+    {   // (phase 1, measured) the twenty largest classes, before the six-class loop below empties them
         static int idx[CENSUS_CL];
         int n = 0, o = 0;
         uint64_t top = 0;
@@ -267,7 +267,7 @@ void vk_texture_census(VkTexCensus *s) {
         for (int k = 0; k < ncl; k++) all += cl[k].bytes;
         s->target_ncl = (uint32_t)ncl, s->target_rest_bytes = all - top, s->target_lost_bytes = cl_lost;
     }
-    for (int r = 0, o = 0; r < 10; r++) {   // (fase 1) the ten largest sparse classes
+    for (int r = 0, o = 0; r < 10; r++) {   // (phase 1) the ten largest sparse classes
         int bst = -1;
         for (int k = 0; k < nscl; k++)
             if (scl[k].bytes && (bst < 0 || scl[k].bytes > scl[bst].bytes)) bst = k;
@@ -298,7 +298,7 @@ void vk_texture_census(VkTexCensus *s) {
                 if (sp[i].cls >= 0) cl[sp[i].cls].ov += sp[i].bytes;
             }
         }
-        // (fase 1, medida) the twelve classes with most stale (> 600 submissions) or overlapped bytes
+        // (phase 1, measured) the twelve classes with most stale (> 600 submissions) or overlapped bytes
         for (int r = 0, o = 0; r < 12; r++) {
             int bst = -1;
             for (int k = 0; k < ncl; k++)
@@ -309,7 +309,7 @@ void vk_texture_census(VkTexCensus *s) {
                           cl[bst].fmt, cl[bst].st600 / 1048576.0, cl[bst].n600, cl[bst].small600, cl[bst].ov / 1048576.0);
             cl[bst].st600 = cl[bst].ov = 0;
         }
-        // (fase 1, medida) the union of the storage ranges: sorted by lo, merged
+        // (phase 1, measured) the union of the storage ranges: sorted by lo, merged
         uint64_t cur_lo = 0, cur_hi = 0;
         for (int i = 0; i < nsp; i++) {
             if (!i || sp[i].lo > cur_hi) { if (i) s->target_union_bytes += cur_hi - cur_lo; cur_lo = sp[i].lo, cur_hi = sp[i].hi; }

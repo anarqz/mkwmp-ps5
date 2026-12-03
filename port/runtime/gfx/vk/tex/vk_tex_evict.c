@@ -104,7 +104,7 @@ static uint32_t tg_win_n;
 static int trim_guard(void) {
     static int on = -1;
     // default off (p146, 20/11: with ~0.5-1 GiB free it kept so much that a 53 MB staging buffer found no block of that
-    // size at 780 s and the title ended; it waits for more room, docs/CANDIDATAS.md P12-P13, P17-P18); 1 turns it on
+    // size at 780 s and the title ended; it waits for more room, docs/CANDIDATES.md P12-P13, P17-P18); 1 turns it on
     if (on < 0) on = cfg_get("PW_TRIM_GUARD") && atoi(cfg_get("PW_TRIM_GUARD")) != 0;
     return on;
 }
@@ -399,7 +399,7 @@ void vk_texture_scene_clean(void) {
                freed / 1048576.0, n_tex, n_gpu, ow / 1048576.0);
 }
 
-// (Port World, fase 1 p234; hoja de ruta de memoria, fase 1 paso 1) PW_TARGET_REAP=1: render targets with their own
+// (Port World, phase 1 p234; memory roadmap, phase 1 step 1) PW_TARGET_REAP=1: render targets with their own
 // memory whose storage shares bytes with a target the GPU wrote later (larger wr_fence) are dead on the console (their
 // bytes were overwritten), and once they have also gone unused for more than 600 submissions they are destroyed
 // (destroy_idle: after the submissions that used them). Never one seen in the submission being recorded, a sparse one,

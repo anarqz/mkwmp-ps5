@@ -60,7 +60,7 @@ static void clear_attachment(VkExec *ex, const VkClearAttachment *a) {
     ex->fb_dirty |= a->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT ? 1u << a->colorAttachment : 0x100u;
 }
 
-// PW_CLEAR_CENSUS=1 (a measurement, frame-carrera paso 5): one line per colour clear (the first 2000), with what decides
+// PW_CLEAR_CENSUS=1 (a measurement, race-frame step 5): one line per colour clear (the first 2000), with what decides
 // whether RADV fast-clears it: size (no DCC at 512x512 or less), format, layers against the image's, whole or partial.
 // The 0.7 ms of colour clears a race frame (rt-y2) come from some of these; PW_PASS_TIMING says which passes.
 static void clear_census(const VkExec *ex, const VkExecTarget *t, int whole) {

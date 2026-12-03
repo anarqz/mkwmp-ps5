@@ -246,7 +246,7 @@ static void system_pressure(uint64_t frame) {
                spent_ns / 1e6, spent_max_ns / 1e6, pool_mib);
 }
 
-// (Port World, hoja de ruta de memoria, fase 0a) PW_LEDGER=<frames> (default 600; 0 off): one line with what holds GPU
+// (Port World, memory roadmap, phase 0a) PW_LEDGER=<frames> (default 600; 0 off): one line with what holds GPU
 // memory, whatever PW_TRACE and PW_VRAM_LOG say; work/tools/ledger.py reads it with the PS5 layer's reclaim line.
 // driver: what the heaps hold beyond VMA's blocks (the driver's own buffers).
 void ps5_radv_mem_stats(uint64_t n[6], uint64_t bytes[6], uint64_t peak[6], uint64_t *fail) __attribute__((weak));
@@ -264,7 +264,7 @@ static void ledger_log(uint64_t frame) {
     uint64_t blocks = 0, allocs = 0, usage = 0;
     for (uint32_t h = 0; h < c->mem_props.memoryHeapCount && h < VK_MAX_MEMORY_HEAPS; h++)
         blocks += vb[h].statistics.blockBytes, allocs += vb[h].statistics.allocationBytes, usage += vb[h].usage;
-    vk_texture_reap_overlapped();   // (fase 1) PW_TARGET_REAP
+    vk_texture_reap_overlapped();   // (phase 1) PW_TARGET_REAP
     VkTexCensus t;
     vk_texture_census(&t);
     const double M = 1048576.0;
@@ -279,7 +279,7 @@ static void ledger_log(uint64_t frame) {
            t.target_over_bytes / M, t.target_old_bytes / M, t.target_dead_bytes / M, t.big_bytes / M,
            (unsigned long long)t.dup_n, t.dup_store_bytes / M, t.dup_astc_store_bytes / M, phys_backed_bytes / M,
            placed_bytes / M, s_live_bytes / M, dead_pending());
-    if (ps5_radv_mem_stats) {   // fase 0c: what RADV holds, by kind (platform/ps5_mem.c, PS5 only)
+    if (ps5_radv_mem_stats) {   // phase 0c: what RADV holds, by kind (platform/ps5_mem.c, PS5 only)
         uint64_t n[6], b[6], pk[6], fail;
         ps5_radv_mem_stats(n, b, pk, &fail);
         rt_log("mem: ledger radv frame %llu: window32 %llu %.0f (peak %.0f), le64k %llu %.0f (peak %.0f), le2m %llu %.0f "
@@ -290,7 +290,7 @@ static void ledger_log(uint64_t frame) {
                (unsigned long long)fail);
     }
     if (frame % ((uint64_t)every * 6) == 0) rt_log("mem: ledger targets frame %llu: %s", (unsigned long long)frame, t.target_top);
-    if (frame % ((uint64_t)every * 6) == 0)   // (fase 1, medida) what the targets would hold on the console, and by last use
+    if (frame % ((uint64_t)every * 6) == 0)   // (phase 1, measured) what the targets would hold on the console, and by last use
         rt_log("mem: ledger targets2 frame %llu: images %.0f union %.0f storage %.0f; not sparse: images %.0f storage %.0f; "
                "used <=60 %.0f, 61-600 %.0f, older %.0f; written by the GPU %.0f, uploaded only %.0f; %u classes, "
                "past the top 20 %.0f, past the cap %.0f; "
@@ -312,15 +312,15 @@ static void ledger_log(uint64_t frame) {
         rt_log("mem: ledger targets4 frame %llu: %s (MiB)", (unsigned long long)frame, t.target_stale_top);
 }
 
-void ps5_cuadre_log(const char *tag) __attribute__((weak));   // platform/ps5_mem.c (fase 0f: the first frame's photo)
+void ps5_balance_log(const char *tag) __attribute__((weak));   // platform/ps5_mem.c (phase 0f: the first frame's photo)
 void vk_mem_census(uint64_t frame) {
     static uint64_t window_start;
-    static int cuadre_first;
-    if (ps5_cuadre_log && !cuadre_first) cuadre_first = 1, ps5_cuadre_log("frame1");
+    static int balance_first;
+    if (ps5_balance_log && !balance_first) balance_first = 1, ps5_balance_log("frame1");
     system_pressure(frame);
     ledger_log(frame);
     gen_release_unused(frame);
-    if (frame % 600 == 0) {   // p259: SPIR-V of idle shaders (fase 4.4)
+    if (frame % 600 == 0) {   // p259: SPIR-V of idle shaders (phase 4.4)
         extern void gfx_shader_spirv_trim(void) __attribute__((weak));
         if (gfx_shader_spirv_trim) gfx_shader_spirv_trim();
     }

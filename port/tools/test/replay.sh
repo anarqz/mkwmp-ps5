@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Replay test without the game: a capture (PW_CAPTURE, runtime/gfx/cap) replayed serially and with PW_REPLAY_PAR,
-# each present saved as PNG and the two compared with tools/imagen/dircmp.py. Seconds per run instead of a run to the
+# each present saved as PNG and the two compared with tools/image/dircmp.py. Seconds per run instead of a run to the
 # race (CONTRIBUTING.md, back end changes). A capture with the game's images (CAPTURE_DIR/ref) is compared with them too.
 # Extra PW_* pass through to both replays; MODES chooses what is replayed; REPEAT=N replays chunked N more times.
 # Usage: tools/test/replay.sh CAPTURE_DIR [NAME]   (CAPTURE_DIR holds capture.zst; output in CAPTURE_DIR/NAME/)
@@ -32,17 +32,17 @@ done
 # Against the game's own image of each frame (CAPTURE_DIR/ref, saved by the capture), then serial against chunked.
 for mode in ${MODES:-serial par}; do
   if [ -d "$cap/ref" ] && [ -d "$out/$mode" ]; then
-    echo "== $mode against the game"; uv run tools/imagen/dircmp.py "$cap/ref" "$out/$mode" --worst 3 --out "$out/cmp-ref-$mode"
+    echo "== $mode against the game"; uv run tools/image/dircmp.py "$cap/ref" "$out/$mode" --worst 3 --out "$out/cmp-ref-$mode"
   fi
 done
 if [ -d "$out/serial" ] && [ -d "$out/par" ]; then
-  echo "== serial against par"; uv run tools/imagen/dircmp.py "$out/serial" "$out/par" --worst 3 --out "$out/cmp"
+  echo "== serial against par"; uv run tools/image/dircmp.py "$out/serial" "$out/par" --worst 3 --out "$out/cmp"
 fi
 # REPEAT=N: N more chunked replays, each against the serial one: a race between the recording threads shows in some
 # of them only (the red frame: 1 of 60 race frames, img-par3).
 for i in $(seq 1 "${REPEAT:-0}"); do
   JOB_MEM=${JOB_MEM:-12G} PW_REPLAY_PAR=1 tools/run/job.sh run "replay-par$i" \
     build/mkw --replay "$cap" --out "$out/par$i" --tag f > "$out/par$i.log" 2>&1 || { echo "par$i: FAILED"; status=1; }
-  echo "== serial against par$i: $(uv run tools/imagen/dircmp.py "$out/serial" "$out/par$i" --worst 1 | grep median)"
+  echo "== serial against par$i: $(uv run tools/image/dircmp.py "$out/serial" "$out/par$i" --worst 1 | grep median)"
 done
 exit $status

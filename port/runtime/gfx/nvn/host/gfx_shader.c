@@ -320,7 +320,7 @@ const uint32_t *gfx_shader_spirv(const GfxShader *cs, uint64_t *words) {
     return p;
 }
 
-// (fase 4.4, p259) p258: 5.592 shaders kept 300 MiB of SPIR-V in the C heap for good, though a shader's SPIR-V is only
+// (phase 4.4, p259) p258: 5.592 shaders kept 300 MiB of SPIR-V in the C heap for good, though a shader's SPIR-V is only
 // read to build its pipelines. gfx_shader_spirv_trim (every ~10 s from the memory log) releases the SPIR-V of shaders
 // loaded from the prepared dir that nobody asked for in SPIRV_IDLE_S seconds; a later gfx_shader_spirv reads it again
 // from its file (spirv_reload). The memory itself goes SPIRV_GRACE_S seconds after the release (a pipeline build that
@@ -335,7 +335,7 @@ void gfx_shader_spirv_trim(void) {
     if (on < 0) {
         const char *e = cfg_get("PW_SPIRV_TRIM");
         on = !e || !*e || atoi(e) != 0;
-        rt_log("gfx_shader: SPIR-V of shaders idle %d s released (PW_SPIRV_TRIM, fase 4.4) %s", SPIRV_IDLE_S, on ? "on" : "off");
+        rt_log("gfx_shader: SPIR-V of shaders idle %d s released (PW_SPIRV_TRIM, phase 4.4) %s", SPIRV_IDLE_S, on ? "on" : "off");
     }
     if (!on) return;
     uint32_t now = (uint32_t)(plat_now_ns() / 1000000000ull);
@@ -535,7 +535,7 @@ const GfxShader *gfx_shader_cs_variant(const GfxShader *s) {
 }
 const uint8_t *gfx_shader_cs_table(const GfxShader *s) { return s && s->cs_known ? s->cs_table : NULL; }
 
-// (fase 4.4, p258) SPIR-V held in memory, for the heap profile's line: shaders and bytes per state (kept: read by a
+// (phase 4.4, p258) SPIR-V held in memory, for the heap profile's line: shaders and bytes per state (kept: read by a
 // draw or a pipeline build; prepared: loaded, only the prewarm read it; released: freed, read again from disk on use).
 // One walk of the cache under its shared lock, once a minute.
 void gfx_shader_spirv_stats(uint64_t out[6]) {

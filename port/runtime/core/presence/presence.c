@@ -89,7 +89,7 @@ static void set_course(const char *stem) {
     if (changed) memcpy(course, raw, o + 1);
     plat_mutex_unlock(&course_lock);
     if (changed) atomic_fetch_add_explicit(&changes, 1, memory_order_relaxed);
-    // (hoja de memoria, V4: la 4.ª entrada del guion se comprueba por los circuitos; tools/run/ledger.py) once per change
+    // (memory roadmap, V4: the script's 4th entry is checked by the courses; tools/run/ledger.py) once per change
     if (changed && raw[0]) rt_log("presence: course %s", raw);
 }
 

@@ -853,7 +853,7 @@ void vk_sync_shutdown(void) {
     plat_mutex_unlock(&start_lock);
 }
 
-// (fase 4, p246) for the heap profile's line: how far each timeline semaphore's counter lags what was submitted. The
+// (phase 4, p246) for the heap profile's line: how far each timeline semaphore's counter lags what was submitted. The
 // emulated timelines (RADV PS5) recycle their points in order: a point that never completes, or stays waited on, holds
 // every later one (p245: vk_sync_signal_unwrap's points grew 11 MiB in 18 min). Two counter reads a minute.
 void vk_sync_timeline_stats(uint64_t out[4]) {

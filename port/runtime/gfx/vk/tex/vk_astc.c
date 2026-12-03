@@ -417,7 +417,7 @@ static VmaAllocator svma(void) {
 }
 
 // One scratch buffer, made once and kept, serves every call whose chunk fits (blocks + texels + BC of a CHUNK_OUT
-// chunk fit with room): one buffer per call cost 4.9 ms each in the frame after «VALE», 1 719 of its 2 137 ms on the
+// chunk fit with room): one buffer per call cost 4.9 ms each in the frame after «OK», 1 719 of its 2 137 ms on the
 // Radeon 660M (vale1, 06/11/2026: 351 allocations), and a buffer per upload batch was worse (wastc4: still new memory,
 // held until the batch ends). Every caller records into the upload batch under its lock (vk_upload_begin) and the
 // batches run in order on the graphics queue, so a barrier at the start of each use is enough, as between the chunks

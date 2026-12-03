@@ -1,6 +1,6 @@
 // Button icons for the device in use (glyphs.h).
 //
-// MKW draws its button prompts ("Pulsa L R", menus, the HUD) as characters of its own picture font,
+// MKW draws its button prompts ("Press L R", menus, the HUD) as characters of its own picture font,
 // romfs/Font/PicFont_00.Nin_Ounce_NVN2.bffnt: 40 glyphs at U+E0A0..E0CF in 104x104 cells (105 apart, rows stored
 // bottom-up) of one 1024x1024 RGBA8 sRGB sheet: a white button, a grey symbol, a translucent black outline. The prompts'
 // text tags pick the characters, so the sheet is what changes, not the texts: as the sheet is uploaded

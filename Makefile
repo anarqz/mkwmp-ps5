@@ -1,4 +1,4 @@
-# MKW PS5 (rumbo 2026-11-16: docs/HOJA_DE_RUTA.md). El Makefile del runtime propio está en legacy/Makefile.
+# MKW PS5 (direction as of 2026-11-16: the roadmap, docs/ROADMAP.md). The old in-house runtime's Makefile is in legacy/Makefile.
 PYTHON ?= python3
 
 .PHONY: guard test
@@ -6,6 +6,6 @@ PYTHON ?= python3
 guard:
 	$(PYTHON) tools/repo_guard.py
 
-# Las pruebas de port/ (mkw-recomp) se ejecutan dentro del contenedor Linux: ver docs/HOJA_DE_RUTA.md, fase 0.
+# The port/ (mkw-recomp) tests run inside the Linux container: see docs/ROADMAP.md, phase 0.
 test: guard
 	$(PYTHON) -m unittest discover -s tests -p 'test_*.py' -v

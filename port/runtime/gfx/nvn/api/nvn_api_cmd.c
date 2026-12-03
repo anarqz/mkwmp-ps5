@@ -172,7 +172,7 @@ static nvn_hmap pins = {.klen = 8};         // serial -> pin_t *
 static pin_t **pin_retired;
 static uint32_t n_pin_retired, cap_pin_retired;
 static uint64_t n_pins_freed;
-// S1 (auditoria total 23/11/2026): MKW initializes its transient targets again every frame over the same memory with the
+// S1 (full audit 23/11/2026): MKW initializes its transient targets again every frame over the same memory with the
 // same description (~36,000 new serials a minute, p215), and each took a malloc'd pin the sweep could not free (p216:
 // 1,040,022 retired waiting, 6,578 freed, and the sweep walked them all every 64 submissions under pin_lock). A pin is
 // an immutable copy of the object, and the back end already takes a texture initialized again over the same memory as
@@ -271,7 +271,7 @@ static nvn_hmap copy_pages = {.klen = 8};   // page -> copy_bucket
 static nvn_hmap copy_live = {.klen = 8};    // handle -> copy_prefix of a live copy
 static uint64_t ncopies, copy_bytes, copies_made;
 static uint64_t copy_gap_n[4], copy_gap_max;
-// p276 (fase 4): the FIRST use of a copy, submissions after it was made: < 6.000 / 60.000 / 600.000 / more, and the
+// p276 (phase 4): the FIRST use of a copy, submissions after it was made: < 6.000 / 60.000 / 600.000 / more, and the
 // longest. If no first use comes late, copies never used after some age could go (half the live ones are never used)
 static uint64_t first_use_n[4], first_use_max, first_use_all;
 static uint64_t sweep_never;   // p276: copies sent to the grave by PW_COPY_NEVER_AGE
@@ -300,7 +300,7 @@ static uint64_t grave_n, grave_bytes, grave_freed, resurrected;
 static copy_prefix **zombies;
 static uint32_t nzombies, cap_zombies;
 
-// (fase 4, p259) Recording copies come from a store of their own: cells of fixed size classes carved from 1 MiB slabs
+// (phase 4, p259) Recording copies come from a store of their own: cells of fixed size classes carved from 1 MiB slabs
 // the heap gives once, each class with its free list. 2,5 million copies of varied sizes are made and freed every half
 // hour (p255), and from the general heap that churn left it ~0,6 MiB/min more mapped than used. Cells are reused by
 // later copies of their class and slabs never go back, so the store's footprint follows the peak of live copies.
@@ -322,7 +322,7 @@ static int cs_on(void) {
     if (on < 0) {
         const char *e = cfg_get("PW_COPY_STORE");   // off by default since p263: p262 mapped more with it (slabs)
         on = e && *e && atoi(e) != 0;
-        rt_log("nvn: recording copies in their own size-class store %s (PW_COPY_STORE, fase 4)", on ? "on" : "off");
+        rt_log("nvn: recording copies in their own size-class store %s (PW_COPY_STORE, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -405,7 +405,7 @@ static copy_prefix *copy_find(uint64_t handle) {   // copy_lock held
     return nvn_hm_get(&copy_live, &handle);
 }
 
-// ---- (fase 4, p267) Probe for recording in the game's command memory (kart-recomp's way, no copies; audit of 26/11):
+// ---- (phase 4, p267) Probe for recording in the game's command memory (kart-recomp's way, no copies; audit of 26/11):
 // 1. do our records fit the command memory the game gives? (our bytes against the console's, recordings whose bytes
 // pass the memory's end); 2. does the game give command memory out again while a recording made there is still used?
 // (a generation per 64 KiB command page, bumped by AddCommandMemory; a copy remembers its page's generation; a use
@@ -422,7 +422,7 @@ static int cm_on(void) {
     if (on < 0) {
         const char *e = cfg_get("PW_CMDMEM_PROBE");
         on = e && *e && atoi(e) != 0;
-        rt_log("nvn: command memory probe %s (PW_CMDMEM_PROBE, fase 4)", on ? "on" : "off");
+        rt_log("nvn: command memory probe %s (PW_CMDMEM_PROBE, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -486,7 +486,7 @@ void nvn_cmdmem_stats(uint64_t out[16]) {
     plat_mutex_unlock(&cm_lock);
 }
 
-// ---- (fase 4, p265) Cold copies. p264: the copies MKW leaves behind sit in control memory it never writes again (0 of
+// ---- (phase 4, p265) Cold copies. p264: the copies MKW leaves behind sit in control memory it never writes again (0 of
 // 9,321 parked pages had a mark gone), so no sweep can tell they are dead, and p247 saw copies used again after 790,000
 // idle submissions: none may be let go. Their bodies can be kept smaller instead: a copy idle for COLD_AGE submissions
 // (and replayed) has its body packed with others into a zstd block; its own block shrinks in place to the prefix and a
@@ -508,7 +508,7 @@ static int cold_on(void) {
     if (on < 0) {
         const char *e = cfg_get("PW_COPY_COLD");
         on = e && *e && atoi(e) != 0 && gfx_replay_async() && !cs_on();
-        rt_log("nvn: idle recording copies packed (cold) %s (PW_COPY_COLD, fase 4)", on ? "on" : "off");
+        rt_log("nvn: idle recording copies packed (cold) %s (PW_COPY_COLD, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -732,7 +732,7 @@ static uint8_t *flatten_recording(const uint8_t *p, size_t n) {
     return out + sizeof(copy_prefix);
 }
 
-// (fase 4, p248) Copies whose control memory the game reused for something else. On the console a recording's handle
+// (phase 4, p248) Copies whose control memory the game reused for something else. On the console a recording's handle
 // is a descriptor the driver writes in the control memory the recording took, so once the game writes other data over
 // that memory the handle is dead there too. MKW frees its control memory and asks for new memory instead of adding the
 // old again (p246: 1.305 -> 2.982 pages holding live copies in 18 min; p247: 159.691 copies, 51,6 MiB at 30 min), so
@@ -752,7 +752,7 @@ static int copy_sweep_on(void) {
         // overwritten, recording called 7+ min later): in MKW a lost mark does not mean a dead handle.
         const char *e = cfg_get("PW_COPY_SWEEP");
         on = e && *e && atoi(e) != 0;
-        rt_log("nvn: copies of recordings whose control memory the game reused are let go %s (PW_COPY_SWEEP, fase 4)",
+        rt_log("nvn: copies of recordings whose control memory the game reused are let go %s (PW_COPY_SWEEP, phase 4)",
                on ? "on" : "off");
     }
     return on;
@@ -801,7 +801,7 @@ static void grave_expire_locked(uint64_t replayed) {
         }
         free(old);
 }
-// ---- (fase 4, p270; fable.md P1 27/11) Copies by their place in the game's command memory. On the console a
+// ---- (phase 4, p270; fable.md P1 27/11) Copies by their place in the game's command memory. On the console a
 // handle runs what lies at its recording's place in command memory, and a recording made over that place ends it.
 // MKW gives fresh control memory for every recording, so tying copies to control memory (release_copies, the marks'
 // sweep) let them pile up (p242-p268: 150-215 k live at 60 min). Here a recording is keyed by where the console's
@@ -821,7 +821,7 @@ static int byaddr_on(void) {
     if (on < 0) {
         const char *e = cfg_get("PW_COPY_BYADDR");
         on = e && *e && atoi(e) != 0 && gfx_replay_async() && !cs_on();
-        rt_log("nvn: recording copies by their place in command memory %s (PW_COPY_BYADDR, fase 4)", on ? "on" : "off");
+        rt_log("nvn: recording copies by their place in command memory %s (PW_COPY_BYADDR, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -1051,7 +1051,7 @@ static void sweep_main(void *arg) {
 }
 static int sweep_started;   // copy_lock held when set
 
-// (fase 4) for the heap profile's line: live copies, their bytes, released copies a queued submission still reads, made
+// (phase 4) for the heap profile's line: live copies, their bytes, released copies a queued submission still reads, made
 // p246: [4..8] live copies by submissions since last use (never used, < 600, < 6.000, < 60.000, older), [9] MiB-bytes of
 // those unused for 6.000 or more, [10] distinct 64 KiB control-memory pages that hold live copies; p247: [11] never used
 // and made >= 6.000 ago, [12..15] uses after >= 6.000/20.000/60.000/600.000 submissions idle, [16] the longest such gap.

@@ -358,7 +358,7 @@ static void tab_general(float scale) {
         UI_MENU_LANGNAME_TH,
     };
     opt_choice("PW_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
-#ifndef __PROSPERO__   // (Port World) removed on the PS5: LAN play with PCs; network play is phase 8 (docs/HOJA_DE_RUTA.md)
+#ifndef __PROSPERO__   // (Port World) removed on the PS5: LAN play with PCs; network play is phase 8 (docs/ROADMAP.md)
     opt_toggle("PW_LAN", UI_MENU_LAN, UI_MENU_LAN_DESC);   // sdk/ov/ov_socket.c, the lan set of recomp/patches-mkw.txt
 #endif
     opt_end();

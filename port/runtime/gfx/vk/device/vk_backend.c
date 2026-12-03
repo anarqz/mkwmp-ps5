@@ -119,7 +119,7 @@ static void present_main(void *arg) {
     return;
 }
 
-// (fase 2, congelamientos) The present queue's state for the hang report: queued presents and whether one is in work.
+// (phase 2, freezes) The present queue's state for the hang report: queued presents and whether one is in work.
 void vk_present_state(int *p, int *b) { *p = __atomic_load_n(&pending, __ATOMIC_RELAXED), *b = __atomic_load_n(&busy, __ATOMIC_RELAXED); }
 
 void vk_present_drain(void) {
@@ -276,7 +276,7 @@ static void held_wait(Held *h) {
 // PW_REPLAY_CORE (default 1 with 6 physical cores or more and SMT, else 0; "ab" switches it with the A/B blocks): the
 // replay thread alone on the last physical core (one of its logical processors, the sibling left idle) and every other
 // thread off that core. A replay measured ~1.7x slower sharing a core with the game's threads; the
-// replay's recording is on the race frame's critical path (frame-carrera). rc-ab1..4
+// replay's recording is on the race frame's critical path (race-frame). rc-ab1..4
 // (6 cores with SMT, Radeon 660M, 08/11/2026): race frame -1.17 ms (means), -1.03 (medians) with the scene balanced.
 // wrc1/wrc1i (i5-8400, 6 cores without SMT, GTX 1050 Ti): +4.8 ms, a whole core taken from the game's threads. Fewer
 // cores were not measured. The core is the last of the fastest ones (plat_cpu_fast): the last core alone was an
@@ -690,7 +690,7 @@ static int vk_be_pool_map_virtual(pool_t *v, int n, const void *requests) {
 // PW_REG_QUEUED (default 0; a measurement until the flicker it targets is shown gone): texture and sampler slots
 // registered in queue order, as releases are. Applied at once, a replay a few submits behind the game resolved a slot
 // to what the game registered there for a later frame: a target not rendered yet has no image and binds a stand-in
-// (the title's shadow map did the same between chunks, grabacion-paralela).
+// (the title's shadow map did the same between chunks, parallel-recording).
 static int reg_queued(void) {
     static int on = -1;
     if (on < 0) on = cfg_get("PW_REG_QUEUED") && atoi(cfg_get("PW_REG_QUEUED"));

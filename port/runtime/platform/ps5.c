@@ -208,7 +208,7 @@ void ps5_threads_report(double at_s) {
     rt_logf("%s\n", line);
 }
 
-// (fase 2, congelamientos) The name of a runtime thread by its id, for the hang report (ps5_log.c); "?" if not ours.
+// (phase 2, freezes) The name of a runtime thread by its id, for the hang report (ps5_log.c); "?" if not ours.
 const char *ps5_thread_name(uint32_t tid, char *out, size_t n) {
     snprintf(out, n, "?");
     for (int i = 0; i < THR_MAX; i++)   // without g_thr_lock: the report must not hang on it (racy read, a name only)
@@ -646,7 +646,7 @@ uint32_t plat_cpu_count(void) {
 }
 
 // (ps5) No priorities yet: the console's are scePthreadSetprio's, not nice values; to be measured before they are
-// mapped (docs/FASE4_DISENO.md).
+// mapped (docs/PHASE4_DESIGN.md).
 void plat_thread_priority(int prio) { (void)prio; }
 
 void plat_thread_set_priority(PlatThread *t, int prio) { (void)t, (void)prio; }

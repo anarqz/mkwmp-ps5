@@ -35,8 +35,8 @@ folder has a README that names each file: read it before opening the code. The o
 ## Before you guess, look
 
 - The executable database answers most questions about the game's code in one line:
-  `uv run tools/analisis/bin/bindb.py` once, then `uv run tools/analisis/bin/q.py fn main+0x19e5860` (callers, callees,
-  strings, vtables). Disassemble a single function only when that is not enough (`tools/analisis/bin/disasm.py`).
+  `uv run tools/analysis/bin/bindb.py` once, then `uv run tools/analysis/bin/q.py fn main+0x19e5860` (callers, callees,
+  strings, vtables). Disassemble a single function only when that is not enough (`tools/analysis/bin/disasm.py`).
 - Check how other projects solved the same thing before inventing: the sources table in
   [docs/project/research.md](docs/project/research.md#sources) says what each one is good for.
 - `uv run tools/run/envs.py [REGEX]` lists every `PW_*` switch the runtime reads, with its comment.
@@ -59,7 +59,7 @@ A game run takes minutes; most changes can be checked in seconds:
 - Write down first what you expect to see and what each outcome would mean; one run per hypothesis is too many.
 - Performance: an A/B inside one run (`PW_AB=<seconds>` with the switch set to `ab`, then
   `uv run tools/run/ab.py build/run/NAME.log`). Two separate runs of the same build differ by up to 12 ms per frame.
-- Rendering: compare the final screen image with the console's (`tools/imagen/vsref.py`), not an intermediate pass.
+- Rendering: compare the final screen image with the console's (`tools/image/vsref.py`), not an intermediate pass.
 - Read a log with `uv run tools/run/summary.py build/run/NAME.log` before grepping it.
 
 ## Conventions

@@ -54,7 +54,7 @@ uint64_t nvn2_sdk_proc(const char *name) {
 int nvn2_use_sdk_proc(const char *name) { return !strncmp(name, "nvnProgramBuilder", 17); }
 
 // PW_SPIRV_DUMP set: who creates a program whose control has bytes 0x18-0x2f at zero, the programs the game generates
-// in partida, and the label the game gives it. The first 16 of each.
+// in a race, and the label the game gives it. The first 16 of each.
 static int generated_stage(int n, const NVNshaderData *sd) {
     static const uint8_t zero[0x18];
     const char *dump = cfg_get("PW_SPIRV_DUMP");

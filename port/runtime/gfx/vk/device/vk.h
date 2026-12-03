@@ -181,7 +181,7 @@ void vk_texture_trim_guard_stats(uint64_t *returns, uint32_t *floor, uint64_t *k
 uint64_t vk_tex_pool_free_bytes(void);   // vk_tex_image.c, P22b: free bytes inside the texture pool blocks
 int  vk_texture_trim(uint64_t bytes);      // out of memory: released and idle mirrored textures go (vk_staging)
 int  vk_texture_trim_ex(uint64_t bytes, int urgent);   // urgent=1: render targets / staging / buffers (allows >=2 sub eviction)
-void vk_texture_reap_overlapped(void);   // (fase 1) PW_TARGET_REAP: overlapped, idle render targets
+void vk_texture_reap_overlapped(void);   // (phase 1) PW_TARGET_REAP: overlapped, idle render targets
 void vk_texture_reap_stats(uint64_t *n, uint64_t *bytes);
 void vk_texture_scene_clean(void);         // between races / at map load: drop previous course's idle textures and targets
 void vk_texture_oom_cool_clear(void);      // clear OOM cooldown table on between-races cleanup
@@ -328,7 +328,7 @@ int vk_sparse_create(const VkImageCreateInfo *ci, const nvn_texdesc *d, uint64_t
 void vk_sparse_shutdown(void);   // after textures, retired work and device idle; before the VMA allocator
 uint64_t vk_sparse_destroy(VkImage img);   // the submission its binds are done by (0: none)
 int vk_sparse_is(VkImage img);   // 1: img is a sparse image made by vk_sparse_create
-void vk_sparse_mem(uint64_t *blocks, uint64_t *slots, uint64_t *tails, int64_t *images, int64_t *binds);   // (fase 1)
+void vk_sparse_mem(uint64_t *blocks, uint64_t *slots, uint64_t *tails, int64_t *images, int64_t *binds);   // (phase 1)
 void vk_sparse_remap(uint64_t addr, uint64_t size);
 // A copy or a pass wrote the region (w == 0: the whole level) of img: counted when img is sparse.
 void vk_sparse_written(VkImage img, uint32_t level, uint32_t layer0, uint32_t layers, int32_t x, int32_t y, uint32_t w,
@@ -574,20 +574,20 @@ typedef struct {
     // (Port World, 23/11) the game's storage of live textures the GPU has its own copy of (mirrored, not GPU-written):
     // the bytes the CPU-side copy holds twice; astc: of them, ASTC storage
     uint64_t dup_n, dup_store_bytes, dup_astc_store_bytes;
-    // (Port World, fase 0b) live render targets: not looked up for 600 submissions; whose game storage another target
+    // (Port World, phase 0b) live render targets: not looked up for 600 submissions; whose game storage another target
     // written later overlaps (dead on the console: the same pool memory)
     uint64_t target_stale_n, target_stale_bytes, target_over_n, target_over_bytes;
     uint64_t target_old_bytes, target_dead_bytes;   // not looked up for 7,200 and for 36,000 submissions
-    // (fase 1, medida) the union of the game storage ranges the live targets cover (what they would hold on the
+    // (phase 1, measured) the union of the game storage ranges the live targets cover (what they would hold on the
     // console, where targets placed over the same pool memory share it), the targets' bytes by last use (within 60
     // submissions, 61-600, older), the storage they span, and the twenty largest size/format classes
     uint64_t target_union_bytes, target_storage_bytes, target_age60_bytes, target_age600_bytes, target_ageold_bytes;
     uint64_t target_ns_img_bytes, target_ns_sto_bytes;   // the same targets without the sparse ones: our images, game storage
     char target_top20[1800];
-    uint64_t target_gpu_bytes, target_cpu_bytes;   // (fase 1) targets the GPU wrote / uploaded from storage only
-    uint32_t target_ncl; uint64_t target_rest_bytes, target_lost_bytes;   // (fase 1) classes, bytes past the top 20, past the class cap
-    char target_stale_top[1200];   // (fase 1) classes by stale (> 600 submissions) and overlapped bytes
-    uint64_t sparse_n; char sparse_top[700];   // (fase 1) the sparse targets: how many, and their ten largest (image/storage)
+    uint64_t target_gpu_bytes, target_cpu_bytes;   // (phase 1) targets the GPU wrote / uploaded from storage only
+    uint32_t target_ncl; uint64_t target_rest_bytes, target_lost_bytes;   // (phase 1) classes, bytes past the top 20, past the class cap
+    char target_stale_top[1200];   // (phase 1) classes by stale (> 600 submissions) and overlapped bytes
+    uint64_t sparse_n; char sparse_top[700];   // (phase 1) the sparse targets: how many, and their ten largest (image/storage)
     char target_top[320];                           // the six size/format classes holding most target memory   // astc_rgba: decoded to RGBA8, not BC7   // live own memory: ASTC decoded, render targets
                                                                       // (attachment usage), single images over 64 MiB
 } VkTexCensus;

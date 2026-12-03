@@ -12,4 +12,4 @@ rg -o 'frame [0-9]+: interval avg [0-9.]+ ms.*?texture [0-9]+% \(astc [0-9]+%\).
         match($0, /astc [0-9]+%/); a = substr($0, RSTART + 5, RLENGTH - 6)
         match($0, /texture [0-9.]+ ms$/); w = substr($0, RSTART + 8, RLENGTH - 11)
         tex += t / 100 * 60 * avg; astc += a / 100 * 60 * avg; if (w + 0 > worst) worst = w + 0
-    } END { printf "texture %.0f ms (astc %.0f ms), peor frame %.0f ms\n", tex, astc, worst }'
+    } END { printf "texture %.0f ms (astc %.0f ms), worst frame %.0f ms\n", tex, astc, worst }'

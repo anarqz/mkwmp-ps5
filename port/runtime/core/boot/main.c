@@ -47,7 +47,7 @@
 #include "players.h"
 #include "platform/platform.h"
 #include "sha256.h"
-#ifndef __PROSPERO__   // (ps5) no start screen on the console: portworld.ini on the USB drive (docs/FASE4_DISENO.md §5)
+#ifndef __PROSPERO__   // (ps5) no start screen on the console: portworld.ini on the USB drive (docs/PHASE4_DESIGN.md §5)
 #include "ui/launcher/launcher.h"
 #endif
 

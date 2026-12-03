@@ -320,7 +320,7 @@ void vk_ind_read_pass_end(VkExec *ex) {
     }
     int had = pass_ind;
     pass_ind = 0;
-    static int last = -1;   // the blocks' edges in the log, to count flicker per block (tools/imagen/pops.py)
+    static int last = -1;   // the blocks' edges in the log, to count flicker per block (tools/image/pops.py)
     if (ind_barrier == 2 && RT_KNOB_ON(ind_barrier) != last)
         last = RT_KNOB_ON(ind_barrier), rt_log("indb: f%llu barriers %s", (unsigned long long)vk_exec_presented,
                                                 last ? "on" : "off");

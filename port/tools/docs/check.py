@@ -87,7 +87,7 @@ def check_folders(children: dict[str, set[str]]) -> list[str]:
 
 def loose_files(folder: str, names: set[str]) -> list[str]:
     """A folder with subfolders holds only folders, its README and licences: 17/11/2026 seven folders (tests/,
-    tools/analisis/, runtime/shaders/...) had files next to their subfolders, the rule written and never checked."""
+    tools/analysis/, runtime/shaders/...) had files next to their subfolders, the rule written and never checked."""
     if not folder or folder.startswith(".github") or not any(n.endswith("/") for n in names):
         return []
     loose = sorted(n for n in names if not n.endswith("/") and n != "README.md" and not n.startswith("LICENSE"))

@@ -79,7 +79,7 @@ typedef struct SparseImg {
     // own instead (tail_*: one allocation, bound once): the race's bushes and cacti sample those levels of the terrain
     // arrays and came out black (m8, m10: still black with every tile resident).
     VmaAllocation tail_alloc;
-    uint64_t tail_bytes;              // (fase 1) size of tail_alloc, for vk_sparse_mem
+    uint64_t tail_bytes;              // (phase 1) size of tail_alloc, for vk_sparse_mem
     VkDeviceSize va_size;   // the image's memory requirements' size: the address space it reserves
     VkDeviceMemory tail_mem;
     VkDeviceSize tail_base;
@@ -116,7 +116,7 @@ static uint64_t sparse_va;   // address space the live sparse images reserve (th
 static int64_t n_slots, n_failed, n_binds, n_images, n_blocks, n_over, n_written, n_tail_writes, n_host_blocks;
 static VmaAllocation *dying_tails;   // tail memory of destroyed images: freed behind the next submission
 static int ndying_tails, cdying_tails, ntail_pending;
-static uint64_t tail_live;   // (fase 1) bytes of the live images' tail memory (vk_sparse_mem)
+static uint64_t tail_live;   // (phase 1) bytes of the live images' tail memory (vk_sparse_mem)
 
 static void grow(void **arr, int *cap, size_t elem) {
     *cap = *cap ? *cap * 2 : 256;
@@ -373,7 +373,7 @@ static void blk_pos(const SparseImg *s, uint32_t i, uint32_t *layer, uint32_t *l
 // of one bind are laid out in its memory x first (Vulkan 1.3 §33.4.4), so a run of slots contiguous in one block binds
 // as one. RADV makes one VA update (a GEM_VA ioctl, ~50 us, plus the kernel's wait for the VM) per row of blocks of
 // each bind: bind 2 of the boot, 11 471 blocks of the 8192x8192x68 arrays one by one, took 576-995 ms in
-// vkQueueBindSparse on the replay thread, the 1.5 s frame of the logo (carga-tl1, carga-io2, 14/11/2026).
+// vkQueueBindSparse on the replay thread, the 1.5 s frame of the logo (load-tl1, load-io2, 14/11/2026).
 static VkSparseImageMemoryBind make_bind(const SparseImg *s, uint32_t i, uint32_t run) {
     uint32_t layer, l, bx, by;
     blk_pos(s, i, &layer, &l, &bx, &by);
@@ -592,10 +592,10 @@ int vk_sparse_create(const VkImageCreateInfo *ci0, const nvn_texdesc *d, uint64_
         if (max_dim > 0) rt_log("vk: sparse: images over %lld texels skip sparse residency (PW_SPARSE_MAX_DIM)", (long long)max_dim);
     }
     if (max_dim > 0 && ((int64_t)d->width > max_dim || (int64_t)d->height > max_dim)) return 0;
-    // (Port World, fase 1 p234) an image the size cuts shrank (PW_TEX_MAX, PW_TEX_ARRAY_MAX, PW_TEX_SPARSE_2D_MAX:
+    // (Port World, phase 1 p234) an image the size cuts shrank (PW_TEX_MAX, PW_TEX_ARRAY_MAX, PW_TEX_SPARSE_2D_MAX:
     // vk_tex_image.c tex_drop) is not the texture's NVN tile layout: it stays dense.
     if (ci0->extent.width != d->width || ci0->extent.height != d->height) return 0;
-    // (Port World, fase 1 p231) PW_SPARSE_MIN_DIM (0 = none): only images whose larger side reaches it get sparse
+    // (Port World, phase 1 p231) PW_SPARSE_MIN_DIM (0 = none): only images whose larger side reaches it get sparse
     // residency. p206 (sp6144): the 6144x6144x2 terrain image had ~50 MiB of pages mapped of its 383 MiB, bound once;
     // the 512x512 masks the game remakes every few frames made nearly all the binds (p207 flickered with
     // vkQueueBindSparse on them). With 3072 those stay dense (as with sparse_images = 0) and the large ones get pages.
@@ -684,7 +684,7 @@ int vk_sparse_create(const VkImageCreateInfo *ci0, const nvn_texdesc *d, uint64_
         rt_fatal("vk: out of memory (sparse table)");
     tail_alloc(c, s, nr ? &sr : NULL, ci.mipLevels, mr.memoryTypeBits);
     tail_bind_now(c, s);
-    // (fase 2) cmd_lock before sp_lock: bind_range may make a slot block, which opens the upload batch (new_block). The
+    // (phase 2) cmd_lock before sp_lock: bind_range may make a slot block, which opens the upload batch (new_block). The
     // other order deadlocked with an ASTC upload into a sparse image (cmd_lock, then sp_lock in vk_sparse_clip_copies):
     // p237-V5, p238 and p240 froze so. Not under the queue lock here (tail_bind_now took and left it above).
     vk_upload_lock();
@@ -750,7 +750,7 @@ uint64_t vk_sparse_destroy(VkImage img) {
     return bind_fence;
 }
 
-// (fase 1) Physical memory behind the sparse images: slot blocks (allocated in 16 MiB blocks, kept until shutdown),
+// (phase 1) Physical memory behind the sparse images: slot blocks (allocated in 16 MiB blocks, kept until shutdown),
 // slots in use, the live images' tail memory; images live, binds so far.
 void vk_sparse_mem(uint64_t *blocks, uint64_t *slots, uint64_t *tails, int64_t *images, int64_t *binds) {
     plat_mutex_lock(&sp_lock);
@@ -768,7 +768,7 @@ int vk_sparse_is(VkImage img) {
 }
 
 void vk_sparse_remap(uint64_t lo, uint64_t size) {
-    vk_upload_lock();   // (fase 2) cmd_lock before sp_lock, as in vk_sparse_create: the MapVirtual side of the deadlock
+    vk_upload_lock();   // (phase 2) cmd_lock before sp_lock, as in vk_sparse_create: the MapVirtual side of the deadlock
     plat_mutex_lock(&sp_lock);
     VkCtx *c = vk_ctx();
     for (SparseImg *s = images; s; s = s->next)

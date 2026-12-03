@@ -28,7 +28,7 @@ typedef struct Tex {
     uint64_t texpre_ticket;       // vk_texpre.c: the queued cache read that filled it (0 none), checked by make_fresh
     uint32_t checked;             // submit_epoch of the last check from a draw binding
     uint32_t seen;                // submit_epoch of the last lookup of any kind (evict_idle: idle since then)
-    uint32_t born;                // (fase 1) submit_epoch when the entry was made (PW_TARGET_REAP=2)
+    uint32_t born;                // (phase 1) submit_epoch when the entry was made (PW_TARGET_REAP=2)
     int uploaded, released;
     uint32_t n_up;                // uploads of this entry (vk_texture_debug)
     int last_ch;                  // last vk_mem_changed result of make_fresh: 1 written, 0 clean, -1 not tracked
@@ -93,7 +93,7 @@ extern PlatRMutex tex_lock;
 extern PlatOnce tex_once;
 extern volatile int32_t tex_ready;
 extern nvn_hmap by_key, by_addr, samplers;
-// (fase 4, p254) the texture slots in pages of 1.024, made when a slot of the page is first registered: one array of up
+// (phase 4, p254) the texture slots in pages of 1.024, made when a slot of the page is first registered: one array of up
 // to 2^20 slots grew by realloc to 118 MiB (the largest contiguous request the title made, p244/p242) and moved when
 // it grew. A page never moves or goes until vk_texture reset; ntslots counts the slots of the pages made.
 #define TSLOT_PAGE_SHIFT 10

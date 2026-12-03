@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Fase 3: la cadena de herramientas PS5, en el contenedor mkwps5-toolchain (ps5/container/Dockerfile.toolchain).
+# Phase 3: the PS5 toolchain, in the mkwps5-toolchain container (ps5/container/Dockerfile.toolchain).
 #
-#   ps5/toolchain/run.sh            (desde el Mac: arranca el contenedor y ejecuta este script)
+#   ps5/toolchain/run.sh            (from the Mac: starts the container and runs this script)
 #
-# Construye, cada pieza a una revisión ya probada en consola (GPL-3):
-#   PS5_Vulkan       la receta de enlace, la herramienta que hace el ejecutable de la consola, libc.prx y su título de ejemplo
-#   PS5_Mesa         RADV para la consola (tools/build-radv.sh release)
-#   PS5_PayloadSDK   el SDK con el que se compila el título (prospero-clang/lld, sysroot)
+# Builds, each piece at a revision already tested on the console (GPL-3):
+#   PS5_Vulkan       the link recipe, the tool that makes the console executable, libc.prx and its sample title
+#   PS5_Mesa         RADV for the console (tools/build-radv.sh release)
+#   PS5_PayloadSDK   the SDK the title is compiled with (prospero-clang/lld, sysroot)
 #   Vulkan-Headers, SPIRV-Headers, VMA
-# Todo queda en $TC (por defecto /tc, la imagen APFS /Volumes/MKWBUILD/ps5tc). Una segunda pasada solo hace lo que falte.
+# Everything ends up in $TC (default /tc, the APFS image /Volumes/MKWBUILD/ps5tc). A second pass only does what is missing.
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
@@ -23,48 +23,48 @@ mkdir -p "$projects" "$logs" "$deps/downloads"
 
 die() { printf '\nsetup: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
-run() {   # nombre orden...: callado mientras trabaja; el final de su log si falla
+run() {   # name command...: quiet while it works; the end of its log if it fails
     local log="$logs/$1.log" start=$SECONDS
     shift
-    "$@" > "$log" 2>&1 || { tail -n 40 "$log" >&2; die "falló ese paso; log entero: $log"; }
-    printf '    hecho en %s s\n' "$(( SECONDS - start ))"
+    "$@" > "$log" 2>&1 || { tail -n 40 "$log" >&2; die "that step failed; full log: $log"; }
+    printf '    done in %s s\n' "$(( SECONDS - start ))"
 }
-project() {   # nombre revisión [opciones de clone]
+project() {   # name revision [clone options]
     local name=$1 revision=$2 path="$projects/$1"
     shift 2
     [[ -d $path/.git ]] || git clone -q "$@" "https://github.com/mihawk-99/$name.git" "$path"
     git -C "$path" cat-file -e "$revision^{commit}" 2> /dev/null || git -C "$path" fetch -q origin
-    git -C "$path" cat-file -e "$revision^{commit}" 2> /dev/null || die "$path no tiene $revision"
+    git -C "$path" cat-file -e "$revision^{commit}" 2> /dev/null || die "$path does not have $revision"
     [[ " $* " == *" --no-checkout "* ]] || git -C "$path" checkout -q --detach "$revision"
     printf '    %s: %s\n' "$name" "${revision:0:11}"
 }
 
-step "este equipo"
-printf '    %s, clang %s, %s núcleos, %s\n' "$(uname -m)" "$(clang --version | sed -n 's/.*version \([0-9.]*\).*/\1/p' | head -1)" \
+step "this machine"
+printf '    %s, clang %s, %s cores, %s\n' "$(uname -m)" "$(clang --version | sed -n 's/.*version \([0-9.]*\).*/\1/p' | head -1)" \
     "$(nproc)" "$(awk '/MemTotal/ { printf "%.0f GB", $2 / 1048576 }' /proc/meminfo)"
 
-step "proyectos"
+step "projects"
 project PS5_Vulkan "$VULKAN_REV"
 project PS5_Mesa "$MESA_REV" --no-checkout
 project PS5_PayloadSDK "$SDK_REV" --no-checkout
 export PS5_PAYLOAD_SDK_FORK="$projects/PS5_PayloadSDK" PS5_MESA_FORK="$projects/PS5_Mesa"
 vulkan="$projects/PS5_Vulkan"
 
-step "PS5_Vulkan: su payload SDK"
+step "PS5_Vulkan: its payload SDK"
 (cd "$vulkan" && run vulkan-sdk bash tools/setup-native-dependencies.sh)
 
-step "PS5_Vulkan: ps5-native-tool y libc.prx (make; su título de ejemplo es del controlador ps5vk y necesita el PS5 OpenGL SDK: no se usa)"
+step "PS5_Vulkan: ps5-native-tool and libc.prx (make; its sample title is for the ps5vk driver and needs the PS5 OpenGL SDK: not used)"
 (cd "$vulkan" && make > "$logs/vulkan-make.log" 2>&1) || true
 [[ -x $vulkan/build/host/ps5-native-tool && -f $vulkan/runtime/libc.prx ]] ||
-    { tail -n 30 "$logs/vulkan-make.log" >&2; die "make de PS5_Vulkan no los construyó; log: $logs/vulkan-make.log"; }
+    { tail -n 30 "$logs/vulkan-make.log" >&2; die "PS5_Vulkan's make did not build them; log: $logs/vulkan-make.log"; }
 
-step "RADV para la consola, PS5 Mesa ${MESA_REV:0:11} (el paso largo)"
+step "RADV for the console, PS5 Mesa ${MESA_REV:0:11} (the long step)"
 (cd "$vulkan" && PS5_MESA_REVISION=$MESA_REV run radv bash tools/build-radv.sh release)
 archive="$vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a"
-[[ -f $archive ]] || die "no hay archivo de RADV en $archive"
+[[ -f $archive ]] || die "no RADV archive at $archive"
 printf '    %s (%s)\n' "$archive" "$(du -h "$archive" | cut -f1)"
 
-step "el payload SDK del título, ${SDK_REV:0:11}"
+step "the title's payload SDK, ${SDK_REV:0:11}"
 sdk="$deps/ps5-payload-sdk"
 if [[ $(cat "$sdk/.ps5-sdk-revision" 2> /dev/null) != "$SDK_REV" ]]; then
     tree=$(mktemp -d)
@@ -72,10 +72,10 @@ if [[ $(cat "$sdk/.ps5-sdk-revision" 2> /dev/null) != "$SDK_REV" ]]; then
     run sdk bash "$tree/platform/tools/setup-sdk.sh" "$sdk" "$SDK_REV" "$deps/downloads"
     rm -rf -- "$tree"
 fi
-[[ -x $sdk/bin/prospero-lld ]] || die "el payload SDK en $sdk está incompleto"
+[[ -x $sdk/bin/prospero-lld ]] || die "the payload SDK in $sdk is incomplete"
 
-step "cabeceras de Vulkan, SPIR-V y VMA"
-headers() {   # repositorio etiqueta nombre
+step "Vulkan, SPIR-V and VMA headers"
+headers() {   # repository tag name
     local to="$deps/cpm/$3/$2"
     [[ -d $to/include ]] && return
     curl -fsSL --retry 5 --retry-all-errors --proto '=https' -o "$deps/downloads/$3-$2.tar.gz" \
@@ -87,16 +87,16 @@ headers KhronosGroup/Vulkan-Headers "$VK_HEADERS" vulkanheaders
 headers KhronosGroup/SPIRV-Headers "$SPIRV_HEADERS" spirv-headers
 headers GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator "$VMA" vulkanmemoryallocator
 
-step "título de prueba de RADV (PPSA99014): prueba de la cadena completa"
-# El script de PS5_Vulkan deja en la tabla dinámica las ~5.700 referencias débiles de RADV que nadie define, y su herramienta
-# las toma por importaciones («no public SDK stub exports required symbol radv_EnumeratePhysicalDevices»). Se construye
-# con una copia que las liga a 0 y vuelve a enlazar. Necesita las builtins x86-64 de
-# compiler-rt (Dockerfile.toolchain) y las cabeceras de Mesa (su árbol exportado en .deps/work/radv-src).
+step "RADV test title (PPSA99014): end-to-end toolchain test"
+# PS5_Vulkan's script leaves RADV's ~5,700 weak references that nobody defines in the dynamic table, and its tool
+# takes them for imports ("no public SDK stub exports required symbol radv_EnumeratePhysicalDevices"). It is built
+# with a copy that binds them to 0 and links again. Needs the x86-64 builtins from
+# compiler-rt (Dockerfile.toolchain) and the Mesa headers (its exported tree in .deps/work/radv-src).
 python3 /work/ps5/toolchain/radv_title_weak.py "$vulkan/tools/build-radv-title.sh" "$vulkan/tools/.mkw-radv-title.sh"
 (cd "$vulkan" && PS5_MESA_FORK="$vulkan/.deps/work/radv-src" RADV_ARCHIVE="$archive" \
     run radv-title bash tools/.mkw-radv-title.sh)
-[[ -f $vulkan/dist/PPSA99014/eboot.bin ]] || die "no se generó dist/PPSA99014/eboot.bin"
-printf '    %s\n' "$(grep -E 'débiles|eboot.bin' "$logs/radv-title.log" | tr '\n' ' ')"
+[[ -f $vulkan/dist/PPSA99014/eboot.bin ]] || die "dist/PPSA99014/eboot.bin was not generated"
+printf '    %s\n' "$(grep -E 'weak refs bound|eboot.bin' "$logs/radv-title.log" | tr '\n' ' ')"
 
-step "listo"
+step "done"
 printf 'PS5_PAYLOAD_SDK=%s\nPS5_VULKAN=%s\nRADV=%s\n' "$sdk" "$vulkan" "$archive" | tee "$TC/env.txt"

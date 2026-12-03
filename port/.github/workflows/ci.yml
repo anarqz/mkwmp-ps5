@@ -53,9 +53,9 @@ jobs:
               - '!.github/workflows/issues.yml'
               - '!.github/workflows/labeler.yml'
               - '!.github/workflows/dependabot-automerge.yml'
-              - '!tools/analisis/**'
+              - '!tools/analysis/**'
               - '!tools/docs/**'
-              - '!tools/imagen/**'
+              - '!tools/image/**'
             po:
               - 'i18n/**'
 

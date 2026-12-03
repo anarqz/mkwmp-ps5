@@ -83,7 +83,7 @@ void frame_step_present(uint64_t display_ns, int interval) {
     speed_note(interval);
 }
 
-// PW_FRAME_TRACE=1 (diagnosis, juego/velocidad): one line per frame with what the game's interval choice reads. The
+// PW_FRAME_TRACE=1 (diagnosis, game/speed): one line per frame with what the game's interval choice reads. The
 // frame object keeps [+0xf0] the tick its last frame ended, [+0x128] the measured time (the CPU up to after its update,
 // raised by main+0x13e174 to the GPU timestamp of the frame's last counter report minus [+0xf0], read with
 // nvnDeviceGetTimestampInNanoseconds), [+0xe8] the whole CPU frame, [+0x214] the interval and [+0x218] the accumulated
@@ -161,7 +161,7 @@ static void host_frame_update(Cpu *c) {
     const char *fps = fps_setting();   // auto while a plugin holds the hacks' lock
     // A full-screen movie (a cup opening) goes at the game's own choice, 60 or 30 as on the console, whatever PW_FPS
     // says: at 15 it played at 15 and its skip (core/hacks/skip.c, presses counted in 60 Hz ticks) never landed
-    // (gp15a, vis2: "no end of the movie after 600 ticks"; Adrià 15/11/2026: "el vídeo no se salta y se ve laggeado")
+    // (gp15a, vis2: "no end of the movie after 600 ticks"; Adrià 15/11/2026: "the video does not skip and looks laggy")
     // A cup opening goes at 1 from its file's open until its decoder closes (core/hacks/skip.c): opened at 2 or 4 it
     // was not skipped in 7 of 9 runs, at 1 in none of 13 (dn2), and the movie itself shows its pictures at their rate
     int movie = ov_movie_playing(), opening = skip_opening_playing();

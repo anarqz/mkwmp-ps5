@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sonda de la fase 4: compila (solo sintaxis) cada fuente del runtime con el compilador del SDK de PS5.
-# Uso (desde el Mac): docker run --rm -v "$PWD:/work" -v /Volumes/MKWBUILD/port-build:/work/port/build -v /Volumes/MKWBUILD/ps5tc:/tc \
-#   mkwps5-toolchain bash /work/ps5/toolchain/probe_rt.sh   (resultado en /tc/mkw/probe/res.tsv). Cabeceras de anfitrión solo para la sintaxis
-# (zstd, xxhash, opus, vpx) en /tc/mkw/hostinc: en la PS5 esas bibliotecas habrá que construirlas.
+# Phase 4 probe: compiles (syntax only) every runtime source with the PS5 SDK's compiler.
+# Usage (from the Mac): docker run --rm -v "$PWD:/work" -v /Volumes/MKWBUILD/port-build:/work/port/build -v /Volumes/MKWBUILD/ps5tc:/tc \
+#   mkwps5-toolchain bash /work/ps5/toolchain/probe_rt.sh   (output in /tc/mkw/probe/res.tsv). Host headers, for syntax only
+# (zstd, xxhash, opus, vpx), in /tc/mkw/hostinc: those libraries will have to be built for the PS5.
 set -u
 SDK=/tc/deps/ps5-payload-sdk; RT=/work/port/runtime; OUT=/tc/mkw/probe; mkdir -p $OUT; : > $OUT/res.tsv
 INC=$(find $RT -name '*.h' -printf '%h\n' | sort -u | sed 's/^/-I/' | tr '\n' ' ')

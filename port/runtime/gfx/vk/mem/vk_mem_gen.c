@@ -62,10 +62,10 @@ static uint32_t *fcand;                       // gen_lock: regions to try at the
 static int nfcand, cfcand;
 static uint64_t n_frz_refused;                // gen_lock: candidates mem_freeze refused
 
-// (fase 4, p250) how many 256 KiB generation tables exist: p249 saw them grow ~0,4 MiB/min (stamp_page); each new one
+// (phase 4, p250) how many 256 KiB generation tables exist: p249 saw them grow ~0,4 MiB/min (stamp_page); each new one
 // is logged with the address that made it, to tell a growing guest address range from scattered touches.
 static uint32_t gen_chunks_n, cpu_gen_chunks_n;
-// (fase 4, p251) p250: MKW's memory moves up its address space for good (0x14d0000000 -> 0x1600000000 in 30 min, a new
+// (phase 4, p251) p250: MKW's memory moves up its address space for good (0x14d0000000 -> 0x1600000000 in 30 min, a new
 // 256 MiB chunk every 1-2 min, each used a few minutes), and each chunk ever stamped kept its two 256 KiB tables
 // (~0,4 MiB/min). gen_release_unused frees both tables of a chunk once no page of it is committed any more (the game's
 // memory there is gone), under gen_lock exclusive like gen_reset. What reads them afterwards sees the generation of the
@@ -328,7 +328,7 @@ void gen_release_unused(uint64_t frame) {
     if (on < 0) {
         const char *e = cfg_get("PW_GEN_RELEASE");
         on = (!e || !*e || atoi(e) != 0) && !mirror_verify;   // (the mirror check reads tables without gen_lock)
-        rt_log("mem: page generation tables of address chunks without memory released %s (PW_GEN_RELEASE, fase 4)",
+        rt_log("mem: page generation tables of address chunks without memory released %s (PW_GEN_RELEASE, phase 4)",
                on ? "on" : "off");
     }
     if (!on || frame - last < 3600) return;

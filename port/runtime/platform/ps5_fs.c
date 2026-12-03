@@ -1,6 +1,6 @@
 // (ps5) PS5 implementation of platform.h, files and directories: linux_fs.c on the console's FreeBSD libc (the parts:
 // ps5_int.h). Changed, each marked: no renameat2 (the check-then-rename linux_fs.c already falls back to) and the
-// temporary folder on the USB drive (docs/FASE4_DISENO.md §4: nothing of ours on the internal SSD).
+// temporary folder on the USB drive (docs/PHASE4_DESIGN.md §4: nothing of ours on the internal SSD).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <sys/types.h>
 #include <sys/file.h>

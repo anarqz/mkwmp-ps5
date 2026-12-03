@@ -1,6 +1,6 @@
-# SPDX-License-Identifier: GPL-3.0-or-later (sigue tools/build-radv-title.sh de PS5_Vulkan)
-# Uso: python3 radv_title_weak.py <build-radv-title.sh> <copia de salida>
-# Copia de build-radv-title.sh con un paso más: referencias débiles sin definir ligadas a 0.
+# SPDX-License-Identifier: GPL-3.0-or-later (follows PS5_Vulkan's tools/build-radv-title.sh)
+# Usage: python3 radv_title_weak.py <build-radv-title.sh> <output copy>
+# A copy of build-radv-title.sh with one more step: undefined weak references bound to 0.
 import sys
 src = open(sys.argv[1]).read()
 old_start = '"$sdk_root/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \\\n'
@@ -14,6 +14,6 @@ new = ('link() {\n' + body + '\n}\nlink\n'
  '"$sdk_root/bin/llvm-nm" -D --undefined-only "$work/llvm-pie.elf" |\n'
  '    awk \'$1 == "w" || $1 == "v" { sub(/@.*/, "", $2); print $2 }\' | sort -u |\n'
  '    comm -23 - "$work/exported.txt" | sed \'s/.*/--defsym=&=0/\' > "$work/weak.rsp"\n'
- 'echo "débiles ligadas a 0: $(wc -l < "$work/weak.rsp")"\n'
+ 'echo "weak refs bound to 0: $(wc -l < "$work/weak.rsp")"\n'
  '[[ ! -s $work/weak.rsp ]] || link @"$work/weak.rsp"\n')
 open(sys.argv[2], 'w').write(src[:i] + new + src[j:])

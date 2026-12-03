@@ -177,7 +177,7 @@ static void shown(uint64_t id, uint64_t t) {
 // Every present's step to the next on the screen, in refreshes, counted per 5 s: 1 is a frame per refresh, 0 a present
 // another replaced before it was shown (mailbox: present wait returns with the next one), 2+ a refresh that showed the
 // same frame again. 60 shown with frame generation is not 60 even ones (fgm1, mailbox: at 20x3 and 15x4 6-18 % of
-// the refreshes replaced or repeated; Adrià 15/11/2026: "a x4 ... se ve como lagueado").
+// the refreshes replaced or repeated; Adrià 15/11/2026: "at x4 ... it looks laggy").
 static void steps_note(uint64_t t) {
     static uint64_t last, t0;
     static unsigned n[4];
