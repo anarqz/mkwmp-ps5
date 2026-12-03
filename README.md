@@ -33,7 +33,15 @@ own, legally obtained and already decrypted copy of the game. No keys, no firmwa
 
 ## Build
 
-In the WSL (or Linux) terminal, as root:
+The simplest way is the **MKWMP-PS5 Builder** window ([`builder/`](builder/README.md)): on Windows double-click
+`builder/MKWMP-PS5 Builder.bat` (it needs [Python 3](https://www.python.org/downloads/)), on Linux run
+`./builder/mkwmp-ps5-builder.sh`. It checks and sets up the build tools (WSL with Ubuntu 24.04 on Windows, the PS5
+toolchain), builds the package from the `.nup` you choose, and installs it on your PS5 (below).
+
+Download the repository with its submodule (`git clone --recurse-submodules https://github.com/anarqz/mkwmp-ps5.git`):
+GitHub's "Download ZIP" leaves the `mkwmp/` folder empty.
+
+Or from the command line, in the WSL (or Linux) terminal, as root:
 
 ```bash
 git clone --recurse-submodules https://github.com/anarqz/mkwmp-ps5.git
@@ -48,6 +56,14 @@ Linux disk, where it runs much faster. A later build redoes only what changed; a
 game code and the shaders for it.
 
 ## Install
+
+With the builder: in step 3, type your PS5's IP address (ShadowMountPlus and an FTP server such as ftpsrv running on
+the console, port 2121), close the game on the PS5 and press **Install**. It copies the package and your `.nup` to the
+places below, with progress, and can be cancelled and resumed. It never deletes anything on the console: an older
+folder install of the title, or another `.nup`, is moved aside to a backup folder when you agree. Then restart
+ShadowMountPlus (or the console) and start **MKWMP** from the home screen.
+
+By hand, with any FTP client:
 
 1. Copy `PPSA99180.ffpkg` to the folder ShadowMountPlus scans (e.g. `/data/homebrew/`).
 2. Put your `.nup` in the title's data folder, `/data/homebrew/PPSA99180/mkwmp/` (any file name). The package does not
