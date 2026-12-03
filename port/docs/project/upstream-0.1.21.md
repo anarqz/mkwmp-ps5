@@ -94,3 +94,63 @@ Windows plumbing); what the PS5's settings or RADV already cover (sparse images 
 `MEM_SPILL` and the VRAM reserve (the PS5 has its own reclaim); texture prefetch (VRAM peak 5.9 → 8.7 GB, too much for
 12 GB); bindless and other experiments upstream measured no gain from; LOGIC_HZ (hidden upstream, unfinished); input
 wheels; plugin API changes (MKWMP's side, already handled).
+
+## 0.1.21 → 0.1.22
+
+Written 2026-12-03 from a read of all 55 commits of `v0.1.21..v0.1.22`. Built for the PS5 from the 1.8.0 dump; 1.9.0
+is build-ready only (no 1.9.0 dump on the development PC), and nothing below has run on the console yet.
+
+### Taken
+
+| Commits | What | Files here (`port/`) | Notes |
+|---|---|---|---|
+| 080a9b9a (#1073) | Mario Kart World 1.9.0 | `recomp/versions.py` (1.9.0 row: build id `f5d2aabbe31e639e`, 206 332 RomFS files, `patches-mkw-190.txt`), `recomp/patches-mkw-190.txt`, `runtime/core/boot/version.c` (the 1.9.0 row, `number = 190`), `version.h`, `runtime/sdk/fs/fs_space.c` (`nn::fs::GetSaveDataSize`, `GetFreeSpaceSize`), `tools/prepare/finddumps.py` (a `.nup`'s version from its `exefs/main` build id), `prepare.py`, `tools/build/build.py` (messages), `runtime/plugin/mkw_plugin.h` (comment), tests `tests/launcher/test_finddumps.py`, `test_setup.py`, READMEs | The patch table is upstream's with this tree's format (original words as `sha256:` prefixes, `PW_*` switches) and this tree's sets: no `display`, `logichz` or `motionbatch` set and no `host_pane_matrix` sites, as in `patches-mkw-180.txt`. The 1.9.0 row has no `display_*` / `pane_matrix_fn` fields (not in this tree's `RtVersion`). The seed set's new inline `sead::Random` (main+0x81ad40) is in. `fs_space.c` registers itself (`HOST_OVERRIDE`, linked into the title like every runtime file); 1.0.0 and 1.8.0 never import those functions, so nothing changes for them |
+| (here, with 080a9b9a) | PS5 heap walks on 1.8.0 only | `runtime/platform/ps5_mem.c` | `PW_PS5_HEAP_CENSUS` and `PW_PS5_HEAPFREE` read 1.8.0's main addresses (heap roots main+0x37be5f0, ExpHeap vtable); they now run only when `rt_version()->number == 180`. The texture-pool walks were already 1.8.0-only (`nvn_api_core.c` `agl_tex_pool_note`) |
+| 8442c4d9 (#986) | Three more append lists reset by their first invocation alone (trees, bushes and grass that appear and vanish) | `sm86/translate/glsl/first_store.py`, `tests/translator/test_first_store.py` | Changes SPIR-V: the build's translate step reruns |
+| 8b764d74 (#1065) | The first-invocation split for indirect dispatches too (scenery list resets) | `sm86/translate/glsl/core.py`, `first_store.py`, `runtime/gfx/nvn/host/gfx.h`, `gfx_shader.c`, `gfx_shader_internal.h`, `gfx_shader_refl.c`, `runtime/gfx/vk/exec/vk_exec_ops.c` (`dispatch_first_store`), `vk_pipe_pairs.c` | Older translated sets keep the direct-only split (`first_store_indirect` in the reflection) |
+| 3ae8d80e (#1064) | Mesh compute fallback: scratch, vertex records and the indirect draw sized from the mesh program's declarations, per-primitive attributes kept | `sm86/translate/glsl/core.py`, `head.py`, `runtime/gfx/nvn/host/*`, `runtime/gfx/vk/exec/vk_exec_ops.c`, `vk_exec_draw.c`, `vk_pipeline.c`, `runtime/shaders/mesh/mesh_compact.comp`, `runtime/gfx/vk/spv/mesh_compact_spv.h`, `tools/shaders/extract.py`, `translate.py`, `tests/translator/test_mesh_output.py` | The PS5 draws task/mesh as compute (`vk_mesh_cs.c`). The per-primitive header (`.gsph`) comes from `extract.py`; a set extracted before (the build keeps `build/shaders`) falls back to reading it from the `.code` file, and to the old layout when it is not there |
+| 4764d50c (#590) | `PW_AB` splits a race without `PW_SEQ_UNTIL` | `runtime/core/boot/game.c` (`frame_ab_clock_us`), `runtime/core/base/host.h`, `runtime/core/diag/perf.c` | The console's A/B runs set no `PW_SEQ_UNTIL`: before this every frame was A. No `frames.c` / speed line here, so only `rt_ab` follows the new clock |
+
+### Left out
+
+| Commits | Why |
+|---|---|
+| 080a9b9a's HUD tables (`hud-layouts-190.tsv`, `hud-classes-190.tsv`, `hud_layouts.py`), i18n (`i18n/game`, `i18n/ui`, Hindi fonts), launcher goldens, templates, moderation | No screen-edge HUD (`MKW_HUD_POSITION=edges`) and no `i18n/game` overlay machinery in this tree; UI and desktop-only files |
+| 7600d5d3 (#1059) and the `motionbatch` sets | Off unless the device has under 48 KiB of workgroup memory; RADV on the PS5's RDNA2 reports 64 KiB. Taking it would change `patches-mkw-180.txt` and need `build/generated-180` generated again for no change on the console |
+| 60a6bc4b, 63c58249, ae411b08, 8b719f16 (#1031 #1041) | AMD's Windows driver never returning some compute programs; this tree's prewarm threads are not lowered in priority and RADV has not stalled |
+| 40d4fb99 (#1046) | The stall was SDL's device enumeration on Windows (DirectInput/XInput); the PS5's `SDL_UpdateGamepads` is `scePadRead` per pad (`platform/sdl_ps5.c`) |
+| 3402b462 (#1042) | `ps5.c` `plat_cpu_cores` already counts once (`cpu_topology`), not from the calling thread's mask |
+| 2c256eb5 | This tree has no render-target reserve |
+| 27dd4f0f | No `REPLAY_PAR_DRAW_TIMES` here |
+| f36451cc, 62aaac0d, 7f97ef0d, ed99c4d7, d084c39f, 02235a84, 3f77a60c, e88abb3f, f5e813fd | Screen-edge HUD, menu/launcher UI, start screen, desktop boot |
+| cb52fde6, 604cb194, 339f4f44, 5dd00bfb, c288217b, 21e503df, 27d610bb, 73271da9, 647d356f, d8151502 | FSR/DLSS on Linux, AppImage, Intel iGPU tiles, Windows CPU sets and crash records, desktop log, `MEM_SPILL`, texture prefetch |
+| 6c8bbc7c | No `tools/cpu/lift_game_diff.py` here |
+| 61301495, 2e7eb46f, 68b2c84a, 45d138a6, 13375a42, 0cd900fe, 0c7d01b6, e29327bb, 5e9a9cce, 8250da3c, bdd1f65e, d6ad51f7 | Desktop runner, GitHub, git hooks, changelog, roadmap, research notes |
+| 7f4161a0 | A 5.1 level trace for a Linux report; the PS5 output is not 5.1 |
+| e85f8354, e2b04b85 | Already here |
+
+### Later
+
+- 676e148a (`WW_VOLATILE`, `PRESNAP_PERIOD`): −0.5 to −0.7 ms of write watch a frame on Windows; default off outside
+  Windows upstream. Needs the PS5's own write watch (`PS5_WRITE_WATCH`) and an A/B on the console.
+- 536af00b (`REC_HANDOVER`): its hunks are in the copy cache (#1007), which this tree replaced with its own copy store.
+- 115b3547 (`REPLAY_L3`): the PS5's Zen 2 has two 4-core L3s, the case it helps (−1.5 to −3.6 ms a frame on a 3700X);
+  needs `plat_cpu_l3_of` in `platform/ps5.c` and a console A/B against this tree's own thread placement.
+- 4a38936c + c6d34431 (`tools/analysis/bin/port_check.py`): checks a port of the patch table and `version.c` to a new
+  version off the game (and lists the SDK imports the runtime does not replace, the check that found `fs_space.c`).
+  Worth taking when a 1.9.0 dump is on the PC, with this tree's `sha256:` word format.
+- 5ac5e1ce (probes of GPU access to frozen imported pages): only if `PW_FREEZE_IDLE` is used on the console.
+
+### 1.9.0 on the PS5: what the build needs
+
+The tree picks the version from the dump: `recomp/versions.py` by `exefs/main`'s build id gives `build/generated-190`
+and `patches-mkw-190.txt` (`gen.py`'s defaults), `build.py` bakes `RtGame.version = 190` into the title, and the
+runtime takes the 1.9.0 row of `version.c` from it. The PS5 stage script (`build/ps5-install/wsl_stage2.sh`) is still
+1.8.0's: its `.nup` path, `game/exefs` kept between dumps, `--gen build/generated-180`, and `build/shaders` /
+`build/spirv` / `pipeline-pairs.bin` shared between versions. `build.py` now refuses another version's generated dir
+by name (1.8.0 and 1.9.0 have the same modules, so the module check alone let 1.8.0's C through with a 1.9.0 exefs).
+For a 1.9.0 dump the script needs: the `.nup` as a parameter; `game/exefs` extracted again when the dump's `main`
+differs; `GEN=$(uv run recomp/versions.py --gen-dir game/exefs)`, the `gen` step run when `$GEN/layout.json` is
+missing (`gen.py` picks `patches-mkw-190.txt` by itself) and `build.py --gen "$GEN"`; and `extract`, `pairs`,
+`translate` and `pack` run again for the new RomFS (a version stamp in `build/` that clears `build/shaders/index.csv`
+and `build/pipeline-pairs.bin` when it changes).

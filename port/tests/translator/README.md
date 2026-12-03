@@ -10,7 +10,8 @@ The shader translator (`sm86/translate`), the SPIR-V patcher and the recompiler'
 | `test_pack.py` | `tools/shaders/pack.py`: each program's three files in `shaders.pack` by key in the runtime's order, and a folder written after the pack makes it stale |
 | `test_flow.py` | Shapes of control flow ptxas leaves that the translator must structure as the branch graph runs them (`sm86/translate/frontend/flow.py`, checked with `flow_sim`): a jump into a tail that an if / else shares |
 | `test_int_hints.py` | The integer input and output hints (`sm86/translate/glsl/int_hints.py`) on MKW's texel-coordinate input, a float attribute compared as an integer and a flat-copy fragment program |
-| `test_first_store.py` | The split of a compute program's first-invocation store (`sm86/translate/glsl/first_store.py`) on MKW's 32x1 and 8x4 preambles, and the shapes it must leave alone |
+| `test_mesh_output.py` | Runs the generated mesh attribute gather on multi-tile vertex and primitive data, including sparse output locations and more than 64 triangles |
+| `test_first_store.py` | First-invocation stores in 32x1, 8x4 and 64x1 compute preambles (exit-wrapped stores and shifted local IDs), indirect scenery header resets, unsupported grid shapes and exits before the reset |
 | `test_mods.py` | Code patches shipped by mods (`recomp/patches.py` `load_mods`): a mod with spans only, two mods on one address stop the generate, no `mods/` folder leaves the table as it was |
 
 C sources the tests here build with the compiler at hand and run:

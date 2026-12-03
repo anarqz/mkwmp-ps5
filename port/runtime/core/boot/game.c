@@ -34,6 +34,27 @@ static _Atomic uint64_t ticks;   // 60 Hz ticks since the first present
 // (the race's start in tools/run/race.sh), so both halves measure the same scene.
 int64_t frame_step_world_us(void) { return seqwatch_since_us(); }
 
+// The A/B blocks' clock (perf.c rt_ab): frame_step_world_us when PW_SEQ_UNTIL is set (our scripts), else from the
+// first frame of the first race. A player's run of a release has no PW_SEQ_UNTIL: the world clock never started and
+// every frame was A, so PW_AB=<s> with a switch at "ab" measured nothing (#590; Kart World: mkw-recomp 4764d50c).
+int64_t frame_ab_clock_us(void) {
+    static int seq = -1;
+    static _Atomic uint64_t race_t0;
+    if (seq < 0) {
+        const char *u = cfg_get("PW_SEQ_UNTIL");
+        seq = u && *u;
+    }
+    if (seq) return seqwatch_since_us();
+    uint64_t t0 = atomic_load_explicit(&race_t0, memory_order_acquire);
+    if (!t0) {
+        if (!race_scene_on()) return -1;
+        uint64_t none = 0, now = kern_now_ns();
+        atomic_compare_exchange_strong(&race_t0, &none, now);
+        t0 = atomic_load_explicit(&race_t0, memory_order_acquire);
+    }
+    return (int64_t)((kern_now_ns() - t0) / 1000);
+}
+
 uint64_t frame_step_ticks(void) { return atomic_load_explicit(&ticks, memory_order_relaxed); }
 
 // (Kart World) mkw-recomp 579ce8e4: PW_FPS in effect: "auto" while a plugin holds the hacks' lock (core/hacks/lock.c;

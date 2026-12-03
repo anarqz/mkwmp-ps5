@@ -2869,7 +2869,10 @@ void ps5_balance_log(const char *tag) {
 // block a reset makes), +4 s32 next in 8-byte units, +0x18 address, +0x20 size. Only live units are read: a walk never
 // brings a parked, packed or swapped unit back.
 extern uint64_t nvn_agl_tex_pool_base, nvn_agl_tex_pool_size;
-uint64_t rt_main_addr(uint64_t main_offset);   // core/boot/version.h
+#include "version.h"   // rt_main_addr, rt_version
+// (Kart World, 1.9.0) The walks below read 1.8.0's main addresses (vtables, the heap roots): another version's main
+// has other data there, so they run only on 1.8.0 (the texture pool is found on 1.8.0 only too, nvn_api_core.c).
+static int heap_walks_known(void) { return rt_version()->number == 180; }
 // p283: a descriptor in a parked or packed unit is read through plat_mem_peek_unit (no wake), one unit cached per walk
 // (th_walk_begin): p282b's walk stopped at min ~20 when the heap's descriptors had been parked. Reclaimer thread only.
 static uint8_t *th_buf;
@@ -3080,7 +3083,7 @@ static void ps5_heap_census(void) {
         on = e && *e && atoi(e) != 0;
     }
     uint32_t now = (uint32_t)(plat_now_ns() / 1000000000ull);
-    if (!on || now < 60 || now < last + 120) return;
+    if (!on || now < 60 || now < last + 120 || !heap_walks_known()) return;
     last = now;
     th_walk_begin();
     uint64_t t0 = plat_now_ns(), roots = rt_main_addr(0x37be5f0), exp_vt = rt_main_addr(0x363a300), cnt = 0, arr = 0;
@@ -3130,6 +3133,7 @@ static int heapfree_on(void) {
     return on;
 }
 static int heapfree_collect(uint64_t (*out)[2], int max) {
+    if (!heap_walks_known()) return 0;
     uint64_t roots = rt_main_addr(0x37be5f0), exp_vt = rt_main_addr(0x363a300), cnt = 0, arr = 0;
     th_walk_begin();
     hc_collect = 1, hc_out = out, hc_out_n = 0, hc_out_max = max, hc_n = 0;

@@ -23,7 +23,7 @@ Changes against the original:
 
 Usage: `uv run python recomp/gen.py --exefs game/exefs --jobs 8` (~2.5 min, 887 MB of C); `--out`
 and `--patches` default to the dump's version (1.0.0: `build/generated` with `patches-mkw.txt`, 1.8.0:
-`build/generated-180` with `patches-mkw-180.txt`; `uv run recomp/versions.py game/exefs` names the dump's version
+`build/generated-180` with `patches-mkw-180.txt`, 1.9.0: `build/generated-190` with `patches-mkw-190.txt`; `uv run recomp/versions.py game/exefs` names the dump's version
 and its table).
 
 | File | What it does |
@@ -40,5 +40,6 @@ and its table).
 | `versions.py` | The game versions the port knows, by `exefs/main`'s build id: name, `RtGame.version` number, RomFS size, patch table |
 | `patches-mkw.txt` | MKW 1.0.0's table: the 117 spin loops `tools/cpu/spin_waits.py` finds (30/10/2026). Without it clang hoists the load out of the loop and leaves a `jmp` to itself (thread 89 at `main+0xe32c0c`, a spinlock). And the `zstd` set (`PW_ZSTD_NATIVE`): the two calls to `ZSTD_decompressMultiFrame` and the streaming path's (`main+0x6532b4`) go to `runtime/sdk/ov/ov_zstd.c` |
 | `patches-mkw-180.txt` | MKW 1.8.0's table: its 97 spin loops (`spin_waits.py`, 11/11/2026, over `main`, `subsdk0`, `subsdk1`, `sdk`), the `zstd` set and the `output` set found again in that executable (the file says how), and the `camera` set (`PW_CAMERA_SKIP`, on): the USB camera service not opened, its event and service object stand-ins (`runtime/core/boot/patches.c`). Every set of 1.0.0 too (`aspect`, `shadow` and `seed` since 13/11/2026, `lan` since 15/11/2026): with `PW_LAN=1` its title menu opens with LAN Play chosen, as 1.0.0's does (#309) |
+| `patches-mkw-190.txt` | MKW 1.9.0's table (mkw-recomp 080a9b9a): 1.8.0's sets found again in 1.9.0's `main` (each site by the instructions around it, its original word checked, the bl to the patch page re-encoded; the file says how) and its 96 spin loops (`spin_waits.py`, 02/12/2026). Only `main` changed: `sdk`, `subsdk0`, `subsdk1` and `rtld` are 1.8.0's |
 
 Coverage over MKW 1.0.0: `tools/cpu/lift_coverage.py`.

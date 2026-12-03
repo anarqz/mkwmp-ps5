@@ -24,7 +24,7 @@ for ps5/toolchain/link_title.sh, which links the title. The files that need SDL3
 Usage: uv run tools/build/build.py [--target linux|windows|ps5] [--gen DIR] [--exefs DIR] [--romfs DIR]
        [--jobs N] [--frame-pointers] [--dry-run]
 Heavy (all cores, several GB): our runs go through tools/run/job.sh. --gen defaults to the dump's version
-(recomp/versions.py: build/generated, build/generated-180).
+(recomp/versions.py: build/generated, build/generated-180, build/generated-190).
 """
 
 import argparse
@@ -77,13 +77,20 @@ def check_gen(gen: Path, exefs: Path) -> None:
     layout = gen / "layout.json"
     if not layout.is_file():
         sys.exit(f"{gen} has no layout.json: run `make generated EXEFS={exefs}` first"
-                 + (f" (1.8.0 writes {versions.gen_dir_for(v)})" if v.number != 100 else ""))
+                 + (f" ({v.name} writes {versions.gen_dir_for(v)})" if v.number != 100 else ""))
     gen_mods, exefs_mods = set(gen_modules(gen)), set(versions.modules(exefs))
     if gen_mods != exefs_mods:
         want = versions.gen_dir_for(v)
         sys.exit(f"{gen} has {', '.join(sorted(gen_mods))} but {exefs} is {v.name}"
                  f" ({', '.join(sorted(exefs_mods))}): run `make generated EXEFS={exefs}`"
                  + (f" (writes {want})" if gen != want else ""))
+    # (Kart World) 1.8.0 and 1.9.0 have the same modules, so the check above passes 1.8.0's C with a 1.9.0 exefs (and
+    # the reverse), which would bake the dump's RtGame.version into another version's code: another version's own
+    # generated dir is refused by name.
+    others = {versions.gen_dir_for(x).resolve(): x for x in versions.VERSIONS if x.number != v.number}
+    if gen.resolve() in others:
+        sys.exit(f"{gen} is {others[gen.resolve()].name}'s generated C but {exefs} is {v.name}: build with "
+                 f"--gen {versions.gen_dir_for(v)} (`uv run recomp/gen.py --exefs {exefs}` writes it)")
 
 
 def set_arch(arch: str) -> None:
@@ -320,7 +327,7 @@ def module_glue(gen: Path, exefs: Path, library: bool) -> str:
             "#define X(m, off, b, n) {m, off, (const uint8_t *)b, n},", "    RT_IMAGE_PATCHES(X)", "#undef X", "};",
             "#else", "#undef RT_IMAGE_PATCH_COUNT", "#define RT_IMAGE_PATCH_COUNT 0",
             "static const RtImagePatch *const image_patches = 0;", "#endif", "",
-            # RtGame.version: recomp/versions.py's number for the dump (100: 1.0.0, 180: 1.8.0)
+            # RtGame.version: recomp/versions.py's number for the dump (100: 1.0.0, 180: 1.8.0, 190: 1.9.0)
             "volatile int g_fnprof;", "uint8_t rt_patch_on[RT_MAX_PATCH_SETS];", "",
             "static const RtGame game = {RT_GAME_ABI, RT_GAME_ID, modules, sizeof modules / sizeof *modules,",
             "                            exefs_sha256, sizeof exefs_sha256 / sizeof *exefs_sha256, patch_sets,",
