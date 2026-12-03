@@ -185,6 +185,32 @@ def nup_conflicts(entries, our_name: str, our_size: int) -> list[str]:
     return out
 
 
+def same_size_nup(entries, our_size: int) -> str | None:
+    """The name of a .nup in the data folder with exactly our size (the same game under another name), else None. A
+    .nup is about 22 GB: two different dumps of one size are not a case to plan for."""
+    for name, size, is_dir in entries:
+        if not is_dir and name.lower().endswith(".nup") and size == our_size:
+            return name
+    return None
+
+
+def parse_list_lines(lines) -> list:
+    """[(name, size or None, is_dir)] from Unix-style LIST lines ("-rwxrwxrwx 1 0 0 23541004803 Dec 03 16:15 Mario Kart
+    World.nup"): eight fields, then the name, which may hold spaces. "." and ".." and lines of another shape are left
+    out."""
+    out = []
+    for line in lines:
+        parts = line.split(None, 8)
+        if len(parts) < 9 or not parts[0] or parts[0][0] not in "-dl":
+            continue
+        name = parts[8]
+        if name in (".", ".."):
+            continue
+        is_dir = parts[0][0] == "d"
+        out.append((name, None if is_dir or not parts[4].isdigit() else int(parts[4]), is_dir))
+    return out
+
+
 def fmt_size(n: float) -> str:
     for unit in ("bytes", "KB", "MB", "GB", "TB"):
         if n < 1024 or unit == "TB":
@@ -265,29 +291,31 @@ class Ps5Ftp:
         return True
 
     def listdir(self, path: str):
-        """[(name, size or None, is_dir)], or None when the folder does not exist. MLSD when the server has it, else
-        NLST and a look at each entry."""
+        """[(name, size or None, is_dir)], or None when the folder does not exist.
+
+        The listing is taken from inside the folder (CWD, then MLSD or LIST with no argument): the PS5's ftpsrv (v0.22)
+        ignores MLSD's path and lists the current folder, so "MLSD /data/homebrew/PPSA99180/mkwmp" answered with the
+        root's entries and the install missed the .nup there. It has no NLST (502). LIST is the fallback: Unix lines,
+        whose name (the 9th field on) may hold spaces ("Mario Kart World.nup")."""
         try:
-            return [(n, int(f["size"]) if "size" in f else None, f.get("type", "").lower() == "dir")
-                    for n, f in self.ftp.mlsd(path, facts=["type", "size"]) if n not in (".", "..")
-                    and f.get("type", "").lower() not in ("cdir", "pdir")]
-        except (ftplib.error_perm, ftplib.error_proto, AttributeError):
-            pass
-        if not self.isdir(path):
+            self.ftp.cwd(path)
+        except ftplib.error_perm:
             return None
         try:
-            names = self.ftp.nlst(path)
-        except ftplib.error_perm:       # some servers answer an empty folder with 550
-            return []
-        out = []
-        for n in names:
-            base = n.rstrip("/").rsplit("/", 1)[-1]
-            if base in (".", "..", ""):
-                continue
-            full = f"{path.rstrip('/')}/{base}"
-            is_dir = self.isdir(full)
-            out.append((base, None if is_dir else self.size(full), is_dir))
-        return out
+            try:
+                return [(n, int(f["size"]) if "size" in f else None, f.get("type", "").lower() == "dir")
+                        for n, f in self.ftp.mlsd(facts=["type", "size"]) if n not in (".", "..")
+                        and f.get("type", "").lower() not in ("cdir", "pdir")]
+            except (ftplib.error_perm, ftplib.error_proto, AttributeError):
+                pass
+            lines: list[str] = []
+            try:
+                self.ftp.retrlines("LIST", lines.append)
+            except ftplib.error_perm:       # some servers answer an empty folder with 550
+                return []
+            return parse_list_lines(lines)
+        finally:
+            self.ftp.cwd("/")
 
     def exists(self, path: str) -> bool:
         return self.size(path) is not None or self.isdir(path)
@@ -980,6 +1008,11 @@ class App:
                 files.append(("Package", str(PACKAGE), PKG_REMOTE, plan, off, st.st_size))
             if "nup" in jobs:
                 name, size = os.path.basename(nup), os.path.getsize(nup)
+                # a .nup already there with exactly this size is this game under another name (an earlier install
+                # named it "Mario Kart World.nup"): kept and used as it is, not moved aside and sent again (22 GB)
+                same = same_size_nup(ftp.listdir(DATA_DIR) or [], size)
+                if same:
+                    name = same
                 if not self.move_other_nups(ftp, name, size):
                     return
                 remote = f"{DATA_DIR}/{name}"

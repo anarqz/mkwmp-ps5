@@ -42,7 +42,7 @@ touch "$TMP/spirv/shaders.pack"
 cp "$REPO/ps5/mkwmp.ini.ps5" "$TMP/mkwmp.ini"
 sed -i 's/\r$//' "$TMP/mkwmp.ini"
 
-# UFS2 (the superblock ps5/builder/verify_clean_repo.py looks for: magic 0x19540119 at 65536 + 1372), read-only use:
+# UFS2 (the format ShadowMountPlus mounts an .ffpkg as; checked below), read-only use:
 # 15 % free room (with none, makefs sized the image too small for 46 000 small files and a large shaders.pack and failed
 # writing past its end), 32 KiB blocks
 mkdir -p "$(dirname "$OUT")"
@@ -52,12 +52,18 @@ IMG=${PKG_IMG:-/root/PPSA99180.ffpkg.tmp}
 rm -f "$IMG"
 makefs -t ffs -o version=2,bsize=32768,fsize=4096,optimization=space,minfree=0 -b 15% -f 10% "$IMG" "$TMP"
 mv "$IMG" "$OUT"
+# UFS2's superblock: this makefs writes it at 8192, PortWorld-PS5's builder at 65536; ShadowMountPlus mounts either
+# (this package ran on the console, 2026-12-03)
 python3 - "$OUT" <<'EOF'
 import struct, sys
 with open(sys.argv[1], "rb") as f:
-    f.seek(65536 + 1372)
-    magic = struct.unpack("<I", f.read(4))[0]
-print("UFS2 superblock:", "ok" if magic == 0x19540119 else f"WRONG ({magic:#x})")
+    found = []
+    for at in (8192, 65536):
+        f.seek(at + 1372)
+        if struct.unpack("<I", f.read(4))[0] == 0x19540119:
+            found.append(at)
+print("UFS2 superblock at", found[0] if found else "NONE: not a UFS2 image, something went wrong")
+sys.exit(0 if found else 1)
 EOF
 rm -rf "$TMP"
 ls -la "$OUT"

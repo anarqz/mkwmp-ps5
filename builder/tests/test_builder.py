@@ -46,9 +46,12 @@ class FakeFtp:
             raise ftplib.error_perm("550 no such file")
         return len(self.files[path])
 
+    cur = "/"
+
     def cwd(self, path):
         if path not in self.dirs:
             raise ftplib.error_perm("550 no such folder")
+        self.cur = path
 
     def mkd(self, path):
         self.dirs.add(path)
@@ -73,16 +76,20 @@ class FakeFtp:
                 names[d[len(pre):]] = {"type": "dir"}
         return names
 
-    def mlsd(self, path, facts=()):
+    def mlsd(self, path="", facts=()):
+        # as the PS5's ftpsrv v0.22: the path is ignored, the current folder is listed
         if not self.has_mlsd:
             raise ftplib.error_perm("500 unknown command")
-        if path not in self.dirs:
-            raise ftplib.error_perm("550")
         yield ".", {"type": "cdir"}
-        yield from self._children(path).items()
+        yield from self._children(self.cur).items()
 
-    def nlst(self, path):
-        return [f"{path}/{n}" for n in self._children(path)]
+    def retrlines(self, cmd, callback):
+        # LIST of the current folder in Unix form, as ftpsrv answers it (no NLST there: 502)
+        assert cmd == "LIST", cmd
+        callback("drwxrwxrwx 2 0 0 65536 Dec 03 17:42 .")
+        for name, f in self._children(self.cur).items():
+            kind = "d" if f["type"] == "dir" else "-"
+            callback(f"{kind}rwxrwxrwx 1 0 0 {f.get('size', 65536)} Dec 03 16:15 {name}")
 
     def transfercmd(self, cmd, rest=None):
         verb, path = cmd.split(" ", 1)
@@ -198,6 +205,35 @@ class Planning(unittest.TestCase):
         m.add(0, 0.0)
         m.add(10_000_000, 1.0)
         self.assertAlmostEqual(m.speed(), 10_000_000)
+
+
+class Ps5Listing(unittest.TestCase):
+    """The PS5's ftpsrv lists the current folder whatever MLSD's path says: the .nup in mkwmp/ must still be seen."""
+
+    def test_listdir_inside_the_folder(self):
+        data = "/data/homebrew/PPSA99180/mkwmp"
+        for mlsd in (True, False):
+            fake = FakeFtp(files={f"{data}/Mario Kart World.nup": b"x" * 7, "/data/homebrew/PPSA99180/eboot.bin": b"e"},
+                           dirs={"/data", "/data/homebrew", "/data/homebrew/PPSA99180", data, data + "/logs"}, mlsd=mlsd)
+            entries = b.Ps5Ftp(fake).listdir(data)
+            self.assertIn(("Mario Kart World.nup", 7, False), entries, mlsd)
+            self.assertIn(("logs", None, True), entries, mlsd)
+            self.assertEqual(fake.cur, "/", "the listing leaves the current folder at /")
+        self.assertIsNone(b.Ps5Ftp(FakeFtp()).listdir("/nowhere"))
+
+    def test_same_game_under_another_name(self):
+        entries = [("Mario Kart World.nup", 23541004803, False), ("old.nup", 23365053535, False), ("logs", None, True)]
+        self.assertEqual(b.same_size_nup(entries, 23541004803), "Mario Kart World.nup")
+        self.assertIsNone(b.same_size_nup(entries, 1))
+        # the one kept is not a conflict; the other .nup is
+        self.assertEqual(b.nup_conflicts(entries, "Mario Kart World.nup", 23541004803), ["old.nup"])
+
+    def test_parse_list_lines(self):
+        lines = ["drwxrwxrwx 2 0 0 65536 Dec 03 17:42 .", "drwxrwxrwx 2 0 0 65536 Dec 03 17:42 ..",
+                 "-rwxrwxrwx 1 0 0 23541004803 Dec 03 16:15 Mario Kart World.nup",
+                 "drwxrwxrwx 2 0 0 65536 Dec 03 16:36 backup-1.8.0", "total 12"]
+        self.assertEqual(b.parse_list_lines(lines),
+                         [("Mario Kart World.nup", 23541004803, False), ("backup-1.8.0", None, True)])
 
 
 class Ftp(unittest.TestCase):
