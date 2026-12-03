@@ -1,10 +1,10 @@
-// PW_LATENCY=1 (diagnosis, off by default): how long a controller reading takes to reach the screen. Per game frame:
+// MKWMP_LATENCY=1 (diagnosis, off by default): how long a controller reading takes to reach the screen. Per game frame:
 //   read   the game's first controller read since its last present (input_poll, the game thread: lat_input_read);
 //   call   its nvnQueuePresentTexture, and the pacer's display time for it (slot);
 //   flip   the host present (vkQueuePresentKHR) of the first picture with the frame's content (with frame generation
 //          the first made frame, a blend with the previous frame) and of the game's own picture;
 //   shown  when each of those reached the screen: vkWaitForPresentKHR on a thread of its own (VK_KHR_present_id and
-//          VK_KHR_present_wait, enabled only with PW_LATENCY); without them the line stops at the flips.
+//          VK_KHR_present_wait, enabled only with MKWMP_LATENCY); without them the line stops at the flips.
 // Every 5 s a "latency:" line gives the medians from the read. A press waits for the next read: on average half a
 // frame more (half the median read interval, the "press" column), as on the console. The game's own delay between
 // reading the controller and drawing the result (whether it draws this frame's state or the last) is not counted: it
@@ -49,13 +49,13 @@ static PlatMutex id_lock = PLAT_MUTEX_INIT;
 static PlatCond id_cv = PLAT_COND_INIT;
 
 int vk_lat_on(void) {
-    if (on < 0) on = cfg_get("PW_LATENCY") && atoi(cfg_get("PW_LATENCY")) > 0;
+    if (on < 0) on = cfg_get("MKWMP_LATENCY") && atoi(cfg_get("MKWMP_LATENCY")) > 0;
     return on;
 }
 
 static _Atomic uint64_t last_call;   // the game's last nvnQueuePresentTexture
 
-// PW_LATENCY with PW_PROBE's window (seqwatch.c): one line per event of the frame (the frame update, the acquire and
+// MKWMP_LATENCY with MKWMP_PROBE's window (seqwatch.c): one line per event of the frame (the frame update, the acquire and
 // its wait, the controller reads, the present) with its thread and time, to see which frame a read reaches.
 void lat_mark(const char *what) {
     if (vk_lat_on() && seqwatch_probe())
@@ -63,7 +63,7 @@ void lat_mark(const char *what) {
                (kern_now_ns() - atomic_load(&last_call)) / 1e6);
 }
 
-// Every controller read, with PW_PROBE's window (seqwatch.c): which thread reads and when in the frame, so a read is
+// Every controller read, with MKWMP_PROBE's window (seqwatch.c): which thread reads and when in the frame, so a read is
 // paired with the frame that uses it.
 void lat_input_read(void) {
     if (!vk_lat_on()) return;
@@ -238,5 +238,5 @@ void vk_lat_device(VkDevice device, int has_present_wait) {
     wait_fn = has_present_wait ? (PFN_vkWaitForPresentKHR)vkGetDeviceProcAddr(device, "vkWaitForPresentKHR") : NULL;
     waits = wait_fn != NULL;
     if (waits && !plat_thread_spawn(waiter_main, NULL, "vk present wait", 0)) waits = 0;
-    rt_log("latency: measured to the %s (PW_LATENCY)", waits ? "screen (present wait)" : "host present, no present wait");
+    rt_log("latency: measured to the %s (MKWMP_LATENCY)", waits ? "screen (present wait)" : "host present, no present wait");
 }

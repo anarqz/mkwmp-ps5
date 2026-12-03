@@ -47,7 +47,7 @@ typedef u128 __attribute__((aligned(1), may_alias)) u128u;
 #define VSF64(n) (*(saf64 *)&c->v[n])
 #define VHI64(n) (((sa64 *)&c->v[n])[1])
 #define LD128(a) (*(const u128u *)(uintptr_t)(a))
-#define ST128(a, v) ((void)(*(u128u *)(uintptr_t)(a) = (u128)(v)), WW_MARK(a, 16))   // (Port World) cpu.h
+#define ST128(a, v) ((void)(*(u128u *)(uintptr_t)(a) = (u128)(v)), WW_MARK(a, 16))   // (MKWMP) cpu.h
 #define SHUF __builtin_shufflevector
 #define CVT __builtin_convertvector
 

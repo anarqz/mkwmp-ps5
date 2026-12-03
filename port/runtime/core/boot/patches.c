@@ -26,7 +26,7 @@
 #define OUTPUT_SIZE 0xfd0   // patch page offset of the output size (recomp/patches-mkw.txt, set output)
 #define SHADOW_HOST 0xfc0   // patch page offset of host_shadow_rb (set shadow)
 #define SEED_HOST 0xfb0     // patch page offset of host_seed_tick (set seed)
-                            // 0xfa0: game.c host_frame_update (PW_FPS)
+                            // 0xfa0: game.c host_frame_update (MKWMP_FPS)
 #define SHADOW_POOL_HOST 0xf90   // patch page offset of host_shadow_pool (set shadow)
 #define CAMERA_FOV_HOST 0xf30    // race camera FOV before its caches and projection/frustum updates
 #define ASPECT_HOST 0xf80        // patch page offset of host_aspect (set aspect)
@@ -49,12 +49,12 @@
 #define GUEST_RANDOM_CTOR_LR rt_main_addr(rt_version()->random_ctor_lr)
 #define GUEST_RANDOM_CTOR2_LR rt_main_addr(rt_version()->random_ctor2_lr)
 
-// The shadow set: PW_SHADOW_SIZE (Graphics tab) in place of the cascaded shadow map size the game picks (3072 docked,
+// The shadow set: MKWMP_SHADOW_SIZE (Graphics tab) in place of the cascaded shadow map size the game picks (3072 docked,
 // 2048 handheld). Only a square buffer of 512 or more is resized: what the site's caller (main+0x22d45c) creates.
 static uint32_t shadow_size;
 // The second pool of the render-buffer allocator (shadow_second_pool): the bytes a map over 3072 grows, the bytes the
 // scene's targets grow over 1440 lines (1.8.0's 2160 layer makes them 3840x2160 and the game's pool runs out with the
-// console's map too: #255, s255c), and PW_RB_EXTRA_MIB more.
+// console's map too: #255, s255c), and MKWMP_RB_EXTRA_MIB more.
 static uint32_t rb_extra_mib, scene_lines;
 static uint64_t rb_obj;   // the render-buffer allocator (host_shadow_pool)
 static int rb_pool_done, rb_pool_ok;
@@ -93,7 +93,7 @@ static void host_shadow_rb(Cpu *c) {
         if (shadow_size <= 3072 || rb_pool_ok) {
             static int logs;   // the game creates it again on every course change (#51: 43 000 lines in one log)
             if (*w != shadow_size && logs++ < 4)
-                rt_log("patches: shadow map %ux%u instead of %ux%u (PW_SHADOW_SIZE)", shadow_size, shadow_size, *w, *h);
+                rt_log("patches: shadow map %ux%u instead of %ux%u (MKWMP_SHADOW_SIZE)", shadow_size, shadow_size, *w, *h);
             *w = *h = shadow_size;
         }
     }
@@ -134,7 +134,7 @@ static int shadow_second_pool(Cpu *c) {
     // the region holds the heap's header and the pool's alignment too
     uint64_t region_size = size + 0x200000, region = mem_runtime_alloc(region_size, "render-buffer pool");
     if (region) {
-        static const char text[] = "Port World render-buffer pool";
+        static const char text[] = "MKWMP render-buffer pool";
         uint64_t *name = mem_kernel_alloc(8 + sizeof text, 8);
         memcpy(name + 1, text, sizeof text);
         name[0] = (uint64_t)(uintptr_t)(name + 1);
@@ -148,13 +148,13 @@ static int shadow_second_pool(Cpu *c) {
         (*table)[1] = pool;
     }
     rt_log("patches: render-buffer allocator: %s second pool of %#llx bytes on the runtime's own heap %#llx (shadow map "
-           "%u, scene %u lines, PW_RB_EXTRA_MIB %u)", pool ? "a" : "no", (unsigned long long)size,
+           "%u, scene %u lines, MKWMP_RB_EXTRA_MIB %u)", pool ? "a" : "no", (unsigned long long)size,
            (unsigned long long)heap, shadow_size, scene_lines, rb_extra_mib);
     for (int i = 0; i < 4; i++) c->x[i] = a[i];
     return pool != 0;
 }
 
-// The seed set: PW_SEED (Hacks tab) in place of the clock the game seeds its random generator with (core/hacks/seed.c).
+// The seed set: MKWMP_SEED (Hacks tab) in place of the clock the game seeds its random generator with (core/hacks/seed.c).
 // Random::Random (main+0x922070 and 0x1558598) builds dozens of generators from several threads through one call site
 // (hk-s4a/c: the same sites, another course): those two are told apart by their creator, whose return address their
 // prologue saved at [sp+8] and [sp].
@@ -167,26 +167,26 @@ static void host_seed_tick(Cpu *c) {
 
 static void seed_set(const RtGame *g) {
     for (int i = 0; i < g->npatch_sets; i++)
-        if (!strcmp(g->patch_sets[i].name, "seed")) g->patch_on[i] = *cfg_value("PW_SEED") != 0;
+        if (!strcmp(g->patch_sets[i].name, "seed")) g->patch_on[i] = *cfg_value("MKWMP_SEED") != 0;
 }
 
 static void shadow_set(const RtGame *g) {
-    shadow_size = (uint32_t)atoi(cfg_value("PW_SHADOW_SIZE"));   // "console": 0
-    const char *extra = cfg_get("PW_RB_EXTRA_MIB"), *res = cfg_value("PW_RESOLUTION");
+    shadow_size = (uint32_t)atoi(cfg_value("MKWMP_SHADOW_SIZE"));   // "console": 0
+    const char *extra = cfg_get("MKWMP_RB_EXTRA_MIB"), *res = cfg_value("MKWMP_RESOLUTION");
     rb_extra_mib = extra ? (uint32_t)atoi(extra) : 0;
     scene_lines = strcmp(res, "original") ? (uint32_t)atoi(res) : 0;   // the targets' lines (romfs_res.c)
     for (int i = 0; i < g->npatch_sets; i++)
         if (!strcmp(g->patch_sets[i].name, "shadow")) g->patch_on[i] = shadow_size != 0 || second_pool_bytes() != 0;
 }
 
-// The aspect set: PW_ASPECT (Screen tab) wider than 16:9 shows more at the sides (Hor+): 21:9, 32:9, 48:9 or the window's
+// The aspect set: MKWMP_ASPECT (Screen tab) wider than 16:9 shows more at the sides (Hor+): 21:9, 32:9, 48:9 or the window's
 // own. Window also extends vertically below 16:9 (Vert+, set vertplus: the race FOV, version.c). Each camera's aspect
 // follows the output (host_aspect/output_size); the 2D layouts fit without stretching (host_ui_proj).
 static float aspect_out;     // the output's width / height; 0: 16:9, the set off
 static float aspect_scale;   // aspect_out / (16 / 9)
 
 static float aspect_of(void) {
-    const char *a = cfg_value("PW_ASPECT");
+    const char *a = cfg_value("MKWMP_ASPECT");
     int w = 16, h = 9;
     if (!strcmp(a, "window")) gfx_window_shape(&w, &h);
     else sscanf(a, "%d:%d", &w, &h);
@@ -336,7 +336,7 @@ static void host_ui_proj(Cpu *c) {
         float d = (tx > 0 ? 0.5f : -0.5f) * (1 - 1 / aspect_scale);
         for (int i = 0; i < 4; i++) m[i] += d * m[12 + i];
     }
-    if (seqwatch_probe())   // PW_PROBE: every 2D projection setup in its window (the split HUD's digits, uw18-uw20)
+    if (seqwatch_probe())   // MKWMP_PROBE: every 2D projection setup in its window (the split HUD's digits, uw18-uw20)
         rt_log("patches: probe ui2d frame %llu di %#llx x %g -> %g lr main+%#llx full %d tx %g moved %d",
                (unsigned long long)frame_step_ticks(), (unsigned long long)c->x[0], s[0], m[0],
                (unsigned long long)(c->x[30] - 0x7000000000ull), full, full == -1 ? 0 : tx, moved);
@@ -373,21 +373,21 @@ static void host_ui_rows2(Cpu *c) {
 // view-projection 20-23). The screen effects are draw group 7 of the group draw main+0x14df10 (its w3, kept in x27
 // and saved by main+0xd58f8's prologue at [x29 + 0x18]; the world's effects are groups 2 and 12): RtVersion
 // fx_group_lr is main+0xd58f8's return there, fx_group_frame/word where the group is saved and fx_screen_group the
-// group (wi425i-j). PW_FX_WIDE_LR=all
-// (diagnosis) widens every copy there; with PW_PROBE, each copy in the window logs its site, slot, group, return
+// group (wi425i-j). MKWMP_FX_WIDE_LR=all
+// (diagnosis) widens every copy there; with MKWMP_PROBE, each copy in the window logs its site, slot, group, return
 // addresses and GPU buffer.
 static int fx_wide_all = -1;
 
 static void host_fx_view(Cpu *c) {
     float *vp = (float *)(uintptr_t)c->x[0];
     memcpy(vp, (const void *)(uintptr_t)c->x[1], c->x[2]);
-    mem_host_wrote(c->x[0], c->x[2]);   // (Port World) the PS5's soft write watch
+    mem_host_wrote(c->x[0], c->x[2]);   // (MKWMP) the PS5's soft write watch
     if (aspect_scale <= 1) return;
     int all = __atomic_load_n(&fx_wide_all, __ATOMIC_ACQUIRE);
     if (all < 0) {
-        const char *e = cfg_get("PW_FX_WIDE_LR");
+        const char *e = cfg_get("MKWMP_FX_WIDE_LR");
         all = e && !strcmp(e, "all");
-        if (all) rt_log("patches: every effect view at 16:9 (PW_FX_WIDE_LR all)");
+        if (all) rt_log("patches: every effect view at 16:9 (MKWMP_FX_WIDE_LR all)");
         __atomic_store_n(&fx_wide_all, all, __ATOMIC_RELEASE);
     }
     // the copy's frame record (x29) holds its caller's (main+0xd58f8's) frame and return address; one up, the group
@@ -426,8 +426,8 @@ static void aspect_set(const RtGame *g) {
         rt_log("patches: tall Window needs regenerated game code with the vertplus FOV set; keeping 16:9");
         aspect_out = 0;
     }
-    if (!aspect_out && strcmp(cfg_value("PW_ASPECT"), "16:9") && !has_set(g, "aspect"))
-        rt_log("patches: PW_ASPECT %s has no effect on game version %s (no aspect set)", cfg_value("PW_ASPECT"),
+    if (!aspect_out && strcmp(cfg_value("MKWMP_ASPECT"), "16:9") && !has_set(g, "aspect"))
+        rt_log("patches: MKWMP_ASPECT %s has no effect on game version %s (no aspect set)", cfg_value("MKWMP_ASPECT"),
                rt_version()->display);
     aspect_scale = aspect_out / (16.0f / 9);
     gfx_aspect_set(aspect_out);
@@ -436,16 +436,16 @@ static void aspect_set(const RtGame *g) {
         if (!strcmp(g->patch_sets[i].name, "vertplus"))
             g->patch_on[i] = aspect_out > 0 && aspect_scale < 1;
     }
-    if (aspect_out) rt_log("patches: camera aspect %.3f, x%.3f over 16:9 (PW_ASPECT %s)", aspect_out, aspect_scale,
-                           cfg_value("PW_ASPECT"));
+    if (aspect_out) rt_log("patches: camera aspect %.3f, x%.3f over 16:9 (MKWMP_ASPECT %s)", aspect_out, aspect_scale,
+                           cfg_value("MKWMP_ASPECT"));
 }
 
-// The output set: with PW_RESOLUTION not original, that resolution's lines at 16:9 (720: 1280x720) in place of the
+// The output set: with MKWMP_RESOLUTION not original, that resolution's lines at 16:9 (720: 1280x720) in place of the
 // output the game fixes in code (1.0.0 2560x1440, 1.8.0 3840x2160: RtVersion.output_lines); with original, the lines
 // the picture gets in the window when fewer than that
 // (Adrià 08/11/2026: the present shrank 2560x1440 to a 1080-line window with its 2x2 bilinear blit, jagged edges,
-// nit-off; a smaller output goes through FSR instead). PW_OUTPUT_PATCH=0 keeps the game's at any resolution. With
-// PW_ASPECT set, the width is the lines times that aspect (1440 lines when nothing else sets them).
+// nit-off; a smaller output goes through FSR instead). MKWMP_OUTPUT_PATCH=0 keeps the game's at any resolution. With
+// MKWMP_ASPECT set, the width is the lines times that aspect (1440 lines when nothing else sets them).
 static void aspect_tall_target(uint32_t wh[2], int lines, float aspect, int native_w, int native_h) {
     // Keep horizontal resolution; add render rows rather than shrinking the image's width.
     wh[0] = (uint32_t)(lines * 16 / 9);
@@ -454,20 +454,20 @@ static void aspect_tall_target(uint32_t wh[2], int lines, float aspect, int nati
 }
 
 static void output_size(const RtGame *g) {
-    const char *res = cfg_value("PW_RESOLUTION"), *off = cfg_get("PW_OUTPUT_PATCH");
+    const char *res = cfg_value("MKWMP_RESOLUTION"), *off = cfg_get("MKWMP_OUTPUT_PATCH");
     int lines = strcmp(res, "original") ? atoi(res) : 0, native = rt_version()->output_lines;
     // 1.8.0 draws its last pass at the screen render's size (2560x1440 at original) whatever the output: an output
     // with fewer lines cuts the picture to its top-left corner (pr450-180b/d, vp 2560x1440 on a 1280x800 texture).
-    // Its output keeps at least those lines, 16:9; the present stretches the crop to PW_ASPECT (gfx_present.c).
+    // Its output keeps at least those lines, 16:9; the present stretches the crop to MKWMP_ASPECT (gfx_present.c).
     int at_screen = rt_version()->final_at_screen;
     if (!lines && !at_screen) {
         // the lines the picture gets in the window: fewer than the window's when it is narrower than the picture and
-        // the present letterboxes it (gfx_fit_rect, PW_PICTURE_FIT=keep). A 16:9 picture on the Steam Deck's
+        // the present letterboxes it (gfx_fit_rect, MKWMP_PICTURE_FIT=keep). A 16:9 picture on the Steam Deck's
         // 1280x800 gets 720, and an output of 800 lines (1422x800, 1.23 times the pixels) was shrunk to them.
         int w = 0, h = 0;
         if (gfx_window_shape(&w, &h)) {
             float a = aspect_out ? aspect_out : 16.0f / 9;
-            if (w > 0 && strcmp(cfg_value("PW_PICTURE_FIT"), "stretch") && w < h * a) h = (int)(w / a + 0.5f);
+            if (w > 0 && strcmp(cfg_value("MKWMP_PICTURE_FIT"), "stretch") && w < h * a) h = (int)(w / a + 0.5f);
             if (h >= 360 && h < native) lines = h;
         }
     }
@@ -488,8 +488,8 @@ static void output_size(const RtGame *g) {
         }
         memcpy((void *)(uintptr_t)(g->patch_page + OUTPUT_SIZE), wh, sizeof wh);
         g->patch_on[i] = 1;
-        rt_log("patches: game output %ux%u instead of %dx%d (PW_RESOLUTION %s, PW_ASPECT %s, window lines %d)",
-               wh[0], wh[1], native * 16 / 9, native, res, cfg_value("PW_ASPECT"), gfx_window_lines());
+        rt_log("patches: game output %ux%u instead of %dx%d (MKWMP_RESOLUTION %s, MKWMP_ASPECT %s, window lines %d)",
+               wh[0], wh[1], native * 16 / 9, native, res, cfg_value("MKWMP_ASPECT"), gfx_window_lines());
         return;
     }
 }
@@ -538,7 +538,7 @@ static void host_camera_event(Cpu *c) {
         for (int i = 0; i < CAMERA_SLOTS; i++) vt[i] = i == 0xd8 / 8 ? camera_absent_fn : camera_unavailable_fn;
         obj[0] = (uint64_t)(uintptr_t)vt;
         *(uint64_t *)(uintptr_t)at = (uint64_t)(uintptr_t)obj;
-        rt_log("patches: no camera: the camera service is a stand-in whose requests fail (PW_CAMERA_SKIP)");
+        rt_log("patches: no camera: the camera service is a stand-in whose requests fail (MKWMP_CAMERA_SKIP)");
     }
     rt_call(c, create, 3, ev, 0, 0);
 }

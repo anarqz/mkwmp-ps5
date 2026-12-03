@@ -23,7 +23,7 @@ folder has a README that names each file: read it before opening the code. The o
 - **No online services here.** Nothing that talks to or stands in for Nintendo's online services (NPLN, Gamesync,
   friends, matchmaking, leaderboards, Pia relays), redirects their hostnames or swaps the game's TLS roots, and no
   internet servers, relays or room systems: those belong in a separate project (e.g. MKWMP). Such pull requests are
-  closed. Local play and the game's LAN mode (`PW_LAN`, also over a VPN) stay, as do generic hooks for outside projects.
+  closed. Local play and the game's LAN mode (`MKWMP_LAN`, also over a VPN) stay, as do generic hooks for outside projects.
 - **Licenses.** Copy code only from MIT-compatible projects, citing source and commit in the code and in
   [docs/project/research.md](docs/project/research.md#sources). From GPL projects (eden-nx2, oboromi, Eglantine) and unlicensed ones,
   ideas only.
@@ -39,13 +39,13 @@ folder has a README that names each file: read it before opening the code. The o
   strings, vtables). Disassemble a single function only when that is not enough (`tools/analysis/bin/disasm.py`).
 - Check how other projects solved the same thing before inventing: the sources table in
   [docs/project/research.md](docs/project/research.md#sources) says what each one is good for.
-- `uv run tools/run/envs.py [REGEX]` lists every `PW_*` switch the runtime reads, with its comment.
+- `uv run tools/run/envs.py [REGEX]` lists every `MKWMP_*` switch the runtime reads, with its comment.
 
 ## Test without the game first
 
 A game run takes minutes; most changes can be checked in seconds:
 
-- **Back end** (replay, textures, memory, translator output): record a capture once with `PW_CAPTURE=1`, then
+- **Back end** (replay, textures, memory, translator output): record a capture once with `MKWMP_CAPTURE=1`, then
   `tools/test/replay.sh build/cap/<name>` replays it and compares each frame with the game's own image.
 - **Shader translator**: `uv run tools/shaders/translate.py` retranslates only what changed; a change to control flow
   (`sm86/translate/frontend/flow.py`, loops, branches) must pass `uv run tools/shaders/flow_check.py` before any GPU run, since a
@@ -57,7 +57,7 @@ A game run takes minutes; most changes can be checked in seconds:
 ## When you do run the game
 
 - Write down first what you expect to see and what each outcome would mean; one run per hypothesis is too many.
-- Performance: an A/B inside one run (`PW_AB=<seconds>` with the switch set to `ab`, then
+- Performance: an A/B inside one run (`MKWMP_AB=<seconds>` with the switch set to `ab`, then
   `uv run tools/run/ab.py build/run/NAME.log`). Two separate runs of the same build differ by up to 12 ms per frame.
 - Rendering: compare the final screen image with the console's (`tools/image/vsref.py`), not an intermediate pass.
 - Read a log with `uv run tools/run/summary.py build/run/NAME.log` before grepping it.

@@ -29,7 +29,7 @@ typedef struct VkCtx {
     VmaAllocator vma;
     VkSemaphore timeline;                   // one timeline semaphore; values are issued by vk_sync.c
     VkDebugUtilsMessengerEXT messenger;
-    volatile int32_t validation_errors;        // errors seen by the messenger (PW_VK_VALIDATION=1)
+    volatile int32_t validation_errors;        // errors seen by the messenger (MKWMP_VK_VALIDATION=1)
     int validation;                         // layer active
     PFN_vkSetDebugUtilsObjectNameEXT set_name;   // with the layer: names pipelines by program key in its messages
     int has_custom_border_color, has_eds, has_eds2, has_eds3, has_vertex_input_dynamic_state,
@@ -38,19 +38,19 @@ typedef struct VkCtx {
         has_unused_attachments,             // VK_EXT_dynamic_rendering_unused_attachments
         has_buffer_marker,                  // VK_AMD_buffer_marker: the GPU breadcrumbs (vk_crumbs.c)
         has_nv_checkpoints,                 // VK_NV_device_diagnostic_checkpoints: the same on NVIDIA
-        has_exec_stats,                     // VK_KHR_pipeline_executable_properties, with PW_SPEC_STATS=1 only
+        has_exec_stats,                     // VK_KHR_pipeline_executable_properties, with MKWMP_SPEC_STATS=1 only
         has_mesh,                           // VK_EXT_mesh_shader with taskShader and meshShader (MKW's 25 task/mesh)
         has_astc_ldr,                       // textureCompressionASTC_LDR (enabled when reported)
-        has_calibrated,                     // VK_KHR_calibrated_timestamps, with PW_TRACE_TL=1 only
+        has_calibrated,                     // VK_KHR_calibrated_timestamps, with MKWMP_TRACE_TL=1 only
         has_emh,                            // VK_EXT_external_memory_host: pools imported when a shadow does not fit
         has_placed,                         // VK_EXT_map_memory_placed with unmap-reserve: pools as driver memory
         has_colorspace,                     // VK_EXT_swapchain_colorspace (instance): HDR10 swapchains (gfx_hdr.c)
         has_hdr_metadata;                   // VK_EXT_hdr_metadata: the HDR10 swapchain's mastering metadata
                                             // mapped at their guest address (vk_memory.c placed_pool)
     // Feedback loops (maxwell.md 1.9, vk_exec_draw.c feedback_prepare): a draw samples a target of its open pass that
-    // an earlier draw of the pass wrote. PW_FEEDBACK=0: VK_FEEDBACK_OFF (sampled in GENERAL without a barrier, the
+    // an earlier draw of the pass wrote. MKWMP_FEEDBACK=0: VK_FEEDBACK_OFF (sampled in GENERAL without a barrier, the
     // old behaviour); VK_FEEDBACK_LAYOUT with VK_EXT_attachment_feedback_loop_layout and dynamicRenderingLocalRead
-    // (attachable images get feedback usage, a by-region barrier inside the pass); else (or PW_FEEDBACK=restart)
+    // (attachable images get feedback usage, a by-region barrier inside the pass); else (or MKWMP_FEEDBACK=restart)
     // VK_FEEDBACK_RESTART (the pass ends and restarts behind the full barrier).
     int feedback;                           // VK_FEEDBACK_*
     uint32_t min_imported_host_alignment;   // VK_EXT_external_memory_host
@@ -65,11 +65,11 @@ typedef struct {
     uint32_t sg_size;                  // requiredSubgroupSize on sg_pin_stages (32)
     VkShaderStageFlags sg_pin_stages;  // 0: no pin, stages run at the device's subgroupSize
     uint32_t cs_wide;                  // requiredSubgroupSize for game compute shaders without the pin (0: none)
-    int gpl;                           // VK_EXT_graphics_pipeline_library enabled with fast linking (PW_GPL=0: off)
+    int gpl;                           // VK_EXT_graphics_pipeline_library enabled with fast linking (MKWMP_GPL=0: off)
     VkDriverId driver_id;              // VkPhysicalDeviceDriverProperties.driverID
 } VkCaps;
 extern VkCaps vk_caps;
-void vk_caps_features(VkPhysicalDeviceFeatures *f);   // before vkCreateDevice (PW_VK_NO_FLOAT64 clears shaderFloat64)
+void vk_caps_features(VkPhysicalDeviceFeatures *f);   // before vkCreateDevice (MKWMP_VK_NO_FLOAT64 clears shaderFloat64)
 // Before vkCreateDevice, with the driver's graphics pipeline library feature and properties: sets vk_caps.gpl,
 // 1 = enable the extensions (VK_KHR_pipeline_library, VK_EXT_graphics_pipeline_library) and the feature.
 int vk_caps_gpl(const VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT *f,
@@ -104,16 +104,16 @@ void vk_fsr_release(void);   // before the device goes away
 VkImageView vk_hdr_ui_target(VkCommandBuffer cb, uint32_t w, uint32_t h);
 void vk_hdr_ui_compose(VkCommandBuffer cb, VkImageView dst_view, VkFormat fmt, uint32_t w, uint32_t h);
 void vk_hdr_ui_release(void);   // before the device goes away
-// Queues the oldest present vk_present_blit or vk_present_blit_ahead left waiting; its present id (PW_LATENCY with
+// Queues the oldest present vk_present_blit or vk_present_blit_ahead left waiting; its present id (MKWMP_LATENCY with
 // present wait), else 0.
 uint64_t vk_present_flip(void);
-// ---- PW_LATENCY (vk_latency.c): controller read to screen
+// ---- MKWMP_LATENCY (vk_latency.c): controller read to screen
 int vk_lat_on(void);
 uint64_t vk_lat_next_id(void);                                   // the next host present's id, 0 without present wait
 void vk_lat_flip(uint64_t slot, int first, int game, uint64_t id);   // a host present of the frame shown at slot
 void vk_lat_swapchain(int begin, VkSwapchainKHR sc);             // around vkCreateSwapchainKHR (it retires the old)
-void vk_pstate_init(VkPhysicalDevice phys);   // vk_pstate.c: an AMD GPU's clocks held (PW_GPU_CLOCKS), after the device
-void vk_pstate_frame(void);                   // each present: PW_GPU_CLOCKS=ab switches with the A/B blocks
+void vk_pstate_init(VkPhysicalDevice phys);   // vk_pstate.c: an AMD GPU's clocks held (MKWMP_GPU_CLOCKS), after the device
+void vk_pstate_frame(void);                   // each present: MKWMP_GPU_CLOCKS=ab switches with the A/B blocks
 void vk_lat_device(VkDevice device, int has_present_wait);                        // after the device: starts the present wait thread
 // vk_present_blit for frame generation: presents already waiting stay waiting, so the frames of one game frame are
 // all blitted at once and each vk_present_flip then queues the next at its time.
@@ -122,7 +122,7 @@ int vk_present_ahead_max(void);       // presents that may wait at once (the swa
 double vk_present_refresh_hz(void);   // the window's monitor, 0 unknown
 // ---- frame generation (vk_framegen.c), the present thread
 #define VK_FG_MAX 4   // frames shown per game frame at most
-int vk_fg_wanted(void);   // PW_FRAMEGEN is not off: the swapchain keeps spare images for it
+int vk_fg_wanted(void);   // MKWMP_FRAMEGEN is not off: the swapchain keeps spare images for it
 // One game frame: copies the crop rectangle {x, y, w, h} of src (GENERAL, all its writes submitted) into a picture of
 // its own and submits the frames made between the last game frame and it. out: what to show, in order (the made
 // frames, then the game's), each a GENERAL R8G8B8A8_UNORM image of *w x *h; *step: the time between two of them.
@@ -147,7 +147,7 @@ struct PlatThread *vk_sync_submit_thread(void);   // the thread "vk submit" once
 // Copy of the last presented swapchain image, for probes: on, the next presents read the image back into a host buffer
 // and wait for the GPU. *px stays valid until the next present; the format is the swapchain's. Returns 0 with no frame.
 // The rectangle {x, y, w, h} of a dw x dh swapchain image a cw x ch picture is presented in (gfx_present.c,
-// PW_PICTURE_FIT); the rest is black.
+// MKWMP_PICTURE_FIT); the rest is black.
 void gfx_fit_rect(int cw, int ch, int dw, int dh, int out[4]);
 void vk_present_capture(int on);
 int vk_present_captured(const uint8_t **px, int *w, int *h, VkFormat *fmt);
@@ -171,17 +171,17 @@ int  vk_pool_init(pool_t *p);              // CPU-visible: guest storage importe
 void vk_pool_fini(pool_t *p);              // drops images cut from the pool; waits for the GPU if it used the pool
 int  vk_pool_map_virtual(pool_t *v, int n, const void *requests);   // nvn_mapping_t[n], checked by the front end
 void vk_texture_register(int id, const tex_t *t, const view_t *v);  // texture descriptor slot (copied)
-// PW_REG_LATE (vk_tex_slots.c): the registration count, read at each submit, and the replay thread's limit while it
+// MKWMP_REG_LATE (vk_tex_slots.c): the registration count, read at each submit, and the replay thread's limit while it
 // records that submission (0 none); a lookup of a slot registered past it is logged
 uint32_t vk_texture_reg_serial(void);
 extern uint32_t vk_tex_reg_limit;
 void vk_sampler_register(int id, const samp_par *s);                // sampler descriptor slot (copied)
-extern float vk_trim_free_mib;   // PW_TRIM_GUARD (vk_tex_evict.c): the pressure check's free MiB around its trim, else -1
+extern float vk_trim_free_mib;   // MKWMP_TRIM_GUARD (vk_tex_evict.c): the pressure check's free MiB around its trim, else -1
 void vk_texture_trim_guard_stats(uint64_t *returns, uint32_t *floor, uint64_t *kept);
 uint64_t vk_tex_pool_free_bytes(void);   // vk_tex_image.c, P22b: free bytes inside the texture pool blocks
 int  vk_texture_trim(uint64_t bytes);      // out of memory: released and idle mirrored textures go (vk_staging)
 int  vk_texture_trim_ex(uint64_t bytes, int urgent);   // urgent=1: render targets / staging / buffers (allows >=2 sub eviction)
-void vk_texture_reap_overlapped(void);   // (phase 1) PW_TARGET_REAP: overlapped, idle render targets
+void vk_texture_reap_overlapped(void);   // (phase 1) MKWMP_TARGET_REAP: overlapped, idle render targets
 void vk_texture_reap_stats(uint64_t *n, uint64_t *bytes);
 void vk_texture_scene_clean(void);         // between races / at map load: drop previous course's idle textures and targets
 void vk_texture_oom_cool_clear(void);      // clear OOM cooldown table on between-races cleanup
@@ -214,17 +214,17 @@ enum { VK_MCLS_NONE, VK_MCLS_HOST_NOACC, VK_MCLS_HOST_UNC, VK_MCLS_HOST_CACHED, 
 enum { VK_MUSE_VB, VK_MUSE_IB, VK_MUSE_UBO, VK_MUSE_SSBO, VK_MUSE_IND, VK_MUSE_COPY_SRC, VK_MUSE_GPU_WRITE,
        VK_MUSE_CPU_READ, VK_MUSE_N };
 void vk_mem_count(int cls, int use, uint64_t bytes);
-// Dirty census (PW_DIRTY_CENSUS=1 with PW_TRACE=perf, vk_memory.c): the replay notes each imported pool it binds as a
+// Dirty census (MKWMP_DIRTY_CENSUS=1 with MKWMP_TRACE=perf, vk_memory.c): the replay notes each imported pool it binds as a
 // vertex, index, uniform, storage or indirect buffer; at the start of every submit the pages the CPU wrote in such
 // pools since the previous submit are counted from the shared page generations and logged as `mem: dirty` every 60
 // frames. Its own switch: its write-watch query per submit was 18 % of the replay's context switches (rt-o1) and
-// skewed every PW_TRACE=perf measurement. Off: VK_MEM_BOUND is one flag test at the call site.
+// skewed every MKWMP_TRACE=perf measurement. Off: VK_MEM_BOUND is one flag test at the call site.
 extern int vk_dirty_census;
 void vk_mem_bound_note(void *pool);
 #define VK_MEM_BOUND(sp) do { if (vk_dirty_census && (sp).pool) vk_mem_bound_note((sp).pool); } while (0)
 void vk_mem_dirty_submit(void);                   // vk_sync_submit, under its lock, before the replay
-// VRAM mirror of buffer-bound pools (vk_memory.c). vk_mirror_on: PW_MEMORY=mirror|verify, or the
-// device class is discrete and PW_MEMORY is unset or auto; set at device selection. The replay (submitting thread
+// VRAM mirror of buffer-bound pools (vk_memory.c). vk_mirror_on: MKWMP_MEMORY=mirror|verify, or the
+// device class is discrete and MKWMP_MEMORY is unset or auto; set at device selection. The replay (submitting thread
 // under vk_sync_submit's lock) calls:
 // - VK_MEM_USE at a vertex, index, uniform, storage or indirect binding of a span vk_mem_resolve returned: the pool's
 //   mirror is created on first use and sp.buffer becomes it (same offsets); a pool that stays imported keeps its buffer.
@@ -243,20 +243,20 @@ void vk_mem_pick(VkMemSpan *sp);
 void vk_mem_gpu_wrote(const VkMemSpan *sp, uint64_t size);
 // Uniform blocks as of the submit call (vk_usnap.c): vk_exec_record copies the uniform ranges a submission binds before
 // it records, ubo bindings take the copy (0: not copied, bind memory), GPU writes of the replay drop the copies they touch.
-void vk_usnap_take(const uint64_t *handles, int n);   // PW_USNAP_AT_SUBMIT (vk_usnap_take.c), on the submitting thread
+void vk_usnap_take(const uint64_t *handles, int n);   // MKWMP_USNAP_AT_SUBMIT (vk_usnap_take.c), on the submitting thread
 void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence);
-void vk_usnap_join(void);   // PW_USNAP_SPLIT: the whole snapshot of the submission in place (replay thread)
+void vk_usnap_join(void);   // MKWMP_USNAP_SPLIT: the whole snapshot of the submission in place (replay thread)
 void vk_usnap_end(uint64_t fence);
 int vk_usnap_find(uint64_t addr, uint64_t n, uint64_t align, VkDescriptorBufferInfo *out);
 void vk_usnap_drop(uint64_t addr, uint64_t n);   // the replay makes the GPU write [addr, addr+n) of guest memory
 uint64_t vk_usnap_gen(void);                      // changes whenever a binding may resolve differently
 const uint8_t *vk_usnap_peek(uint64_t addr, uint64_t n, uint64_t align);   // vk_usnap_find's host copy, uncounted
-extern int ubo_ptr_snap;   // PW_UBO_PTR_SNAP (vk_exec_ubuf.c): read by vk_usnap_begin, which keeps the host copy for it
+extern int ubo_ptr_snap;   // MKWMP_UBO_PTR_SNAP (vk_exec_ubuf.c): read by vk_usnap_begin, which keeps the host copy for it
 struct VkExec;
-void vk_ubo_watch(const struct VkExec *ex, int st);   // PW_UBO_WATCH (diag/vk_ubo_watch.c)
-void vk_cs_hash(struct VkExec *ex, uint64_t caller, uint64_t ind, int post);   // PW_CS_HASH (diag/vk_cs_hash.c)
+void vk_ubo_watch(const struct VkExec *ex, int st);   // MKWMP_UBO_WATCH (diag/vk_ubo_watch.c)
+void vk_cs_hash(struct VkExec *ex, uint64_t caller, uint64_t ind, int post);   // MKWMP_CS_HASH (diag/vk_cs_hash.c)
 extern int vk_usnap_host_wanted;   // set by a reader of vk_usnap_peek: the host copy is kept from the next submission
-// PW_REPLAY_PAR: a chunk that records before an earlier chunk's GPU write still binds the copy there. With a log set
+// MKWMP_REPLAY_PAR: a chunk that records before an earlier chunk's GPU write still binds the copy there. With a log set
 // on a thread, its snapshot hits are listed as region index (vk_usnap_regions of them) and replay position, so the join
 // finds the hits a drop at an earlier position (vk_usnap_drop_at) has made wrong and records those chunks again.
 typedef struct { int *hit, nhit, chit, *hpos, nhpos, chpos; } VkUsnapLog;
@@ -268,7 +268,7 @@ uint64_t vk_exec_op_pos(void);   // vk_exec.c: the replay position of the op thi
 int vk_spec_census_on(void);
 void vk_spec_observe(const GfxShader *s, const uint32_t *val, const uint8_t *known);
 void vk_spec_frame(uint64_t frame);               // at a present
-int vk_spec_mode(void);                           // PW_SPEC: 0 off, 1 on, 2 ab
+int vk_spec_mode(void);                           // MKWMP_SPEC: 0 off, 1 on, 2 ab
 typedef void (*VkSpecRead)(void *ctx, const uint32_t *idx, int n, uint32_t *val, uint8_t *known);
 const GfxShader *vk_spec_pick(const GfxShader *s, uint64_t frame, VkSpecRead read, void *ctx);
 void vk_usnap_shutdown(void);                     // vk_exec_draw_shutdown: frees the arenas
@@ -289,7 +289,7 @@ void vk_mem_shadow_capture(uint64_t sub);  // game thread, at submit sub: the CP
 int vk_mem_shadow_on(void);                // shadow mode (probes)
 // 1 when a GPU write recorded and not copied back yet may touch [addr, addr+size), or nothing tells (no shadow)
 int vk_mem_gpu_may_write(uint64_t addr, uint64_t size);
-// PW_SHADOW_LOST (vk_mem_lost.c): an indirect draw of `vs` reads its arguments at [addr, addr+size) of span.pool; one
+// MKWMP_SHADOW_LOST (vk_mem_lost.c): an indirect draw of `vs` reads its arguments at [addr, addr+size) of span.pool; one
 // line per present of what the shadow lost of the CPU's writes.
 void vk_mem_lost_watch(const void *pool, uint64_t addr, uint64_t size, uint32_t vs);
 void vk_mem_lost_log(uint64_t frame);
@@ -299,7 +299,7 @@ int vk_mem_mirror_probe(uint64_t addr);   // --probe-vkexec: the pool at addr ge
                                           // 1 when it has one
 void vk_mem_class_log(const VkPhysicalDeviceProperties *p, const VkPhysicalDeviceMemoryProperties *m);   // once
 void vk_mem_census(uint64_t frame);               // at each present: pool census and traffic, logged at frame 1800 and,
-                                                  // with PW_TRACE=perf, every 1800 frames
+                                                  // with MKWMP_TRACE=perf, every 1800 frames
 void vk_mem_replay_log(uint64_t frames);          // a capture replay's end: the mirror and shadow summaries over its frames
 // VRAM in use and its budget, summed over the DEVICE_LOCAL heaps. exact 1: VK_EXT_memory_budget (the whole process),
 // 0: this allocator's own allocations against the heap sizes. 0 when unknown.
@@ -309,19 +309,19 @@ void vram_log_now(void);                                  // the "mem: vram" rep
 // block of each memory type in use ahead of the render thread.
 const VmaDeviceMemoryCallbacks *vk_headroom_callbacks(void);
 void vk_headroom_start(void);
-void vk_tex_pool_start(void);   // PW_VK_TEX_POOL_MIN: texture memory made at start (vk_tex_image.c)
+void vk_tex_pool_start(void);   // MKWMP_VK_TEX_POOL_MIN: texture memory made at start (vk_tex_image.c)
 void vk_tex_pool_stop(void);    // after image destruction, before destroying the VMA allocator
 void vk_headroom_stop(void);   // before vmaDestroyAllocator
 int vk_mem_resolve(uint64_t addr, uint64_t size, VkMemSpan *out);   // 1 when all of [addr, addr+size) is backed
 int vk_mem_virt_phys(uint64_t addr, uint64_t *phys);   // virtual pool page at addr: 1 and the GPU address it maps to
 
 // Sparse textures as Vulkan sparse images (vk_sparse.c). create: 1 and *img for a sparse texture of a virtual pool
-// whose format has standard sparse blocks (PW_SPARSE_IMAGES=0 off); its tiles follow every MapVirtual (remap). order:
+// whose format has standard sparse blocks (MKWMP_SPARSE_IMAGES=0 off); its tiles follow every MapVirtual (remap). order:
 // queue lock held, before each graphics-queue submission: the changed bindings (binds), behind every earlier submission,
 // and the wait and signal of that submission on the sparse order timeline.
 int vk_sparse_clip_copies(VkImage img, const VkBufferImageCopy *in, int n, uint32_t bw, uint32_t bh, uint32_t bpb,
                           VkBufferImageCopy **out);   // vk_sparse.c: a sparse image's copies kept to its bound blocks
-void vk_texture_report(uint64_t addr);   // PW_CTL "tex ADDR": textures over addr (vk_texture.c)
+void vk_texture_report(uint64_t addr);   // MKWMP_CTL "tex ADDR": textures over addr (vk_texture.c)
 typedef struct { uint32_t first; VkImageAspectFlags aspect; VkDeviceSize zero_bytes; } VkSparseTail;
 int vk_sparse_create(const VkImageCreateInfo *ci, const nvn_texdesc *d, uint64_t addr, uint64_t size, VkImage *img,
                      VkSparseTail *tail);
@@ -352,7 +352,7 @@ void vk_mem_snap_stats(uint64_t *checks, uint64_t *calls, uint64_t *untracked); 
 // completes, or, with alloc non-NULL, until the caller's vmaDestroyBuffer after vk_upload_flush(1). The replay calls
 // vk_upload_flush(0) before each submission that may read uploaded images; queue order and the batch's closing
 // barrier make the uploads visible to it. Returns the batch sequence number; wait=1 blocks until it completed.
-// PW_FIX_ZERO (default 1): physical pools are zeroed once at creation and GPU-only images with memory of their own
+// MKWMP_FIX_ZERO (default 1): physical pools are zeroed once at creation and GPU-only images with memory of their own
 // are cleared when created; 0 leaves both as the driver hands them out.
 int vk_fix_zero(void);
 VkCommandBuffer vk_upload_begin(void);
@@ -366,7 +366,7 @@ void vk_mem_relieve(uint64_t bytes, const char *what);
 // vk_upload_begin plus vk_staging(size, buf, NULL) into *map, sending the open batch first when out of memory
 VkCommandBuffer vk_upload_begin_staging(VkDeviceSize size, VkBuffer *buf, void **map);
 uint64_t vk_upload_flush(int wait);
-void vk_upload_chunk_set(int k);                 // H-UPORD probe: the PW_REPLAY_PAR chunk being recorded, -1 none
+void vk_upload_chunk_set(int k);                 // H-UPORD probe: the MKWMP_REPLAY_PAR chunk being recorded, -1 none
 int vk_upload_open_max_chunk(uint32_t *calls);   // H-UPORD probe: highest chunk in the open upload batch, -1 none
 void vk_upload_flush_over(VkDeviceSize limit);   // sends the open batch once it holds that much staging or ASTC work
 void vk_upload_work(uint64_t texels);            // ASTC texels the open batch decodes (vk_upload_flush_over)
@@ -377,12 +377,12 @@ void vk_exec_image_gone(VkImage image);   // destroy_tex, texture lock held: the
 void vk_defer_buffer(VkBuffer buf, VmaAllocation alloc);
 void vk_defer_buffer_in(VmaAllocator vma, VkBuffer buf, VmaAllocation alloc);   // a buffer of another allocator
 void vk_defer_call(void (*fn)(void *), void *arg);   // fn(arg) when the upload batches recorded so far are done
-// ---- ASTC (vk_astc.c). PW_ASTC = auto | gpu | native | cpu | check; see vk_astc.c.
+// ---- ASTC (vk_astc.c). MKWMP_ASTC = auto | gpu | native | cpu | check; see vk_astc.c.
 enum { VK_ASTC_CPU, VK_ASTC_GPU, VK_ASTC_NATIVE, VK_ASTC_CHECK };
 int vk_astc_mode(void);                 // decided once per device (logged); VK_ASTC_CPU before vk_init
 int vk_astc_native(VkFormat astc_fmt);  // 1: images of this ASTC format are created as such and get the raw blocks
 int vk_astc_gpu(void);                  // 1: ASTC images decoded to RGBA8 by the compute decoder (vk_astc_record)
-int vk_astc_bc7(void);                  // 1: and encoded again as BC7 (PW_ASTC_BC7, default on): 1 byte a texel, not 4
+int vk_astc_bc7(void);                  // 1: and encoded again as BC7 (MKWMP_ASTC_BC7, default on): 1 byte a texel, not 4
 // One image region decoded from raw blocks: tight rows of 16-byte blocks at byte src of the source buffer (slices one
 // after the other), w x h texels and slices deep, written at offset of level / layer; lw x lh, that level's size (for
 // the BC7 copy's extent in whole blocks; 0: the region's own).
@@ -397,13 +397,13 @@ int vk_astc_record(VkCommandBuffer cb, VkBuffer src, VkDeviceSize src_size, cons
 void vk_astc_bc_readback(VkBuffer buf);        // the next vk_astc_record also copies its BC blocks into buf (host-visible)
 VkDeviceSize vk_astc_bc_readback_take(void);   // the bytes it copied there; clears the request
 uint32_t vk_astc_encoder_id(void);             // the decoder's and encoders' programs and tables as one number (vk_texpre.c)
-// PW_ASTC_TIME=1: GPU timestamps around each vk_astc_record's dispatches (logged per footprint and the largest one)
+// MKWMP_ASTC_TIME=1: GPU timestamps around each vk_astc_record's dispatches (logged per footprint and the largest one)
 void vk_astc_time_enable(int on);
 int vk_astc_time_get(uint32_t bw, uint32_t bh, uint64_t *texels, uint64_t *calls, double *us);   // totals so far
 void vk_astc_time_summary(void);        // logs the totals
 void vk_astc_release(void);             // vk_device.c, before the device goes: frees the decoder's objects
-// ---- precomputed BC7 of ASTC textures and the GPU encoder's blocks kept on disk (vk_texpre.c; PW_TEXPRE,
-// PW_TEXPRE_WRITEBACK, PW_TEXPRE_RECORD)
+// ---- precomputed BC7 of ASTC textures and the GPU encoder's blocks kept on disk (vk_texpre.c; MKWMP_TEXPRE,
+// MKWMP_TEXPRE_WRITEBACK, MKWMP_TEXPRE_RECORD)
 typedef struct { uint32_t w, h, slices, level, layer; } VkTexpreRegion;   // one region of an upload, in upload order
 int vk_texpre_on(void);
 uint64_t vk_texpre_hash(const void *p, uint64_t n);
@@ -419,7 +419,7 @@ uint64_t vk_texpre_ticket(void);         // a new ticket for the queued reads of
 int vk_texpre_failed(uint64_t ticket);   // make_fresh: 1 once when a queued read of that ticket failed
 void vk_texpre_shutdown(void);   // upload_shutdown: queued reads done, write-back writer finished
 void vk_texpre_reads_wait(void);   // vk_upload_flush: the queued reads are done
-typedef struct VkTexpreWb VkTexpreWb;   // PW_TEXPRE_WRITEBACK: the GPU-encoded blocks of one upload, in parts
+typedef struct VkTexpreWb VkTexpreWb;   // MKWMP_TEXPRE_WRITEBACK: the GPU-encoded blocks of one upload, in parts
 VkTexpreWb *vk_texpre_wb_begin(uint64_t h, int bc, uint64_t size);
 VkBuffer vk_texpre_wb_part(VkTexpreWb *w, uint64_t size);
 void vk_texpre_wb_got(VkTexpreWb *w, uint64_t bytes, int recorded);
@@ -428,10 +428,10 @@ void vk_mem_note_submit(uint64_t part_value);      // vk_sync.c: after each subm
 void vk_mem_recording(uint64_t fence);             // this thread records submission fence (0: done): what it destroys
                                                    // waits for the whole submission
 void vk_mem_defer_idle(int on);                    // around destroying what the submission being recorded does not use
-void vk_mem_defer_use(uint64_t use);               // around a deferred destruction: PW_GPU_GUARD's last part using it
+void vk_mem_defer_use(uint64_t use);               // around a deferred destruction: MKWMP_GPU_GUARD's last part using it
 uint64_t vk_mem_defer_fence(uint64_t fence);       // returns the previous value; around a deferred destruction: wait for that submission (0: off)
 void vk_mem_collect(void);                         // frees what has completed (synchronous; drains async queue)
-void vk_mem_collect_async(void);                   // V9 (PW_DEFER_THREAD): offloads completed image/view/buffer destroys
+void vk_mem_collect_async(void);                   // V9 (MKWMP_DEFER_THREAD): offloads completed image/view/buffer destroys
 // phys_host_chunks: physical pool chunks backed outside device-local memory (it was full); phys_failed_chunks: left empty.
 typedef struct {
     uint64_t imported_pools, physical_pools, virtual_pools, import_failures, upload_batches, phys_host_chunks,
@@ -489,7 +489,7 @@ void vk_crumb_end(VkCommandBuffer cb, int kind, uint32_t id);
 // A command outside passes and dispatches (clear, copy, blit, resolve, the present's scaling) as VK_CRUMB_OP: what, a
 // static string, and its w x h. End it with vk_crumb_end(cb, VK_CRUMB_OP, id).
 uint32_t vk_crumb_op(VkCommandBuffer cb, const char *what, uint32_t w, uint32_t h);
-// PW_GPU_CRUMBS_DRAW=1 (off by default: two marks per draw): each draw marked with its program keys (fs NULL for
+// MKWMP_GPU_CRUMBS_DRAW=1 (off by default: two marks per draw): each draw marked with its program keys (fs NULL for
 // none), so a loss names the program, not only the pass.
 void vk_crumb_draw(VkCommandBuffer cb, const uint8_t *vs, const uint8_t *fs, uint32_t count);
 void vk_crumb_draw_ind(uint64_t ind, uint64_t count, uint32_t max);   // that draw was indirect: its arguments' guest addresses
@@ -509,11 +509,11 @@ uint32_t vk_texture_slot_format(int id, uint64_t *addr);   // NVN format the gam
 void vk_texture_lock(void);
 void vk_texture_unlock(void);
 const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view);
-// (Port World) T13 PW_SLOT_PIN: set by vk_texture_by_id_locked on this thread when it answered with the image the slot
+// (MKWMP) T13 MKWMP_SLOT_PIN: set by vk_texture_by_id_locked on this thread when it answered with the image the slot
 // had at its first lookup in this submission instead of a newer registration; a caller that memoizes the answer
 // across submissions (vk_exec_bind.c TexMemo) must not keep it.
 extern _Thread_local int vk_tex_pin_hit;
-extern volatile uint32_t vk_tex_pin_epoch;   // submit epoch of the newest pinned answer (0 none): PW_REUSE stores none then
+extern volatile uint32_t vk_tex_pin_epoch;   // submit epoch of the newest pinned answer (0 none): MKWMP_REUSE stores none then
 VkSampler vk_sampler_by_id_locked(int id);
 // The slot's sampler with nearest filtering and no anisotropy: a depth texture read without a compare lands on one texel
 // on the Switch although the game binds a linear sampler. VK_NULL_HANDLE
@@ -571,10 +571,10 @@ void vk_texture_stats(uint64_t *images, uint64_t *uploads, uint64_t *reuploads);
 typedef struct {
     uint64_t live, released, own_live, own_released, bytes_live, bytes_released;
     uint64_t astc_bytes, target_bytes, big_bytes, astc_n, target_n, astc_rgba_bytes;
-    // (Port World, 23/11) the game's storage of live textures the GPU has its own copy of (mirrored, not GPU-written):
+    // (MKWMP, 23/11) the game's storage of live textures the GPU has its own copy of (mirrored, not GPU-written):
     // the bytes the CPU-side copy holds twice; astc: of them, ASTC storage
     uint64_t dup_n, dup_store_bytes, dup_astc_store_bytes;
-    // (Port World, phase 0b) live render targets: not looked up for 600 submissions; whose game storage another target
+    // (MKWMP, phase 0b) live render targets: not looked up for 600 submissions; whose game storage another target
     // written later overlaps (dead on the console: the same pool memory)
     uint64_t target_stale_n, target_stale_bytes, target_over_n, target_over_bytes;
     uint64_t target_old_bytes, target_dead_bytes;   // not looked up for 7,200 and for 36,000 submissions
@@ -611,8 +611,8 @@ uint64_t vk_sync_reserve(void);            // asynchronous replay: the value the
 int vk_sync_fence_wait(uint64_t value, uint64_t timeout_ns);   // 1 when done; 0 on timeout or a value never submitted
 uint64_t vk_sync_fence_done(void);         // highest done value
 uint64_t vk_sync_fence_queued(void);       // newest value with a part on the GPU queue
-uint64_t vk_mem_wb_need_take(uint64_t fence);   // PW_WB_ORDER: the earlier value whose write-back the part waits for
-// vk_timeline.c (PW_TRACE_TL=1, a measurement): each frame's submissions on one clock, a line every 600 frames.
+uint64_t vk_mem_wb_need_take(uint64_t fence);   // MKWMP_WB_ORDER: the earlier value whose write-back the part waits for
+// vk_timeline.c (MKWMP_TRACE_TL=1, a measurement): each frame's submissions on one clock, a line every 600 frames.
 int vk_tl_on(void);
 void vk_tl_sub(uint64_t f);                              // the game submitted value f (under the replay queue lock)
 void vk_tl_replay(uint64_t f, int end);                  // the replay began (end 0) or finished (1) recording f
@@ -643,11 +643,11 @@ int vk_exec_record(VkCommandBuffer cb, const uint64_t *handles, int n, uint64_t 
 // batch) without a signal, and returns a new begun one for the rest of the submission. The submission's timeline value
 // is signalled by its last part, whose signal covers every earlier part in submission order.
 VkCommandBuffer vk_sync_split(void);
-// The same, with nextra command buffers recorded on other threads (PW_REPLAY_PAR's chunks, begun and not ended)
+// The same, with nextra command buffers recorded on other threads (MKWMP_REPLAY_PAR's chunks, begun and not ended)
 // submitted right after the part, in order, before the next part; they are ended here.
 #define VK_SPLIT_EXTRA 64
 VkCommandBuffer vk_sync_split_with(const VkCommandBuffer *extra, int nextra);
-// PW_PASS_TIMING (vk_passtime.c): GPU timestamps around render passes, summed by pass size.
+// MKWMP_PASS_TIMING (vk_passtime.c): GPU timestamps around render passes, summed by pass size.
 int vk_pt_on(void);
 void vk_pt_mark(VkCommandBuffer cb, uint32_t key);   // outside a pass; key: w << 16 | h of the pass beginning, else 0
 void vk_pt_submit_begin(VkCommandBuffer cb);
@@ -655,24 +655,24 @@ void vk_pt_submit_end(VkCommandBuffer cb, uint64_t fence);
 void vk_pt_frame(uint64_t frame);                    // at a present: the log line every 600
 void vk_pt_flush(uint64_t frame, uint64_t frames);   // the line now, over that many frames (end of a replay)
 int vk_pt_enabled(void);                             // vk_pt_on's answer without starting it
-int vk_pt_draw_mode(void);                           // PW_PASS_TIMING=draw: marks per draw, summed by program pair
+int vk_pt_draw_mode(void);                           // MKWMP_PASS_TIMING=draw: marks per draw, summed by program pair
 void vk_pt_draw(VkCommandBuffer cb, const GfxShader *a, const GfxShader *b);   // before a draw or dispatch, any place
 // Runs fn(arg) on the completion thread once fence is done on the GPU (event writes, counter reports, sync state).
 // Callbacks run in the order they were added, after those of earlier values; a value already done runs at once there.
 void vk_completion_add(uint64_t fence, void (*fn)(void *), void *arg);
-// PW_REPLAY_PAR: while a list is set on a thread, its vk_completion_add calls go to the list instead, so the chunks
+// MKWMP_REPLAY_PAR: while a list is set on a thread, its vk_completion_add calls go to the list instead, so the chunks
 // recorded on several threads hand their callbacks to the queue in op order (the caller adds each entry afterwards).
 typedef struct { uint64_t fence; void (*fn)(void *); void *arg; } VkCompletionEnt;
 typedef struct { VkCompletionEnt *e; int n, cap; } VkCompletionList;
 void vk_completion_defer(VkCompletionList *l);   // NULL: add at once again
 // gfx_vulkan_backend (vk_backend.c): presents go to a present thread and run after the submissions made before them.
-void rdoc_init(void);                     // runtime/rdoc.c: PW_RDOC debug capture; before vkCreateInstance
+void rdoc_init(void);                     // runtime/rdoc.c: MKWMP_RDOC debug capture; before vkCreateInstance
 int rdoc_active(void);
 void rdoc_after_present(uint64_t frame);
 void vk_upload_lock(void);     // vk_mem_upload.c: the upload batch's lock (cmd_lock) alone, taken before sp_lock
 void vk_upload_unlock(void);
 void vk_present_drain(void);               // returns once every queued present was submitted to gfx_queue
-int vk_replay_async(void);                 // PW_REPLAY_ASYNC (default 1): submissions replay on the replay thread
+int vk_replay_async(void);                 // MKWMP_REPLAY_ASYNC (default 1): submissions replay on the replay thread
 void vk_program_release(const prog_t *p);  // GfxBackend.program_release: vk_pipeline.c; weak no-op in vk_backend.c
 void vk_backend_shutdown(void);            // presents, vk_sync_shutdown, vk_mem_shutdown, vk_shutdown in that order
 
@@ -736,7 +736,7 @@ typedef struct {
     const VkPipeBinding *bindings;
     uint32_t vs_inputs;                    // Locations the vertex shader reads
     // Independent layouts (vk_caps.gpl): set 0 holds the vertex stage's bindings, set 1 the fragment stage's; bindings
-    // are ordered by set. One of the two sets at most is a push set. n_sets 1: everything in set 0 (PW_GPL=0, compute).
+    // are ordered by set. One of the two sets at most is a push set. n_sets 1: everything in set 0 (MKWMP_GPL=0, compute).
     VkDescriptorSetLayout set_layout1;
     int push1;
     uint32_t n_sets;
@@ -751,17 +751,17 @@ typedef union { VkDescriptorImageInfo image; VkDescriptorBufferInfo buffer; VkBu
 // vk_pipeline_shutdown; thread-safe. After vk_pipeline_async_enable a missing pipeline is built by background workers
 // and this returns VK_NULL_HANDLE with *pending 1 until it is ready (the draw is skipped).
 // wait_ms > 0 waits up to that long for a pending pipeline first. Pipelines built in a run are recorded to
-// pipeline-keys.bin next to the pipeline cache and prebuilt at the next boot (PW_PIPE_PREBUILD=0: not).
+// pipeline-keys.bin next to the pipeline cache and prebuilt at the next boot (MKWMP_PIPE_PREBUILD=0: not).
 VkPipeline vk_pipeline_graphics_async(const VkPipeState *s, const VkPipeInfo **info, int *pending, uint32_t wait_ms);
 VkPipeline vk_pipeline_graphics_async_low(const VkPipeState *s, const VkPipeInfo **info, int *pending);   // no wait; a miss from the low queue
-// rt_boot calls it unless --shot is given; PW_PIPE_SYNC=1 makes it a no-op. Probes never call it.
+// rt_boot calls it unless --shot is given; MKWMP_PIPE_SYNC=1 makes it a no-op. Probes never call it.
 void vk_pipeline_async_enable(void);
 // Background pipeline work right now, read without the lock (for diagnostics): jobs queued or running, and workers
 // building (a library or a pipeline).
 void vk_pipeline_async_busy(unsigned *inflight, int *building);
 // Boot prewarm, before the guest runs (rt_boot): loads the shaders pipeline-keys.bin names, translating the ones not
 // cached under the current translator from their stored inputs, and builds every recorded pipeline, on all cores.
-// No-op without vk_pipeline_async_enable, with PW_PIPE_PREBUILD=0 or with PW_GPU=null. First the shader libraries of
+// No-op without vk_pipeline_async_enable, with MKWMP_PIPE_PREBUILD=0 or with MKWMP_GPU=null. First the shader libraries of
 // every program pair of the game copy (pipeline-pairs.bin, vk_pipe_pairs.c).
 void vk_pipeline_prewarm(void);
 VkPipeline vk_pipeline_compute(const GfxShader *cs, const VkPipeInfo **info);
@@ -789,11 +789,11 @@ VkPrimitiveTopology vk_pipeline_topology(int nvn_prim);   // quads -> triangle l
                                                           // rewrites those draws; polygon -> fan
 VkFormat vk_vertex_format(int nvn_format, int *type);     // attribute format (supported fallback), GFX_TYPE_* in *type
 PFN_vkCmdPushDescriptorSetKHR vk_pipeline_push_fn(void);  // after the first vk_pipeline_* call
-// Descriptor update templates (after the first vk_pipeline_* call): NULL when templates are off (PW_DESC_TEMPLATE=0,
+// Descriptor update templates (after the first vk_pipeline_* call): NULL when templates are off (MKWMP_DESC_TEMPLATE=0,
 // a device below Vulkan 1.1) or, for the push variant, vkCmdPushDescriptorSetWithTemplateKHR is missing.
 PFN_vkCmdPushDescriptorSetWithTemplateKHR vk_pipeline_push_tpl_fn(void);
 PFN_vkUpdateDescriptorSetWithTemplate vk_pipeline_update_tpl_fn(void);
-int vk_pipeline_draw_cache(void);   // PW_DRAW_CACHE (vk_pipeline.c)
+int vk_pipeline_draw_cache(void);   // MKWMP_DRAW_CACHE (vk_pipeline.c)
 typedef struct { uint64_t graphics, compute, failures, hits, layouts, push_layouts, dyn_over, async_built, pending_skips; } VkPipeStats;
 void vk_pipeline_stats(VkPipeStats *s);
 void vk_pipeline_save(void);               // writes the VkPipelineCache to pipeline-cache.bin next to mkw
@@ -801,7 +801,7 @@ void vk_pipeline_autosave(void);           // vk_pipeline_save at most every 20 
 void vk_pipeline_shutdown(void);           // waits for background builds, saves, destroys pipelines, layouts and the
                                            // cache; before vk_shutdown
 
-// vk_guard.c: PW_GPU_GUARD checks before submitting. vk_guard: -1 until read.
+// vk_guard.c: MKWMP_GPU_GUARD checks before submitting. vk_guard: -1 until read.
 extern int vk_guard;
 int vk_guard_on_slow(void);
 static inline int vk_guard_on(void) { int g = __atomic_load_n(&vk_guard, __ATOMIC_ACQUIRE); return g >= 0 ? g : vk_guard_on_slow(); }
@@ -812,13 +812,13 @@ void vk_guard_dead(const char *what, uint64_t handle, uint64_t lo, uint64_t use)
 void vk_guard_bound_pipe(VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipeline p);   // the rc_* wrappers
 void vk_guard_bound_sets(VkCommandBuffer cb, VkPipelineBindPoint bp, uint32_t first, uint32_t n, const VkDescriptorSet *s);
 void vk_guard_pushed(VkCommandBuffer cb, VkPipelineBindPoint bp, uint32_t set);
-void vk_diag_full_barrier(VkCommandBuffer cb);   // vk_guard.c, T8 PW_FULL_BARRIER: at each vkBeginCommandBuffer
+void vk_diag_full_barrier(VkCommandBuffer cb);   // vk_guard.c, T8 MKWMP_FULL_BARRIER: at each vkBeginCommandBuffer
 void vk_guard_cb_begin(VkCommandBuffer cb);                        // at vkBeginCommandBuffer: nothing bound
 void vk_guard_pipe_hit(VkCommandBuffer cb, int k, VkPipeline p);   // the replay skipped a bind: stops if cb differs
 void vk_guard_set_hit(VkCommandBuffer cb, VkPipelineBindPoint bp, uint32_t s, VkDescriptorSet set);   // set 0: a push
 void vk_guard_address(const char *what, uint64_t addr);   // stops on 0
 enum { GUARD_TEST_BIND = 1, GUARD_TEST_FREE };
-int vk_guard_test(void);                       // PW_GPU_GUARD_TEST: a hazard committed on purpose (vk_guard.c)
+int vk_guard_test(void);                       // MKWMP_GPU_GUARD_TEST: a hazard committed on purpose (vk_guard.c)
 void vk_guard_test_bind(VkCommandBuffer cb, int k);
 void vk_guard_test_free(uint64_t use);
 uint64_t vk_sync_part_next(void);      // the part value the next queue submission signals

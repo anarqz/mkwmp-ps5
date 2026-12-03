@@ -214,13 +214,13 @@ NVN_API(nvnTextureInitialize) {
     live_put(o);
     NVN_LOG("Texture %p %ux%ux%u lv%u fmt=%#x tgt=%d flags=%#x size=%#llx", (void *)o, o->d.width, o->d.height,
             o->d.depth, o->d.levels, o->d.format, o->d.target, o->d.flags, (unsigned long long)o->L.size);
-    // PW_TRACE_SHADOW_SIZE=1: the guest call chain that creates the cascaded shadow
+    // MKWMP_TRACE_SHADOW_SIZE=1: the guest call chain that creates the cascaded shadow
     // map (D16, 3 layers; 3072 docked, 2048 handheld), to find where the game picks its size.
-    if (o->d.format == 0x32 && o->d.depth == 3 && o->d.width >= 1024 && cfg_get("PW_TRACE_SHADOW_SIZE")) {
+    if (o->d.format == 0x32 && o->d.depth == 3 && o->d.width >= 1024 && cfg_get("MKWMP_TRACE_SHADOW_SIZE")) {
         rt_log("nvn: shadow map %ux%ux3 created, lr %#llx", o->d.width, o->d.height, (unsigned long long)c->x[30]);
         kern_backtrace(c);
     }
-    if ((o->d.flags & NVN_TEXTURE_FLAGS_SPARSE) && cfg_get("PW_SPARSE_TRACE"))   // tools/gpu/sparse_fit.py
+    if ((o->d.flags & NVN_TEXTURE_FLAGS_SPARSE) && cfg_get("MKWMP_SPARSE_TRACE"))   // tools/gpu/sparse_fit.py
         rt_log("sparse: tex %#llx %ux%ux%u lv%u fmt %#x tgt %d size %#llx layer %#llx tileH %u",
                (unsigned long long)(uintptr_t)o->mem, o->d.width, o->d.height, o->d.depth, o->d.levels, o->d.format,
                o->d.target, (unsigned long long)o->L.size, (unsigned long long)o->L.layer_size, o->L.tileH);
@@ -686,8 +686,8 @@ static void sleep_until(uint64_t deadline) {
 // and with acquires paced only by time the game wrote frame N+2's half while the GPU still drew frame N from it (a
 // dark tree for one frame; dumps lf6-lf9 and fe2, 06/11/2026). release[i]: the fence of the submits before the present
 // that replaced image i. The window object is the game's (its size is fixed): the fences live in a table of their own.
-// PW_ACQUIRE_GPU (default 1; "ab"): 0 paces by time only, as before.
-static struct { const win_t *w; uint64_t release[4], acquired[4]; int last; } relt[4];   // acquired: PW_LOW_LATENCY
+// MKWMP_ACQUIRE_GPU (default 1; "ab"): 0 paces by time only, as before.
+static struct { const win_t *w; uint64_t release[4], acquired[4]; int last; } relt[4];   // acquired: MKWMP_LOW_LATENCY
 static PlatMutex rel_lock = PLAT_MUTEX_INIT;
 static int acq_mode = -1;
 static uint64_t acq_n, acq_waits, acq_ns;
@@ -731,7 +731,7 @@ static uint64_t acquired_of(const win_t *w, int idx) {
 static void acquire_wait(const win_t *w, int idx) {
     if (acq_mode < 0) {
         acq_mode = rt_knob("ACQUIRE_GPU", "1");
-        rt_log("nvn: an acquired image waits for the GPU to finish the frame that replaced it %s (PW_ACQUIRE_GPU)",
+        rt_log("nvn: an acquired image waits for the GPU to finish the frame that replaced it %s (MKWMP_ACQUIRE_GPU)",
                acq_mode == 2 ? "in the B blocks" : acq_mode ? "on" : "off");
     }
     if (!RT_KNOB_ON(acq_mode)) return;
@@ -770,7 +770,7 @@ NVN_API(nvnWindowAcquireTexture) {
         perf_end(PERF_PACE, p0);
     }
     acquire_wait(o, idx);
-    // PW_LOW_LATENCY (core/boot/frame_jit.c): no earlier than the frame's measured work before its slot
+    // MKWMP_LOW_LATENCY (core/boot/frame_jit.c): no earlier than the frame's measured work before its slot
     uint64_t jit = frame_jit_start(o->pace ? o->pace + present_period(o) : 0);
     if (jit > kern_now_ns()) {
         uint64_t p0 = perf_begin();
@@ -801,12 +801,12 @@ NVN_API(nvnQueuePresentTexture) {
     o->presents++;
     turbo_poll();
     release_note(o, idx);
-    nvn_present_fence_note();   // PW_TRACE=perf: which frame each blocking SyncWait waits for
+    nvn_present_fence_note();   // MKWMP_TRACE=perf: which frame each blocking SyncWait waits for
     if (rt_trace & RT_TRACE_PERF) nvn_sync_wait_window();
     const tex_t *t = (const tex_t *)o->tex[idx];
     uint64_t period = present_period(o), now = kern_now_ns();
     uint64_t slot = now + pace(&o->pace, now, period);
-    lat_game_present(slot);   // PW_LATENCY, before the present thread can flip it
+    lat_game_present(slot);   // MKWMP_LATENCY, before the present thread can flip it
     frame_jit_present(slot, acquired_of(o, idx));
     gfx_backend()->present(t, o->crop, slot);
     o->ticket[idx] = o->presents;
@@ -814,5 +814,5 @@ NVN_API(nvnQueuePresentTexture) {
     frame_step_present(slot, o->interval);   // game.c: the game clock counts presents
     rt_frame_presented(t, o->presents);
     freeze_present();   // core/hacks/freeze.c: the game waits here while frozen
-    nvn2_write_watch_arm();   // PW_WRITE_WATCH diagnosis
+    nvn2_write_watch_arm();   // MKWMP_WRITE_WATCH diagnosis
 }

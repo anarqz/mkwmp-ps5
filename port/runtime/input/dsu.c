@@ -11,7 +11,7 @@
 // a u64 timestamp in microseconds, the accelerometer x, y, z in G, the gyro pitch, yaw, roll in deg/s (floats).
 //
 // One thread of its own: it opens the socket, sends the requests and keeps each slot's newest sample; input.c's motion
-// thread takes it with dsu_motion at its own 250 Hz. Never the game's thread. PW_DSU and PW_DSU_SERVER are live: the
+// thread takes it with dsu_motion at its own 250 Hz. Never the game's thread. MKWMP_DSU and MKWMP_DSU_SERVER are live: the
 // socket closes when it is turned off and reopens at another address when the server changes.
 #include <math.h>
 #include <stdint.h>
@@ -63,7 +63,7 @@ typedef struct {
 
 static PlatMutex lock = PLAT_MUTEX_INIT;
 static Slot slots[DSU_SLOTS];
-static volatile int32_t enabled;   // PW_DSU as the thread last read it
+static volatile int32_t enabled;   // MKWMP_DSU as the thread last read it
 
 static void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
 static void put32(uint8_t *p, uint32_t v) { put16(p, v), put16(p + 2, v >> 16); }
@@ -182,7 +182,7 @@ static void receive(const uint8_t *p, int n) {
     }
 }
 
-// PW_DSU_SERVER to an address: "host:port", "host" (port 26760), "[v6]:port" or a bare IPv6 address; 0 when it does
+// MKWMP_DSU_SERVER to an address: "host:port", "host" (port 26760), "[v6]:port" or a bare IPv6 address; 0 when it does
 // not resolve. IPv4 first when a name has both: DSU servers listen on 127.0.0.1, and "localhost" can resolve to ::1
 // first.
 static int resolve(const char *server, struct sockaddr_storage *out, int *len) {
@@ -216,7 +216,7 @@ static HostSock open_socket(const char *server) {
     struct sockaddr_storage addr;
     int len;
     if (!resolve(server, &addr, &len)) {
-        rt_log("dsu: cannot resolve the server \"%s\" (PW_DSU_SERVER, host:port)", server);
+        rt_log("dsu: cannot resolve the server \"%s\" (MKWMP_DSU_SERVER, host:port)", server);
         return HOST_BAD;
     }
     HostSock s = socket(addr.ss_family, SOCK_DGRAM, IPPROTO_UDP);
@@ -239,7 +239,7 @@ static HostSock open_socket(const char *server) {
         host_close(s);
         return HOST_BAD;
     }
-    rt_log("dsu: asking %s for motion (PW_DSU_SLOT %d is player 1's)", server, cfg_int("PW_DSU_SLOT"));
+    rt_log("dsu: asking %s for motion (MKWMP_DSU_SLOT %d is player 1's)", server, cfg_int("MKWMP_DSU_SLOT"));
     return s;
 }
 
@@ -263,8 +263,8 @@ static void dsu_main(void *arg) {
         unsigned v = cfg_version();
         if (v != seen) {
             seen = v;
-            on = cfg_bool("PW_DSU");
-            const char *want = cfg_value("PW_DSU_SERVER");
+            on = cfg_bool("MKWMP_DSU");
+            const char *want = cfg_value("MKWMP_DSU_SERVER");
             if (strcmp(want, server) && s != HOST_BAD) host_close(s), s = HOST_BAD;
             snprintf(server, sizeof server, "%s", want);
             enabled = on;

@@ -30,7 +30,7 @@ extern "C" const unsigned char *menu_look_font_data(void) { return roboto_ttf; }
 
 float menu_look_scale(uint32_t h) { return (h >= 720 ? h : 720) / 1080.0f; }
 
-// Port World's own look (18/11/2026: original, orange, in the spirit of a console menu but not a copy of
+// MKWMP's own look (18/11/2026: original, orange, in the spirit of a console menu but not a copy of
 // one nor recognisable as an earlier port's): deep slate panels, orange accents, pill tabs, round corners.
 void menu_look_style(ImGuiStyle &s) {
     ImGui::StyleColorsDark(&s);
@@ -39,7 +39,7 @@ void menu_look_style(ImGuiStyle &s) {
     s.WindowPadding = ImVec2(32, 22); s.FramePadding = ImVec2(16, 9); s.ItemSpacing = ImVec2(14, 12);
     s.WindowBorderSize = 1; s.ScrollbarSize = 14; s.ScrollbarRounding = 10; s.TabBarBorderSize = 0;
     ImVec4 *c = s.Colors;
-    const ImVec4 orange(PW_ORANGE_R, PW_ORANGE_G, PW_ORANGE_B, 1), orange_dim(0.55f, 0.27f, 0.08f, 1);
+    const ImVec4 orange(MKWMP_ORANGE_R, MKWMP_ORANGE_G, MKWMP_ORANGE_B, 1), orange_dim(0.55f, 0.27f, 0.08f, 1);
     c[ImGuiCol_WindowBg] = ImVec4(0.085f, 0.085f, 0.095f, 0.80f);   // see-through: the game shows behind
     c[ImGuiCol_Border] = ImVec4(1, 1, 1, 0.07f);
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);

@@ -633,7 +633,7 @@ int plat_open_folder(const char *path) {
     return 1;
 }
 
-// (Port World) as anarqz/mkw-recomp's win32_sys.c: the shell's "open", on a thread of its own
+// (MKWMP) as anarqz/mkw-recomp's win32_sys.c: the shell's "open", on a thread of its own
 int plat_open_url(const char *url) {
     if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
     int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, url, -1, NULL, 0);

@@ -1,4 +1,4 @@
-// (Port World) From anarqz/mkw-recomp (native-ui, 1e8bfb49), runtime/plugin/mod_settings.h: MIT, as the rest of mkw-recomp.
+// (MKWMP) From anarqz/mkw-recomp (native-ui, 1e8bfb49), runtime/plugin/mod_settings.h: MIT, as the rest of mkw-recomp.
 // A mod's settings, per player (mod_settings.c): the store behind MkwPluginApi.setting_get / setting_set and the
 // options page's widgets (MkwPage). <player folder>/mod-settings/<mod>.ini: outside the mod's folder, so updating or
 // importing the mod again keeps them; inside the player's, so each player has their own. Any thread.

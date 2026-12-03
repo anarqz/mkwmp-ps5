@@ -47,10 +47,79 @@ void catchReturnFromMain(int status) { title_exit(status); }   // the title's CR
 
 void plat_exit(int code) { title_exit(code); }
 
+// (MKWMP) The MKWMP package (ps5/package/make_ffpkg.sh): an image without the game, whose read-only files are put
+// into the writable data folder where the runtime reads them (pipeline-pairs.bin beside pipeline-keys.bin, the mod's
+// files in mods/<mod>/), each copied when missing or of another size: a new package brings its own.
+static int seed_file(const char *src, const char *dst) {
+    struct stat s, d;
+    if (stat(src, &s) || !S_ISREG(s.st_mode)) return 0;
+    if (!stat(dst, &d) && d.st_size == s.st_size) return 0;
+    FILE *in = fopen(src, "rb"), *out = in ? fopen(dst, "wb") : NULL;
+    char b[65536];
+    size_t n;
+    int ok = in && out;
+    while (ok && (n = fread(b, 1, sizeof b, in)) > 0) ok = fwrite(b, 1, n, out) == n;
+    if (out) ok = !fclose(out) && ok;
+    if (in) fclose(in);
+    if (!ok) unlink(dst);
+    return ok;
+}
+
+#include <dirent.h>
+static int seed_tree(const char *src, const char *dst) {   // files copied, folders made as needed
+    DIR *dir = opendir(src);
+    if (!dir) return 0;
+    mkdir(dst, 0755);
+    int n = 0;
+    for (struct dirent *e; (e = readdir(dir));) {
+        if (e->d_name[0] == '.') continue;
+        char s[512], d[512];
+        snprintf(s, sizeof s, "%s/%s", src, e->d_name);
+        snprintf(d, sizeof d, "%s/%s", dst, e->d_name);
+        struct stat st;
+        if (stat(s, &st)) continue;
+        n += S_ISDIR(st.st_mode) ? seed_tree(s, d) : seed_file(s, d);
+    }
+    closedir(dir);
+    return n;
+}
+
+// The game's .nup beside the data (the package does not carry it): the one there, whatever its name.
+static int nup_found(const char *name, void *ctx) {
+    char *out = ctx;
+    if (!out[0]) snprintf(out, 512, "%s", name);
+    return 0;
+}
+
+// (MKWMP) The data folder was called mkwps5, and its settings file portworld.ini, before the MKWMP rename: a folder
+// of that name with no mkwmp beside it is renamed in place (same drive: the .nup, saves and caches move with it),
+// once, and its portworld.ini with it.
+static void migrate_data_folder(void) {
+    static const char *const parents[] = {"/mnt/usb0", "/mnt/usb1", "/mnt/usb2", "/mnt/usb3", "/mnt/usb4", "/mnt/usb5",
+                                          "/mnt/usb6", "/mnt/usb7", "/mnt/ext0", "/mnt/ext1",
+                                          "/mnt/ext0/homebrew/PPSA99180", "/mnt/ext1/homebrew/PPSA99180",
+                                          "/data/homebrew/PPSA99180"};
+    for (size_t i = 0; i < sizeof parents / sizeof parents[0]; i++) {
+        char old_dir[96], new_dir[96], old_ini[128], new_ini[128];
+        snprintf(old_dir, sizeof old_dir, "%s/mkwps5", parents[i]);
+        snprintf(new_dir, sizeof new_dir, "%s/mkwmp", parents[i]);
+        if (plat_dir_exists(old_dir) && !plat_dir_exists(new_dir)) {
+            int r = rename(old_dir, new_dir) ? errno : 0;
+            rt_logf("ps5: data folder %s renamed to %s: %s\n", old_dir, new_dir, r ? strerror(r) : "done");
+        }
+        snprintf(old_ini, sizeof old_ini, "%s/portworld.ini", new_dir);
+        snprintf(new_ini, sizeof new_ini, "%s/mkwmp.ini", new_dir);
+        if (plat_file_exists(old_ini) && !plat_file_exists(new_ini)) {
+            int r = rename(old_ini, new_ini) ? errno : 0;
+            rt_logf("ps5: %s renamed to mkwmp.ini: %s\n", old_ini, r ? strerror(r) : "done");
+        }
+    }
+}
+
 // The title's data folder on a USB drive, never the console's internal SSD (CLAUDE.md, docs/PHASE4_DESIGN.md §4):
-// PW_PS5_ROOT, else the first of /mnt/usb<N>/mkwps5 (N 0-7), /mnt/ext<N>/mkwps5 (N 0-1), /app0/mkwps5 that exists
-// (/app0 only counts when the title folder itself sits on an external drive, as docs/PHASE5_TEST.md installs it). It becomes the game folder (PW_GAME_DIR:
-// exefs/, romfs/ or the .nup that portworld.ini names, profile/, logs/, portworld.ini, the pipeline cache and spirv/) and the working
+// MKWMP_PS5_ROOT, else the first of /mnt/usb<N>/mkwmp (N 0-7), /mnt/ext<N>/mkwmp (N 0-1), /app0/mkwmp that exists
+// (/app0 only counts when the title folder itself sits on an external drive, as docs/PHASE5_TEST.md installs it). It becomes the game folder (MKWMP_GAME_DIR:
+// exefs/, romfs/ or the .nup that mkwmp.ini names, profile/, logs/, mkwmp.ini, the pipeline cache and spirv/) and the working
 // directory, so the diagnostics' relative paths (build/, dump/) land on the drive too. Without one the title closes
 // having written nothing. Called first in main (core/boot/main.c), before any setting is read.
 void ps5_boot(void) {
@@ -59,57 +128,63 @@ void ps5_boot(void) {
     if (!getenv("RADV_PS5_SPARSE_ZEROFILL")) setenv("RADV_PS5_SPARSE_ZEROFILL", "1", 0);
     ps5_klog_capture_stderr("[mkw] ");   // standard error to the console's kernel log, readable over the network
     rt_logf("ps5: splash dismissed: %d\n", sceSystemServiceHideSplashScreen());
+    migrate_data_folder();
     static char root[64];
-    const char *e = getenv("PW_PS5_ROOT");
+    const char *e = getenv("MKWMP_PS5_ROOT");
     if (e && *e) snprintf(root, sizeof root, "%s", e);
     // USB drives, then the console's extended storage (exFAT/BFS drives at /mnt/ext<N>), then the title's own folder
     // (/app0) when ShadowMountPlus runs it from such a drive: a sandboxed title may not see /mnt at all.
     for (int n = 0; n < 11 && !root[0]; n++) {
         char probe[64];
-        if (n < 8) snprintf(probe, sizeof probe, "/mnt/usb%d/mkwps5", n);
-        else if (n < 10) snprintf(probe, sizeof probe, "/mnt/ext%d/mkwps5", n - 8);
-        else snprintf(probe, sizeof probe, "/app0/mkwps5");
+        if (n < 8) snprintf(probe, sizeof probe, "/mnt/usb%d/mkwmp", n);
+        else if (n < 10) snprintf(probe, sizeof probe, "/mnt/ext%d/mkwmp", n - 8);
+        else snprintf(probe, sizeof probe, "/app0/mkwmp");
         // the title folder by its real path before /app0: /app0 (the sandbox's mount of it) refuses chdir and mkdir of an
         // existing directory (console runs 1-7, 2026-11-18), the drive's own path is the same files without that mount
+        // (MKWMP) and the console's own /data/homebrew, where the owner's titles live (ShadowMountPlus scans it):
+        // the data of a folder install there carries on under the MKWMP package
         if (n == 10)
-            for (int x = 0; x < 2 && !root[0]; x++) {
+            for (int x = 0; x < 3 && !root[0]; x++) {
                 char real[64];
-                snprintf(real, sizeof real, "/mnt/ext%d/homebrew/PPSA99180/mkwps5", x);
+                if (x < 2) snprintf(real, sizeof real, "/mnt/ext%d/homebrew/PPSA99180/mkwmp", x);
+                else snprintf(real, sizeof real, "/data/homebrew/PPSA99180/mkwmp");
                 if (plat_dir_exists(real)) snprintf(root, sizeof root, "%s", real);
             }
         if (root[0]) break;
         if (plat_dir_exists(probe)) snprintf(root, sizeof root, "%s", probe);
     }
-    // (Port World, 30/11) the all-in-one .ffpkg brings the game and its data inside the image (/app0, read-only):
+    // (MKWMP, 30/11) the all-in-one .ffpkg brings the game and its data inside the image (/app0, read-only):
     // nothing to copy by hand, so the writable data folder (saves, logs, caches) may not exist yet. Make it beside
     // the titles on the extended storage, else on the first USB drive.
-    if (!root[0] && plat_file_exists("/app0/game.nup")) {
-        static const char *const homes[] = {"/mnt/ext1/homebrew", "/mnt/ext0/homebrew", "/mnt/usb0"};
-        for (int i = 0; i < 3 && !root[0]; i++) {
+    // (MKWMP) the MKWMP package carries no game.nup: its exefs/ says it is a package as well
+    int package = plat_file_exists("/app0/game.nup") || plat_file_exists("/app0/exefs/main.npdm");
+    if (!root[0] && package) {
+        static const char *const homes[] = {"/mnt/ext1/homebrew", "/mnt/ext0/homebrew", "/data/homebrew", "/mnt/usb0"};
+        for (int i = 0; i < 4 && !root[0]; i++) {
             if (!plat_dir_exists(homes[i])) continue;
             char t[64];
-            snprintf(t, sizeof t, i < 2 ? "%s/PPSA99180" : "%s", homes[i]);
+            snprintf(t, sizeof t, i < 3 ? "%s/PPSA99180" : "%s", homes[i]);
             mkdir(t, 0755);
-            snprintf(t + strlen(t), sizeof t - strlen(t), "/mkwps5");
+            snprintf(t + strlen(t), sizeof t - strlen(t), "/mkwmp");
             mkdir(t, 0755);
             if (plat_dir_exists(t)) snprintf(root, sizeof root, "%s", t);
         }
         if (root[0]) rt_logf("ps5: data folder made for the all-in-one package: %s\n", root);
     }
     if (!root[0] || !plat_dir_exists(root)) {
-        rt_logf("ps5: FATAL: no data folder: make a folder mkwps5 on a USB or extended-storage drive "
-                        "or in the title folder (or set PW_PS5_ROOT); nothing is written to the console\n");
+        rt_logf("ps5: FATAL: no data folder: make a folder mkwmp on a USB or extended-storage drive "
+                        "or in the title folder (or set MKWMP_PS5_ROOT); nothing is written to the console\n");
         title_exit(71);
     }
-    setenv("PW_PS5_ROOT", root, 1);
-    if (!getenv("PW_GAME_DIR")) setenv("PW_GAME_DIR", root, 1);
-    {   // (Port World, 30/11) what the all-in-one .ffpkg brings in the image is used from there: the game, its code and
+    setenv("MKWMP_PS5_ROOT", root, 1);
+    if (!getenv("MKWMP_GAME_DIR")) setenv("MKWMP_GAME_DIR", root, 1);
+    {   // (MKWMP, 30/11) what the all-in-one .ffpkg brings in the image is used from there: the game, its code and
         // its translated shaders. An image without them (the title folder of the tests) changes nothing. The settings
         // stay in the data folder (the menu writes them): the image's copy only seeds a missing one.
         static const struct { const char *var, *path, *probe; } img[] = {
-            {"PW_ROMFS", "/app0/game.nup", "/app0/game.nup"},
-            {"PW_EXEFS", "/app0/exefs", "/app0/exefs/main.npdm"},
-            {"PW_SPIRV", "/app0/spirv", NULL},   // loose files (or shaders.pack): the folder itself
+            {"MKWMP_ROMFS", "/app0/game.nup", "/app0/game.nup"},
+            {"MKWMP_EXEFS", "/app0/exefs", "/app0/exefs/main.npdm"},
+            {"MKWMP_SPIRV", "/app0/spirv", NULL},   // loose files (or shaders.pack): the folder itself
         };
         for (size_t i = 0; i < sizeof img / sizeof img[0]; i++)
             if (!getenv(img[i].var) && (img[i].probe ? plat_file_exists(img[i].probe) : plat_dir_exists(img[i].path))) {
@@ -117,8 +192,8 @@ void ps5_boot(void) {
                 rt_logf("ps5: %s from the package: %s\n", img[i].var, img[i].path);
             }
         char ini[96];
-        snprintf(ini, sizeof ini, "%s/portworld.ini", root);
-        FILE *src = plat_file_exists(ini) ? NULL : fopen("/app0/portworld.ini", "rb");
+        snprintf(ini, sizeof ini, "%s/mkwmp.ini", root);
+        FILE *src = plat_file_exists(ini) ? NULL : fopen("/app0/mkwmp.ini", "rb");
         if (src) {
             FILE *dst = fopen(ini, "wb");
             char b[4096];
@@ -126,7 +201,28 @@ void ps5_boot(void) {
             while (dst && (n = fread(b, 1, sizeof b, src)) > 0) fwrite(b, 1, n, dst);
             if (dst) fclose(dst);
             fclose(src);
-            rt_logf("ps5: portworld.ini seeded from the package: %s\n", dst ? "done" : "failed");
+            rt_logf("ps5: mkwmp.ini seeded from the package: %s\n", dst ? "done" : "failed");
+        }
+        if (package && !plat_file_exists("/app0/game.nup")) {
+            // (MKWMP) the MKWMP package: the game's .nup the player put in the data folder, whatever its name
+            // (it overrides mkwmp.ini's romfs), and the image's files read from the data folder
+            static char nup[512];
+            plat_file_list(root, ".nup", nup_found, nup);
+            if (nup[0] && !getenv("MKWMP_ROMFS")) {
+                static char path[640];
+                snprintf(path, sizeof path, "%s/%s", root, nup);
+                setenv("MKWMP_ROMFS", path, 1);
+                rt_logf("ps5: MKWMP_ROMFS from the data folder: %s\n", path);
+            } else if (!nup[0]) {
+                rt_logf("ps5: no .nup in %s: put the game's .nup there (the MKWMP package does not carry it)\n", root);
+            }
+            char d[128];
+            snprintf(d, sizeof d, "%s/pipeline-pairs.bin", root);
+            int pairs = seed_file("/app0/pipeline-pairs.bin", d);
+            snprintf(d, sizeof d, "%s/mods", root);
+            int mods = seed_tree("/app0/mods", d);
+            if (pairs || mods) rt_logf("ps5: from the package into %s: pipeline-pairs.bin %s, %d mod files\n", root,
+                                       pairs ? "copied" : "kept", mods);
         }
     }
     // the players' saves: profile/ beside the game data, never the build-time path baked into defaults.c (the fourth
@@ -134,7 +230,7 @@ void ps5_boot(void) {
     char prof[96];
     snprintf(prof, sizeof prof, "%s/profile", root);
     mkdir(prof, 0755);
-    if (!getenv("PW_PROFILE_DIR")) setenv("PW_PROFILE_DIR", prof, 1);
+    if (!getenv("MKWMP_PROFILE_DIR")) setenv("MKWMP_PROFILE_DIR", prof, 1);
     {   // what the sandbox answers, for the log (eighth console run: mkdir of an existing profile/ gave EPERM)
         char probe[112];
         struct stat st;
@@ -147,7 +243,7 @@ void ps5_boot(void) {
     }
     char fonts[96];   // the Switch's shared fonts (sdk/ov/ov_system.c): beside the game data on the drive
     snprintf(fonts, sizeof fonts, "%s/shared-fonts", root);
-    if (!getenv("PW_SHARED_FONTS")) setenv("PW_SHARED_FONTS", fonts, 1);
+    if (!getenv("MKWMP_SHARED_FONTS")) setenv("MKWMP_SHARED_FONTS", fonts, 1);
     if (chdir(root)) rt_logf("ps5: chdir %s failed (%d)\n", root, errno);
     rt_logf("ps5: data folder %s\n", root);
     ps5_log_start(root);   // heartbeat every second, the log fsynced every 200 ms, a UDP copy when log_udp names a Mac
@@ -157,9 +253,9 @@ void ps5_boot(void) {
 // libps5platform keeps each committed 64 KiB unit in a hash table of 24-byte entries that doubles (calloc) when 3/4
 // full; in the game that growth failed at 49,152 units (3,072 MiB committed, console runs 16-18, 2026-11-18): ENOMEM
 // with 6 GB of direct memory free and a 64 KiB allocate-and-map working. Growing it now, while the heap is young:
-// commit PW_PS5_PREGROW_MB (8192) in a scratch range, then give it all back; the table keeps its size.
+// commit MKWMP_PS5_PREGROW_MB (8192) in a scratch range, then give it all back; the table keeps its size.
 void ps5_vrange_pregrow(void) {
-    const char *e = getenv("PW_PS5_PREGROW_MB");
+    const char *e = getenv("MKWMP_PS5_PREGROW_MB");
     size_t mb = e ? (size_t)atol(e) : 0;   // off: the table was not the limit (console run 19)
     if (!mb) return;
     size_t n = mb << 20;
@@ -250,8 +346,8 @@ int plat_module_of(uintptr_t addr, char *name, size_t cap, uintptr_t *base) {   
     return 1;
 }
 
-int plat_stderr_path(char *out, size_t cap) {   // the log's file, when boot redirected stderr into one (PW_PS5_LOG)
-    const char *p = getenv("PW_PS5_LOG");
+int plat_stderr_path(char *out, size_t cap) {   // the log's file, when boot redirected stderr into one (MKWMP_PS5_LOG)
+    const char *p = getenv("MKWMP_PS5_LOG");
     return p && *p && snprintf(out, cap, "%s", p) < (int)cap;
 }
 
@@ -289,7 +385,7 @@ int plat_font_path(const char *lang, char *out, size_t cap) {
         if (strcmp(lang, fonts[i].lang)) continue;
         if (fonts[i].big) {   // only the menu's own language: the menu's setting, else the console's (ja-JP, zh-CN, zh-TW)
             const char *cfg_get(const char *name);
-            const char *ml = cfg_get("PW_MENU_LANG");
+            const char *ml = cfg_get("MKWMP_MENU_LANG");
             if (ml && *ml && strcmp(ml, "auto")) {
                 if (strcmp(ml, lang) && !(!strcmp(lang, "zh-Hans") && !strcmp(ml, "zh-CN")) &&
                     !(!strcmp(lang, "zh-Hant") && !strcmp(ml, "zh-TW")))
@@ -329,7 +425,7 @@ uint64_t plat_gpu_vram_mib(uint32_t vendor, uint32_t device, const uint8_t *luid
 }
 
 // Direct memory: the system's total and free (ps5_memory_query); ours, the platform heap's plus our committed ranges.
-// P26 (PW_PS5_STATS_S, default 30; 0 = every call, as before): libps5platform's heap and shared-memory statistics
+// P26 (MKWMP_PS5_STATS_S, default 30; 0 = every call, as before): libps5platform's heap and shared-memory statistics
 // (ps5_heap_stats, ps5_shm_live) walk its lists: 22 ms at the start of a session, 65 ms (92 at most) at 30 minutes
 // (p153), and the heartbeat (each second), the perf line (each 60 frames) and the overlay's sampler called them, besides
 // the mem watch. Their figures only go in logs, so they are taken at most that often, by one caller at a time; the others
@@ -342,11 +438,11 @@ static void stats_refresh(void) {
     static int64_t every_ns = -1;
     if (every_ns < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_STATS_S");
+        const char *e = cfg_get("MKWMP_PS5_STATS_S");
         every_ns = (int64_t)((e && *e ? atof(e) : 30.0) * 1e9);
         if (every_ns < 0) every_ns = 0;
     }
-    // PW_PS5_STATS_SYNC=ab (diagnosis): in the B blocks of PW_AB, taken at every call as before
+    // MKWMP_PS5_STATS_SYNC=ab (diagnosis): in the B blocks of MKWMP_AB, taken at every call as before
     static int sync_mode = -1;
     if (sync_mode < 0) {
         int rt_knob(const char *name, const char *def);
@@ -400,7 +496,7 @@ void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
     for (int i = 0; i < 2; i++) { ns[i] += d[i]; if (d[i] > mx[i]) mx[i] = d[i]; }   // one caller at a time (mem watch)
     if (++n % 64 == 0) {
         rt_logf("ps5: plat_mem_info %llu calls: heap+shm stats avg %.2f ms max %.2f ms, system query avg %.2f ms max %.2f "
-                "ms; now %u free ranges, largest %llu MiB; stats taken last in %.2f ms, longest %.2f ms (PW_PS5_STATS_S)\n",
+                "ms; now %u free ranges, largest %llu MiB; stats taken last in %.2f ms, longest %.2f ms (MKWMP_PS5_STATS_S)\n",
                 (unsigned long long)n, ns[0] / 64 / 1e6, mx[0] / 1e6, ns[1] / 64 / 1e6, mx[1] / 1e6, m.free_ranges,
                 (unsigned long long)(m.largest_bytes >> 20), g_stats_took[0] / 1e6, g_stats_took[2] / 1e6);
         ns[0] = ns[1] = mx[0] = mx[1] = 0;
@@ -416,7 +512,7 @@ void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
 int plat_clipboard_set(const char *utf8) { return (void)utf8, 0; }
 int plat_open_folder(const char *path) { return (void)path, 0; }
 
-// (Port World) an address in the console's browser, through the system service's launcher (libSceSystemService, as
+// (MKWMP) an address in the console's browser, through the system service's launcher (libSceSystemService, as
 // PS4 homebrew calls it). Weak: with a payload SDK that has no stub the title still links, and the call answers 0 (the
 // caller shows the address instead). A mod's sign-in on 127.0.0.1 (Nextendo's) then reaches the title itself.
 // TODO(console): confirm it opens the browser, and that the title keeps running behind it.

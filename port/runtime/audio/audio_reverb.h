@@ -1,6 +1,6 @@
 // Copyright (c) 2026 MacNativeGames contributors; Copyright (c) Ryujinx Team and Contributors. MIT License.
-#ifndef PW_AUDIO_REVERB_H
-#define PW_AUDIO_REVERB_H
+#ifndef MKWMP_AUDIO_REVERB_H
+#define MKWMP_AUDIO_REVERB_H
 #include <stdint.h>
 typedef struct {
     uint8_t input[6], output[6]; uint16_t channel_max, channels;

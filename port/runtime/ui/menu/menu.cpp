@@ -35,12 +35,12 @@ extern "C" {
 #include "sysinfo.h"
 #include "ui/menu/menu.h"
 
-// Port World's own version, shown in the menu (the release numbering; the git tag goes to the log)
-#define PORTWORLD_VERSION "0.78"   // the release's (29/11: 0.78, beta); raise it with each published version
+// MKWMP's own version, shown in the menu (the release numbering; the git tag goes to the log)
+#define MKWMP_PS5_VERSION "1.0.0"   // MKWMP-PS5's release (1.0.0: the MKWMP rename, 1.9.0); raise it with each published version
 #include "ui_text.h"
 #include "boot_progress.h"   // the boot screen (boot_frame)
 #include "plugin/plugin.h"
-#include "ui/overlay/overlay.h"   // (Port World) the native UI's overlay (anarqz/mkw-recomp's native-ui)
+#include "ui/overlay/overlay.h"   // (MKWMP) the native UI's overlay (anarqz/mkw-recomp's native-ui)
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void vk_queue_lock(void);
@@ -227,7 +227,7 @@ static int vk_up(const MenuTarget *t) {
 // Made again when the window height changes; the old texture goes after the queue is idle (CreateFontsTexture).
 static int fonts_up(float scale) {
     menu_look_fonts(scale);
-    overlay_fonts(scale);   // (Port World) ui/overlay: the native overlay's fonts into the same atlas
+    overlay_fonts(scale);   // (MKWMP) ui/overlay: the native overlay's fonts into the same atlas
     vk_queue_lock();   // the upload submits on the queue and waits for it
     int ok = ImGui_ImplVulkan_CreateFontsTexture();
     vk_queue_unlock();
@@ -243,33 +243,33 @@ extern "C" void menu_vk_release(void) {
 }
 
 // ---- test hooks
-// PW_MENU_TEST=<frame>[:<frames per page>]: at that presented frame the menu opens on its first tab; each tab stays
-// <frames per page> frames (default 30) and its last frame's swapchain image goes to PW_MENU_TEST_DIR (default: the
+// MKWMP_MENU_TEST=<frame>[:<frames per page>]: at that presented frame the menu opens on its first tab; each tab stays
+// <frames per page> frames (default 30) and its last frame's swapchain image goes to MKWMP_MENU_TEST_DIR (default: the
 // working directory) as menu-test-<frame>-<page>.png; after the last tab the menu closes.
-// PW_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (PW_ prefix
-// optional) at that presented frame; changes live settings with no input, menu open or not. portworld.ini is written only by
+// MKWMP_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (MKWMP_ prefix
+// optional) at that presented frame; changes live settings with no input, menu open or not. mkwmp.ini is written only by
 // the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note).
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
     int parsed;
-    uint64_t at;          // PW_MENU_TEST frame; 0 none
+    uint64_t at;          // MKWMP_MENU_TEST frame; 0 none
     uint64_t per_page;
     uint64_t opened;      // the frame the hook opened the menu; 0 not yet
     int page;             // the tab being shot; -1 none
     TestSet sets[TEST_SETS];
-    int n_sets, next_set; // PW_MENU_TEST_SET, in frame order
+    int n_sets, next_set; // MKWMP_MENU_TEST_SET, in frame order
 } g_test = {0, 0, 0, 0, -1, {}, 0, 0};
 
 static void test_parse(void) {
     g_test.parsed = 1;
-    if (const char *e = cfg_get("PW_MENU_TEST")) {
+    if (const char *e = cfg_get("MKWMP_MENU_TEST")) {
         long long at = atoll(e), per = 0;
         if (const char *c = strchr(e, ':')) per = atoll(c + 1);
         g_test.at = at > 0 ? (uint64_t)at : 0;
         g_test.per_page = per > 0 ? (uint64_t)per : TEST_PAGE_FRAMES;
     }
-    const char *s = cfg_get("PW_MENU_TEST_SET");
+    const char *s = cfg_get("MKWMP_MENU_TEST_SET");
     while (s && *s) {   // groups "<frame>:<key>=<value>,..." separated by ';'
         char *end;
         unsigned long long f = strtoull(s, &end, 10);
@@ -282,7 +282,7 @@ static void test_parse(void) {
                 TestSet &t = g_test.sets[g_test.n_sets++];
                 t.frame = f;
                 int kn = (int)(eq - s), vn = (int)(s + n - eq - 1);
-                snprintf(t.key, sizeof t.key, "%s%.*s", strncmp(s, "PW_", 3) ? "PW_" : "", kn, s);
+                snprintf(t.key, sizeof t.key, "%s%.*s", strncmp(s, "MKWMP_", 6) ? "MKWMP_" : "", kn, s);
                 snprintf(t.value, sizeof t.value, "%.*s", vn, eq + 1);
             }
             s += n;
@@ -300,7 +300,7 @@ static void test_apply_sets(uint64_t frame) {
     for (; g_test.next_set < g_test.n_sets && g_test.sets[g_test.next_set].frame <= frame; g_test.next_set++) {
         const TestSet &t = g_test.sets[g_test.next_set];
         rt_log("menu: test hook: frame %llu: %s=%s", (unsigned long long)frame, t.key, t.value);
-        if (!strcmp(t.key, "PW_SAVE")) rt_log("menu: test hook: cfg_save %s", cfg_save() ? "wrote" : "failed");
+        if (!strcmp(t.key, "MKWMP_SAVE")) rt_log("menu: test hook: cfg_save %s", cfg_save() ? "wrote" : "failed");
         else cfg_set(t.key, t.value);
     }
 }
@@ -317,7 +317,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
     ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings);
-    // the header, as a console's system settings: an orange gear, "Port World · <title>", the version on the right, a
+    // the header, as a console's system settings: an orange gear, "MKWMP · <title>", the version on the right, a
     // line under it (the maintainer's example, 18/11/2026)
     {
         ImDrawList *wd = ImGui::GetWindowDrawList();
@@ -333,11 +333,11 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         wd->AddCircle(ctr, rr * 0.78f, og, 24, 3.0f * scale);
         ImGui::Dummy(ImVec2(rr * 2 + 14 * scale, fh));
         ImGui::SameLine(0, 0);
-        ImGui::Text("MKWMP  \xc2\xb7  %s", menu_text(UI_MENU_TITLE));   // (Kart World) the title is MKWMP
+        ImGui::Text("MKWMP  \xc2\xb7  %s", menu_text(UI_MENU_TITLE));   // (MKWMP) the title is MKWMP
     }
     // the program's version alone, right-aligned on the title line (18/11/2026); the build's full tag and the
     // game update stay in the log, where a bug report reads them
-    const char *version = "v" PORTWORLD_VERSION;
+    const char *version = "v" MKWMP_PS5_VERSION;
     ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - ImGui::CalcTextSize(version).x);
     ImGui::TextDisabled("%s", version);
     {   // the line under the header, the whole width of the panel
@@ -368,8 +368,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT);
     float bw = fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x) + st.FramePadding.x * 4;
     ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - st.WindowPadding.x - bw * 2 - st.ItemSpacing.x, y));
-    // "Continue" the main button, in Port World's orange with dark text; "Quit game" the quiet one
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(PW_ORANGE_R, PW_ORANGE_G, PW_ORANGE_B, 1));
+    // "Continue" the main button, in MKWMP's orange with dark text; "Quit game" the quiet one
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(MKWMP_ORANGE_R, MKWMP_ORANGE_G, MKWMP_ORANGE_B, 1));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 0.60f, 0.28f, 1));
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.08f, 0.06f, 0.05f, 1));
     // the two buttons take no ImGui cursor: the column's cursor reaches them below the last category (settings_tabs.cpp)
@@ -395,16 +395,16 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::End();
 }
 
-static int g_save_pending;   // a changed setting still waits for its write to portworld.ini (opt_save_tick)
+static int g_save_pending;   // a changed setting still waits for its write to mkwmp.ini (opt_save_tick)
 
-// ---- the performance overlay (PW_PERF_OVERLAY), in the top right corner. "fps": the frame rate over the presents of
-// the last half second; with frame generation on (PW_FRAMEGEN), the game's frames and the presents, "60/240 fps" as
+// ---- the performance overlay (MKWMP_PERF_OVERLAY), in the top right corner. "fps": the frame rate over the presents of
+// the last half second; with frame generation on (MKWMP_FRAMEGEN), the game's frames and the presents, "60/240 fps" as
 // Lossless Scaling shows them. "full": a panel of perfmon.c's numbers, in the style of other
 // recompilations' overlays: the machine's load and temperatures, the frame rate and frame times with a graph, the render thread's waits.
 // Off, it costs a cfg_version load per present.
 static unsigned g_perf_ver = ~0u;
 static int g_perf_mode;                  // 0 off, 1 fps, 2 full
-static std::atomic<int> g_perf_save;     // F10 changed the mode: portworld.ini is written on the present thread
+static std::atomic<int> g_perf_save;     // F10 changed the mode: mkwmp.ini is written on the present thread
 static uint64_t g_perf_last_ns, g_perf_win_ns, g_perf_max_ns;
 static int g_perf_frames, g_perf_game;   // presents and game frames in the window
 static uint64_t g_perf_last_frame;
@@ -415,7 +415,7 @@ static int perf_mode_of(const char *s) { return !strcmp(s, "full") ? 2 : !strcmp
 
 extern "C" void menu_perf_cycle(void) {
     static const char *const modes[] = {"off", "fps", "full"};
-    cfg_set("PW_PERF_OVERLAY", modes[(perf_mode_of(cfg_value("PW_PERF_OVERLAY")) + 1) % 3]);
+    cfg_set("MKWMP_PERF_OVERLAY", modes[(perf_mode_of(cfg_value("MKWMP_PERF_OVERLAY")) + 1) % 3]);
     g_perf_save.store(1);
 }
 
@@ -448,7 +448,7 @@ static void perf_gpu_once(const MenuTarget *t) {
 static void perf_tick(uint64_t now, uint64_t frame, const MenuTarget *t) {
     if (cfg_version() != g_perf_ver) {
         g_perf_ver = cfg_version();
-        int m = perf_mode_of(cfg_value("PW_PERF_OVERLAY"));
+        int m = perf_mode_of(cfg_value("MKWMP_PERF_OVERLAY"));
         if (m != g_perf_mode) {
             g_perf_last_ns = 0, g_perf_text[0] = 0;
             if (m == 2) perf_gpu_once(t);
@@ -472,7 +472,7 @@ static void perf_tick(uint64_t now, uint64_t frame, const MenuTarget *t) {
         if (g_perf_win_ns >= 500000000ull) {
             double s = 1e9 / (double)g_perf_win_ns;
             g_perf_game_fps = (float)(g_perf_game * s), g_perf_shown_fps = (float)(g_perf_frames * s);
-            if (strcmp(cfg_value("PW_FRAMEGEN"), "off"))
+            if (strcmp(cfg_value("MKWMP_FRAMEGEN"), "off"))
                 snprintf(g_perf_text, sizeof g_perf_text, menu_text(UI_PERF_LINE_FPS_FG), g_perf_game * s, g_perf_frames * s);
             else
                 snprintf(g_perf_text, sizeof g_perf_text, menu_text(UI_PERF_LINE_FPS), g_perf_frames * s);
@@ -525,7 +525,7 @@ static void perf_label(UiTextId label, const ImVec4 &c) {
 static float perf_gb(float mb) { return mb < 0 ? -1 : mb / 1024; }
 
 // The picture lines: the window, the game image the present shows, the resolution the game renders at inside it (the
-// PW_RESOLUTION applied at start, sdk/fs/romfs_res.c: the scene at those lines, 16:9), how the present scales the image to
+// MKWMP_RESOLUTION applied at start, sdk/fs/romfs_res.c: the scene at those lines, 16:9), how the present scales the image to
 // the window (gfx_present.c, the last present) and the presentation mode in use.
 static void perf_picture(const MenuTarget *t, const ImVec4 &c) {
     enum { N = 5 };
@@ -536,7 +536,7 @@ static void perf_picture(const MenuTarget *t, const ImVec4 &c) {
     if (lines > 0) snprintf(v[2], sizeof v[2], menu_text(UI_MENU_OV_FMT_SIZE), (unsigned)(lines * 16 / 9), (unsigned)lines);
     else snprintf(v[2], sizeof v[2], "%s", menu_text(lines ? UI_MENU_OV_NONE : UI_MENU_RESOLUTION_ORIGINAL));
     if (t->scaler == 2) {
-        int s = cfg_int("PW_SHARPNESS");
+        int s = cfg_int("MKWMP_SHARPNESS");
         snprintf(v[3], sizeof v[3], menu_text(UI_MENU_OV_FMT_FSR), s < 0 ? 0 : s > 100 ? 100 : s);
     } else {
         snprintf(v[3], sizeof v[3], "%s", menu_text(t->scaler ? UI_MENU_OV_SCALE_BILINEAR : UI_MENU_OV_SCALE_NONE));
@@ -582,7 +582,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         // (the frame-generation line's format is as wide as its widest text: "%.0f/%.0f fps" against "888/888 fps")
         static const UiTextId labels0[] = {UI_MENU_OV_GPU, UI_MENU_OV_VRAM, UI_MENU_OV_CPU, UI_MENU_OV_RAM,
                                            UI_PERF_LINE_FPS_FG};
-        bool fg = strcmp(cfg_value("PW_FRAMEGEN"), "off") && g_perf_shown_fps > 0;
+        bool fg = strcmp(cfg_value("MKWMP_FRAMEGEN"), "off") && g_perf_shown_fps > 0;
         perf_column("##c0", c0, 1, labels0, fg ? 5 : 4);
         perf_column("##c1", c1, 3);
         perf_column("##c2", c2, 3);
@@ -640,9 +640,9 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         perf_cell(UI_MENU_OV_FMT_MS, s.render_cpu_ms);
         perf_label(UI_MENU_OV_SLOW, fps_c);
         perf_cell(UI_MENU_OV_PER_MIN, (float)s.slow_frames_min);
-        // (Port World) tests only (2026-11-19: the final overlay stays as it is): frames under 60 fps a minute
+        // (MKWMP) tests only (2026-11-19: the final overlay stays as it is): frames under 60 fps a minute
         static int test_row = -1;
-        if (test_row < 0) test_row = cfg_get("PW_PERF_OVERLAY_TEST") && *cfg_get("PW_PERF_OVERLAY_TEST") == '1';
+        if (test_row < 0) test_row = cfg_get("MKWMP_PERF_OVERLAY_TEST") && *cfg_get("MKWMP_PERF_OVERLAY_TEST") == '1';
         if (test_row) {
             ImGui::TableNextColumn();
             ImGui::TextColored(fps_c, "%s", "< 60 fps");
@@ -704,10 +704,10 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (g_perf_save.exchange(0)) cfg_save();
     perf_tick(plat_now_ns(), frame, t);
     text_entry_test(frame);
-    classic_poll();   // PW_CLASSIC_GP or _VS changed: the cups and routes in the game's memory (core/hacks/classic.c)
+    classic_poll();   // MKWMP_CLASSIC_GP or _VS changed: the cups and routes in the game's memory (core/hacks/classic.c)
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {
-        if (g_save_pending) g_save_pending = opt_save_tick(1);   // closed: the last change goes to portworld.ini now
+        if (g_save_pending) g_save_pending = opt_save_tick(1);   // closed: the last change goes to mkwmp.ini now
         if (g_test.at && !g_test.opened && frame >= g_test.at) {
             g_test.opened = frame;
             g_test.page = 0;
@@ -715,7 +715,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !menu_notice_shown() && !text_entry_up() && !plugins_overlay_wanted() &&
-                   !overlay_wanted()) {   // (Port World) ui/overlay: the native overlay's toasts and its closing
+                   !overlay_wanted()) {   // (MKWMP) ui/overlay: the native overlay's toasts and its closing
             return 0;
         }
     }
@@ -773,7 +773,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ui_id_check("in-game menu");
     ImGui::NewFrame();
     plugins_overlay_draw((float)t->width, (float)t->height, scale);
-    // (Port World) ui/overlay: 1 when the native UI's overlay drew (the game's text entry included), in this menu's place
+    // (MKWMP) ui/overlay: 1 when the native UI's overlay drew (the game's text entry included), in this menu's place
     int native = overlay_frame(t, open);
     if (!native && open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
@@ -784,7 +784,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     g_cost_ns += plat_now_ns() - t0;
     if (g_test.page >= 0 && frame >= g_test.opened + g_test.per_page * (uint64_t)(g_test.page + 1)) {
         static char path[512];   // this frame's image goes to a file; then the next tab, or the menu closes
-        const char *dir = cfg_get("PW_MENU_TEST_DIR");
+        const char *dir = cfg_get("MKWMP_MENU_TEST_DIR");
         snprintf(path, sizeof path, "%s/menu-test-%llu-%d.png", dir ? dir : ".", (unsigned long long)frame, g_test.page);
         *shot = path;
         if (++g_test.page == TAB_COUNT) {

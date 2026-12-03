@@ -1,6 +1,6 @@
 """The game's phase table, seq_nodes-<version>.tsv, written into the game folder from exefs/main alone.
 
-Why: Settings > Hacks > Straight to (PW_QUICK_RACE) presses through the menus by phase, and the runtime's sequence
+Why: Settings > Hacks > Straight to (MKWMP_QUICK_RACE) presses through the menus by phase, and the runtime's sequence
 watch (runtime/core/diag/seqwatch.c) learns the phases from this table. Only tools/analysis/bin/seq_nodes.py made it,
 from the 147 MB executable database of tools/analysis/bin/bindb.py, into a source checkout's build/: a player's setup
 never had one, the watch logged "watch off" and not one press of Straight to fired (18/11/2026, 1.8.0 on Windows).

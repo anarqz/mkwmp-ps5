@@ -16,7 +16,7 @@ font's size, big-endian; padding may follow) with size and font XORed with the k
 Usage:
   uv run tools/i18n/game_fonts.py missing tr           the letters of i18n/game/base/tr.tsv each game font lacks
   uv run tools/i18n/game_fonts.py build tr -o DIR      the composed fonts and their manifest lines (game_texts.py build)
-The game copy is game/ in the repository (a link to your copy) or PW_GAME.
+The game copy is game/ in the repository (a link to your copy) or MKWMP_GAME.
 """
 
 import argparse

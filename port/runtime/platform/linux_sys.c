@@ -378,7 +378,7 @@ int plat_open_folder(const char *path) {
     return 1;
 }
 
-// (Port World) an address in the desktop's browser, as plat_open_folder: xdg-open, detached, reaped by a thread
+// (MKWMP) an address in the desktop's browser, as plat_open_folder: xdg-open, detached, reaped by a thread
 int plat_open_url(const char *url) {
     if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
     posix_spawnattr_t a;

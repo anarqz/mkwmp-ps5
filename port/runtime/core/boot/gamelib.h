@@ -25,7 +25,7 @@ typedef struct {
 typedef struct { const char *file, *sha256; } RtFileHash;
 
 typedef struct {
-    const char *name, *env;  // the set (recomp/patches-mkw.txt) and its PW_ switch
+    const char *name, *env;  // the set (recomp/patches-mkw.txt) and its MKWMP_ switch
     int on;                  // generated default, for a set without a row in cfg.c
 } RtPatchSet;
 

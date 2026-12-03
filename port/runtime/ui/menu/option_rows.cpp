@@ -25,7 +25,7 @@ extern "C" {
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
 
-// The in-game menu's colours: Port World's orange for the selection and the headings on deep slate (menu_look.cpp).
+// The in-game menu's colours: MKWMP's orange for the selection and the headings on deep slate (menu_look.cpp).
 static const OptLook kMenuLook = {
     IM_COL32(255, 122, 26, 255), IM_COL32(255, 122, 26, 120), IM_COL32(255, 122, 26, 90),    // select, select_off, divider
     IM_COL32(150, 150, 158, 255), IM_COL32(105, 105, 112, 255), IM_COL32(255, 150, 80, 255),  // dim, off, arrow
@@ -94,7 +94,7 @@ void opt_disable_next(UiTextId note) {
 
 void opt_indent(bool on) { g_indent = on; }
 
-static bool g_hide_desc;   // (Port World, the recorder's merge) opt_hide_desc: kept for the fork's callers
+static bool g_hide_desc;   // (MKWMP, the recorder's merge) opt_hide_desc: kept for the fork's callers
 void opt_hide_desc(bool hide) { g_hide_desc = hide; }
 
 static OptSink *g_sink;   // the recorder (below): no ImGui while it is set
@@ -299,7 +299,7 @@ static int row_text(const char *key, const char *label, UiTextId desc, const Row
     return off ? 0 : step;
 }
 
-// ---- writing a setting: at once in memory (live settings follow), to portworld.ini a moment later (opt_save_tick)
+// ---- writing a setting: at once in memory (live settings follow), to mkwmp.ini a moment later (opt_save_tick)
 // g_save_at is atomic: a plugin's overlay flushes the write from the thread that hides it (plugin_overlay.cpp)
 static std::atomic<uint64_t> g_save_at;   // plat_now_ns deadline of the pending write; 0 none
 static std::atomic<bool> g_save_logged;
@@ -307,7 +307,7 @@ static std::atomic<bool> g_save_logged;
 static void apply(const char *key, const char *value) {
     if (*value) {
         cfg_set(key, value);
-    } else {   // the automatic choice: the key unset, its line removed from portworld.ini
+    } else {   // the automatic choice: the key unset, its line removed from mkwmp.ini
         const char *k = key;
         cfg_reset(&k, 1);
     }
@@ -321,7 +321,7 @@ int opt_save_tick(int force) {
     if (!at || (!force && plat_now_ns() < at)) return at != 0;
     if (!g_save_at.compare_exchange_strong(at, 0)) return 1;   // changed meanwhile: the newer deadline holds
     if (!cfg_save() && !g_save_logged.exchange(true))
-        rt_log("menu: could not write portworld.ini; the changed settings hold for this session");
+        rt_log("menu: could not write mkwmp.ini; the changed settings hold for this session");
     return 0;
 }
 
@@ -634,7 +634,7 @@ bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, U
 bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId desc, float step, const char *fmt) {
     const CfgMeta *m = cfg_meta(key);
     double v = cfg_double(key), def = m ? strtod(m->def, NULL) : lo;
-    if (!strcmp(key, "PW_STICK_DEADZONE")) {   // unset: the open gamepad's own default (an Xbox pad's is not 8 %)
+    if (!strcmp(key, "MKWMP_STICK_DEADZONE")) {   // unset: the open gamepad's own default (an Xbox pad's is not 8 %)
         const char *set = cfg_get(key);
         double d = input_stick_deadzone_default();
         if (!(set && *set) && d >= 0) v = def = d;
@@ -875,7 +875,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
         ImGui::PopID();
     }
     char k[64];
-    snprintf(k, sizeof k, "PW_%s", key);
+    snprintf(k, sizeof k, "MKWMP_%s", key);
     if (row_foc) desc_set(g_focus, desc, k, NULL, NULL);
     if (row_hov) desc_set(g_hover, desc, k, NULL, NULL);
     if (!g_first.text[0]) desc_set(g_first, desc, k, NULL, NULL);

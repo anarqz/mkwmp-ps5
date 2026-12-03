@@ -124,8 +124,8 @@ spin sdk 6559a0 655b04   # 32 instructions; loads
 # zstd on the host's libzstd (runtime/sdk/ov/ov_zstd.c): in run50 18.5 % of the CPU was the lifted zstd decoder.
 # main+0x407e00 is ZSTD_decompressMultiFrame (dctx, dst, cap, src, size, dict, dict size, ddict; it uses OF_base,
 # ML_base, LL_base and BIT_mask through main+0x408310); main+0x407d34, the game's one-shot wrapper, and main+0x87ea40
-# call it. PW_ZSTD_NATIVE=0 keeps the guest decoder.
-set zstd PW_ZSTD_NATIVE 1
+# call it. MKWMP_ZSTD_NATIVE=0 keeps the guest decoder.
+set zstd MKWMP_ZSTD_NATIVE 1
 site zstd main 407dc8 9400000e 94c0248a   # bl ZSTD_decompressMultiFrame -> host_multiframe (patch page + 0xff0)
 site zstd main 87ec68 97ee2466 94ae48e2   # same
 # The loads stream: main+0x6532b4 (stream, src, size, ddict) feeds chunks to ZSTD_decompressContinue (main+0x653620)
@@ -133,17 +133,17 @@ site zstd main 87ec68 97ee2466 94ae48e2   # same
 site zstd main 653274 94000010 94b6f75b   # bl main+0x6532b4 -> host_stream (patch page + 0xfe0)
 
 # The game's output size (the window textures and the main 2560x1440 target, GraphicsSystem's constructor
-# main+0xcf3514): fixed in code, not in the RomFS. With PW_RESOLUTION
+# main+0xcf3514): fixed in code, not in the RomFS. With MKWMP_RESOLUTION
 # other than original the runtime turns this on and writes width | height << 32 at patch page + 0xfd0 (patches.c).
-set output PW_OUTPUT_PATCH 0
+set output MKWMP_OUTPUT_PATCH 0
 site output main cf3574 d281400a @page:x10 f947e94a   # mov x10, #0xa00 -> adrp x10, page; ldr x10, [x10, #0xfd0]
 site output main cf3578 f2c0b40a d503201f            # movk x10, #0x5a0, lsl #32 -> nop
 
-# Camera aspect (PW_ASPECT, Screen tab): main+0x460c10 stores each camera's aspect, its viewport's width / height, at
+# Camera aspect (MKWMP_ASPECT, Screen tab): main+0x460c10 stores each camera's aspect, its viewport's width / height, at
 # [x8+0xb0] with these two divisions. host_aspect (patches.c) divides and widens a 16:9 view, or an 8:9 one (half of a
 # two-player split), to the output's aspect, as the 32:9 mod of issue #77 does. The bl overwrites x30, which the
 # function's prologue saved (main+0x460c18).
-set aspect PW_ASPECT_PATCH 0
+set aspect MKWMP_ASPECT_PATCH 0
 site aspect main 460d40 1e211800 94bec090   # fdiv s0, s0, s1 -> bl host_aspect (patch page + 0xf80)
 site aspect main 460dfc 1e211800 94bec061   # same
 # The 2D layouts (menus, HUD): the two draw constant-buffer setups of nn::ui2d take DrawInfo's projection with its
@@ -158,20 +158,20 @@ site aspect main 168a624 ad408e82 94761a4f   # ldp q2, q3, [x20, #0x10] -> bl ho
 # #425), gives the GPU copy 16:9's x scale. The bl's return address is the original's.
 site aspect main d6160 949d5604 94cceb70    # bl memcpy -> bl host_fx_view (patch page + 0xf20)
 
-# LAN play (PW_LAN=1): the title menu's fourth entry is Wireless Play (ldn, the console's radio, which a PC does not
+# LAN play (MKWMP_LAN=1): the title menu's fourth entry is Wireless Play (ldn, the console's radio, which a PC does not
 # have) or LAN Play, after L+R and a left stick click on it. The page keeps that choice in a byte at +0x77c: its setup
 # (main+0xbf1cf8) clears it, picks the entry's label from it (main+0xbf21a0: message 2104 or 2106 "LAN Play"), and the
 # entry's decision copies it to the menu context (+0x70, main+0xc6cfc0), which takes the menu to the LanLobby state,
 # the LAN session (network mode 3) and nn::socket (ov_socket.c). The combo does not switch the entry here yet, so this
 # set opens the menu with LAN Play chosen: the setup stores w21, 1 since main+0xbf1d2c, instead of zero.
 # Tested: lan19c, 12/11/2026: the entry reads "Mode LAN", and creating a group reaches the character select.
-set lan PW_LAN 0
+set lan MKWMP_LAN 0
 site lan main bf1d44 391df27f 391df275   # strb wzr, [x19, #0x77c] -> strb w21: LAN Play chosen
 
-# Cascaded shadow map size (PW_SHADOW_SIZE): the game fixes 3072 docked / 2048 handheld
+# Cascaded shadow map size (MKWMP_SHADOW_SIZE): the game fixes 3072 docked / 2048 handheld
 # in code before this call; main+0x233358 creates the gsys RenderBuffer and reads its width and height from [x0+0x68]
 # and [x0+0x88], as do later passes (shadow_map_reduce_depth). The host function sets them and calls it.
-set shadow PW_SHADOW_PATCH 0
+set shadow MKWMP_SHADOW_PATCH 0
 site shadow main 22d5a0 9400176e 94c78e88   # bl main+0x233358 -> host_shadow_rb (patch page + 0xfc0)
 # The shadow map comes from the game's render-buffer allocator (main+0x37b520), set up by main+0x8e91b0 through
 # main+0x8eb6b0 (x1: its config) with one pool of 250 MiB. Sized for 3072, a larger map leaves no room for the
@@ -184,11 +184,11 @@ site shadow main 8e93a0 940008c4 94ac9efc   # bl main+0x8eb6b0 -> host_shadow_po
 site shadow main 8eb7e8 52800101 52800201   # mov w1, #8 -> #16: the pool table's bytes
 site shadow main 8eb7fc 52800029 52800049   # mov w9, #1 -> #2: its slots
 
-# Same randomness every run (PW_SEED): main+0xf0c80 seeds the game's random generator (sead's
+# Same randomness every run (MKWMP_SEED): main+0xf0c80 seeds the game's random generator (sead's
 # xorshift: seed ^ seed >> 30 times 0x6c078965) from nn::os::GetSystemTick, and 20 more functions do the same inline
 # (scratchpad search of the lifted C: a GetSystemTick call followed by that constant; hk-s1/hk-s2: the title's course
 # changed with only the first). The host function gives the seed's sequence instead of the clock (core/hacks/seed.c).
-set seed PW_SEED_PATCH 0
+set seed MKWMP_SEED_PATCH 0
 site seed main f0ca0 949ce9b4 94cc80c4   # bl nn::os::GetSystemTick -> host_seed_tick (patch page + 0xfb0)
 site seed main 266238 9497144e 94c6ab5e   # same
 site seed main 2c2d68 9495a182 94c53892   # same
@@ -214,5 +214,5 @@ site seed main 15585a4 944b4b73 947ae283   # same
 # Race FOV after aspect assignment and before its half-angle caches are stored (1.0.0 only).
 # The projection update (225a84, including its inlined path) and frustum read the same corrected fields.
 # Separate set: an old game table must not enable tall output without this hook.
-set vertplus PW_VERTPLUS_PATCH 0
+set vertplus MKWMP_VERTPLUS_PATCH 0
 site vertplus main 45fba4 1e2d0808 94bec4e3   # fmul s8, s0, s13 -> bl host_camera_fov (page + 0xf30)

@@ -1,4 +1,4 @@
-// PW_REPLAY_PAR_WSHARE (default 1; "ab": in the B blocks): the GPU-written ranges of a submission recorded in chunks
+// MKWMP_REPLAY_PAR_WSHARE (default 1; "ab": in the B blocks): the GPU-written ranges of a submission recorded in chunks
 // (vk_exec_par.c), shared by the threads that record it. Ported from upstream mkw-recomp 7a84e5a (#610): each chunk
 // thread keeps the ranges it binds writable in its own CbRes, so a range written by chunks on several threads was
 // noted pending and merged back once per thread at the same fence. Here the first thread to note a range at the fence

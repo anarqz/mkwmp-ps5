@@ -1,7 +1,7 @@
 // --probe-discord: Discord Rich Presence (core/presence/presence.c) without the game. Starts the presence thread,
 // waits for it to reach the Discord desktop client, then plays the phases the game's file opens set (the same paths
 // presence_file_opened sees in a game), a few seconds each, so each one can be checked on the profile. Fails when no
-// Discord answers within 20 s; needs Discord running on this machine (PW_DISCORD_APP: another application id).
+// Discord answers within 20 s; needs Discord running on this machine (MKWMP_DISCORD_APP: another application id).
 #include <stdio.h>
 
 #include "cfg.h"
@@ -12,7 +12,7 @@
 #define HOLD_MS 6000   // each phase: Discord shows an update within about 2 s, and the eye needs the rest
 
 int probe_discord(void) {
-    cfg_set("PW_DISCORD", "1");
+    cfg_set("MKWMP_DISCORD", "1");
     presence_start();
     uint64_t t0 = plat_now_ms();
     while (!presence_connected() && plat_now_ms() - t0 < 20000) plat_sleep_ms(100);
@@ -30,7 +30,7 @@ int probe_discord(void) {
             return 1;
         }
     }
-    cfg_set("PW_DISCORD", "0");   // the thread clears the activity and lets go
+    cfg_set("MKWMP_DISCORD", "0");   // the thread clears the activity and lets go
     plat_sleep_ms(1500);
     printf("ok   discord: cleared\n");
     return 0;

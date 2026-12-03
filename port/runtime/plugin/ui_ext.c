@@ -81,7 +81,7 @@ static const char *owner_text(uint32_t owner, const char *key) {
 static void host_start(uint32_t host, const char *players) {
     X.host = host;
     snprintf(X.players, sizeof X.players, "%s", players ? players : "");
-    const char *g = cfg_get("PW_OVERLAY_GUARD");   // 0: a plugin's fault is the process's, to see it where it happens
+    const char *g = cfg_get("MKWMP_OVERLAY_GUARD");   // 0: a plugin's fault is the process's, to see it where it happens
     X.unguarded = g && !strcmp(g, "0");
     ui_reg_set_guard(!X.unguarded);
     ui_reg_set_log(reg_log);
@@ -561,7 +561,7 @@ void ui_ext_game_init(void *lib, const char *mod, const char *mod_dir, const cha
     owner_start(o);
 }
 
-// (Port World) a built-in plugin's mkw_ui_init (plugin.c: no library to look it up in), after its mkw_plugin_init
+// (MKWMP) a built-in plugin's mkw_ui_init (plugin.c: no library to look it up in), after its mkw_plugin_init
 // returned 0; init may be NULL (it has none).
 void ui_ext_game_init_fn(void *init, const char *mod, const char *mod_dir, const char *file) {
     Owner *o = init && X.host == MKW_UI_HOST_GAME ? owner_get(mod, mod_dir, file, 1) : NULL;
@@ -580,7 +580,7 @@ void ui_ext_drop(const char *mod, const char *file) {
 // ---- the start screen's process
 // name is one of mkw.ini's MODS (the Mods page's enabled list; plugin.c reads the same in the game).
 static int mod_enabled(const char *name) {
-    const char *list = cfg_get("PW_MODS");
+    const char *list = cfg_get("MKWMP_MODS");
     size_t n = strlen(name);
     for (const char *s = list ? list : ""; *s;) {
         const char *end = strchr(s, ','), *next = end ? end + 1 : s + strlen(s);
@@ -649,7 +649,7 @@ void ui_ext_launcher_sync(void) {
     for (int i = 0; i < MAX_OWNERS; i++)
         if (X.owners[i].used && X.owners[i].live && !mod_enabled(X.owners[i].mod))
             owner_close(&X.owners[i], "the player disabled the mod");
-    const char *list = cfg_get("PW_MODS");
+    const char *list = cfg_get("MKWMP_MODS");
     // by hand, not strtok: its state is the C library's, which a plugin's init may use too (plugin.c)
     for (const char *s = list ? list : ""; *s;) {
         const char *end = strchr(s, ','), *next = end ? end + 1 : s + strlen(s);

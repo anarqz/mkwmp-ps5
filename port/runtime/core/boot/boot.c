@@ -135,7 +135,7 @@ void rt_boot_event(const char *what, Cpu *c, const char *detail) {
 
 // ---- --seconds S
 // A PNG with stored (uncompressed) deflate blocks: no compression library, and the shot is only read by tools.
-// rt_write_png (declared in vk.h) is shared with the PW_DUMP frame dump (vk_dump.c).
+// rt_write_png (declared in vk.h) is shared with the MKWMP_DUMP frame dump (vk_dump.c).
 static uint32_t crc32_update(uint32_t crc, const uint8_t *p, size_t n) {
     static uint32_t table[256];
     if (!table[1])
@@ -249,9 +249,9 @@ static void save_shot(const tex_t *t, const char *path) {
     rt_logf("boot: shot %s (%ux%u)\n", path, w, h);
 }
 
-// PW_SHOTS=lo-hi:step [PW_SHOTS_DIR=dir]: every step-th present in [lo, hi] saved as <dir>/f<n>.png (n the
-// present), box-filtered to 480x270; PW_SHOTS=w<lo>-<hi>:<step> takes them by world-clock seconds instead, the first
-// present at or after each step (full size with PW_SHOTS_FULL=1), for finding short glitches. Pipeline builds stay asynchronous, so the
+// MKWMP_SHOTS=lo-hi:step [MKWMP_SHOTS_DIR=dir]: every step-th present in [lo, hi] saved as <dir>/f<n>.png (n the
+// present), box-filtered to 480x270; MKWMP_SHOTS=w<lo>-<hi>:<step> takes them by world-clock seconds instead, the first
+// present at or after each step (full size with MKWMP_SHOTS_FULL=1), for finding short glitches. Pipeline builds stay asynchronous, so the
 // pictures show what a player sees.
 static void series_shot(const tex_t *t, uint64_t n) {
     static int parsed;
@@ -259,14 +259,14 @@ static void series_shot(const tex_t *t, uint64_t n) {
     static const char *dir;
     static int full, world;
     if (!parsed) {
-        full = cfg_get("PW_SHOTS_FULL") != NULL;
-        const char *e = cfg_get("PW_SHOTS");
+        full = cfg_get("MKWMP_SHOTS_FULL") != NULL;
+        const char *e = cfg_get("MKWMP_SHOTS");
         double wl, wh, ws;
         if (e && e[0] == 'w' && sscanf(e + 1, "%lf-%lf:%lf", &wl, &wh, &ws) == 3 && ws > 0)   // world-clock seconds
             world = 1, lo = (unsigned long long)(wl * 1e6), hi = (unsigned long long)(wh * 1e6),
             step = (unsigned long long)(ws * 1e6), next = lo;
         else if (!e || sscanf(e, "%llu-%llu:%llu", &lo, &hi, &step) != 3 || !step) hi = 0;
-        dir = cfg_get("PW_SHOTS_DIR") ? cfg_get("PW_SHOTS_DIR") : ".";
+        dir = cfg_get("MKWMP_SHOTS_DIR") ? cfg_get("MKWMP_SHOTS_DIR") : ".";
         if (hi) plat_file_mkdir_p(dir);
         parsed = 1;
     }
@@ -281,7 +281,7 @@ static void series_shot(const tex_t *t, uint64_t n) {
     int bgra = fmt == NVN_FORMAT_BGRA8 || fmt == NVN_FORMAT_BGRA8_SRGB;
     if (!bgra && fmt != NVN_FORMAT_RGBA8 && fmt != NVN_FORMAT_RGBA8_SRGB) {
         static int said;   // say why there are no pictures (twelfth console run, 2026-11-18: none, and no word of why)
-        if (!said++) rt_logf("boot: PW_SHOTS: presented format %#x is not RGBA8/BGRA8, no pictures\n", fmt);
+        if (!said++) rt_logf("boot: MKWMP_SHOTS: presented format %#x is not RGBA8/BGRA8, no pictures\n", fmt);
         return;
     }
     uint32_t w = t->d.width, h = t->d.height, ow = full ? w : 480, oh = full ? h : 270;
@@ -290,7 +290,7 @@ static void series_shot(const tex_t *t, uint64_t n) {
     if (!px || !out) {
         if (out) plat_flex_free(out);
         if (px) plat_flex_free(px);
-        rt_logf("boot: PW_SHOTS: out of memory for %ux%u frame, skipping shot %llu\n", w, h, (unsigned long long)n);
+        rt_logf("boot: MKWMP_SHOTS: out of memory for %ux%u frame, skipping shot %llu\n", w, h, (unsigned long long)n);
         return;
     }
     view_t view;
@@ -318,7 +318,7 @@ static void series_shot(const tex_t *t, uint64_t n) {
     plat_flex_free(px);
 }
 
-// PW_CTL "shot PATH" (ctl.c): the next presented frame, full size.
+// MKWMP_CTL "shot PATH" (ctl.c): the next presented frame, full size.
 static char *shot_req;
 
 void rt_shot_request(const char *path) {
@@ -368,7 +368,7 @@ static void guest_main(Cpu *c) {
 }
 
 static void prewarm_main(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     (void)arg;
     vk_pipeline_prewarm();
     return;
@@ -393,7 +393,7 @@ static void lock_profile(void) {
     snprintf(p, sizeof p, "%s/instance.lock", rt_config()->profile_base);
     if (plat_file_lock(p)) return;   // -1 (cannot open it): played as before, without the guard
     const char *msg = "Mario Kart World is already running from this folder. Close it before starting it again.";
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Port World", msg, NULL);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MKWMP", msg, NULL);
     rt_fatal("boot: %s (%s is held)", msg, p);
 }
 
@@ -403,7 +403,7 @@ void rt_boot(void) {
     presence_start();   // core/presence: Discord Rich Presence, on a thread of its own
     if (!rt_config()->shot) vk_pipeline_async_enable();   // a --shot image must not depend on build timing
     // Shaders and pipelines recorded in earlier runs are made ready while the modules load; the guest waits for them.
-    // its screen too, but for a --shot image and without a GPU (PW_GPU=null: gfx_window_early draws nothing)
+    // its screen too, but for a --shot image and without a GPU (MKWMP_GPU=null: gfx_window_early draws nothing)
     PlatThread *screen = NULL;
     if (!rt_config()->shot) {
         boot_progress_begin();

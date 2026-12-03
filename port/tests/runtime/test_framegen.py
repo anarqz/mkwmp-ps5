@@ -61,7 +61,7 @@ def selector(tmp_path_factory: pytest.TempPathFactory) -> Path:
             pytest.skip("no C compiler (use uv run --with ziglang pytest tests/test_framegen.py)")
         command = [zig, "cc"]
     src = SRC.read_text(encoding="utf-8")
-    first, last = "static int game_ticks(void)", "// PW_FG_DUMP="
+    first, last = "static int game_ticks(void)", "// MKWMP_FG_DUMP="
     assert first in src and last in src, "frame-generation selector moved: update this harness"
     d = tmp_path_factory.mktemp("framegen")
     c = d / "selector.c"

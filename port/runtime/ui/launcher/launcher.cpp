@@ -10,25 +10,25 @@
 // the logo and the motion are in launcher_logo.cpp. The Play button and the setup's step list are drawn here. The idea
 // and the page set: Copyright (c) 2026 Revivedx and the Savage Wind Recomp contributors. MIT License.
 //
-// Test hooks: PW_LAUNCHER_SHOT=<frame>[:<page>[:<tab>[:<scroll 0..1>]]] saves that frame as PW_LAUNCHER_SHOT_OUT (default
+// Test hooks: MKWMP_LAUNCHER_SHOT=<frame>[:<page>[:<tab>[:<scroll 0..1>]]] saves that frame as MKWMP_LAUNCHER_SHOT_OUT (default
 // launcher.png) and quits; page main, settings (tab 0..6), files, mods, players or tools. The user's input is ignored while it
 // runs.
-// PW_LAUNCHER_SETUP=<folder>[:link] starts the setup from that folder at once, on the game files page.
-// PW_LAUNCHER_MODS_PICK=<zip|folder> picks it on the Mods page, as its dialogs do; PW_LAUNCHER_MODS_TOGGLE=<mod>
-// toggles that mod once, as its checkbox does; PW_LAUNCHER_MODS_PICKWINNER=<archive> cycles the first conflict of
-// that archive once, as its winner button does; PW_LAUNCHER_MODS_DELETE=<mod> deletes it once, as its confirmed
-// modal does; PW_LAUNCHER_MODS_CONFLICT_OK=1 presses the picker's OK, PW_LAUNCHER_MODS_MODAL=1 opens it;
-// PW_LAUNCHER_MODS_IMPORT=1 runs the import of the picked zip or folder; PW_LAUNCHER_NO_MERGE=1
+// MKWMP_LAUNCHER_SETUP=<folder>[:link] starts the setup from that folder at once, on the game files page.
+// MKWMP_LAUNCHER_MODS_PICK=<zip|folder> picks it on the Mods page, as its dialogs do; MKWMP_LAUNCHER_MODS_TOGGLE=<mod>
+// toggles that mod once, as its checkbox does; MKWMP_LAUNCHER_MODS_PICKWINNER=<archive> cycles the first conflict of
+// that archive once, as its winner button does; MKWMP_LAUNCHER_MODS_DELETE=<mod> deletes it once, as its confirmed
+// modal does; MKWMP_LAUNCHER_MODS_CONFLICT_OK=1 presses the picker's OK, MKWMP_LAUNCHER_MODS_MODAL=1 opens it;
+// MKWMP_LAUNCHER_MODS_IMPORT=1 runs the import of the picked zip or folder; MKWMP_LAUNCHER_NO_MERGE=1
 // skips the page-entry merge (pre-merged shots).
-// PW_LAUNCHER_SHORTCUT=1 makes the desktop shortcut at start, as its button does. PW_LAUNCHER_PLAY=1 presses Play once
-// the game files are there (with PW_GPU=x the game's process then stops at once: the save copy before mods, alone).
-// PW_LAUNCHER_EXIT_AFTER_SETUP=1 quits when that setup ends, after saving the page as <shot out>-end.png (its result
-// is in the log); PW_LAUNCHER_SHOT then takes its shot without quitting. During a shot the update check runs only
-// with PW_UPDATE_AS (tools/prepare/update.py: compare as that version). PW_LAUNCHER_UPDATE=1 takes the update offered
-// at once, as its button does, and PW_LAUNCHER_RESTART=1 its Restart with it once it is set up beside;
-// PW_LAUNCHER_BACKUP=1 and PW_LAUNCHER_UNDO=1 press the Tools page's Back up and Undo
-// update once (Undo confirmed too; PW_LAUNCHER_UNDO=ask leaves its dialog open, for a shot). The last run's notice (launcher_lastrun.h) is read during a shot only with
-// PW_LAUNCHER_LASTRUN=1.
+// MKWMP_LAUNCHER_SHORTCUT=1 makes the desktop shortcut at start, as its button does. MKWMP_LAUNCHER_PLAY=1 presses Play once
+// the game files are there (with MKWMP_GPU=x the game's process then stops at once: the save copy before mods, alone).
+// MKWMP_LAUNCHER_EXIT_AFTER_SETUP=1 quits when that setup ends, after saving the page as <shot out>-end.png (its result
+// is in the log); MKWMP_LAUNCHER_SHOT then takes its shot without quitting. During a shot the update check runs only
+// with MKWMP_UPDATE_AS (tools/prepare/update.py: compare as that version). MKWMP_LAUNCHER_UPDATE=1 takes the update offered
+// at once, as its button does, and MKWMP_LAUNCHER_RESTART=1 its Restart with it once it is set up beside;
+// MKWMP_LAUNCHER_BACKUP=1 and MKWMP_LAUNCHER_UNDO=1 press the Tools page's Back up and Undo
+// update once (Undo confirmed too; MKWMP_LAUNCHER_UNDO=ask leaves its dialog open, for a shot). The last run's notice (launcher_lastrun.h) is read during a shot only with
+// MKWMP_LAUNCHER_LASTRUN=1.
 #include <SDL3/SDL.h>
 #include <ctype.h>
 #include <math.h>
@@ -206,10 +206,10 @@ static bool pad_power(int i, InputPower *w, char *text, int size) {
     return true;
 }
 
-// The GitHub repository the releases and the issues are in: PW_UPDATE_REPO (tests, forks). None by default until
-// Port World's own exists: no update check and no GitHub links (another project's releases must never install here).
+// The GitHub repository the releases and the issues are in: MKWMP_UPDATE_REPO (tests, forks). None by default until
+// MKWMP's own exists: no update check and no GitHub links (another project's releases must never install here).
 static const char *repo(void) {
-    const char *r = getenv("PW_UPDATE_REPO");
+    const char *r = getenv("MKWMP_UPDATE_REPO");
     return r && *r ? r : "";
 }
 
@@ -227,7 +227,7 @@ static void list_gpus(void) {
 }
 
 static void parse_test(void) {
-    const char *e = getenv("PW_LAUNCHER_SHOT");
+    const char *e = getenv("MKWMP_LAUNCHER_SHOT");
     if (!e || !*e) return;
     L.shot_at = atol(e);
     const char *p = strchr(e, ':');
@@ -515,7 +515,7 @@ static void update_card(float w) {
         snprintf(text, sizeof text, menu_text(UI_LAUNCH_UPDATE_DETAIL), rt_port_version,
                  (int)((u.bytes + (1 << 19)) >> 20));
         ImGui::TextColored(col4(LOOK_HEADING), "%s", text);
-        if (ImGui::Button(menu_text(UI_LAUNCH_UPDATE_NOW)) || getenv("PW_LAUNCHER_UPDATE")) update_fetch_start(L.exe_dir);
+        if (ImGui::Button(menu_text(UI_LAUNCH_UPDATE_NOW)) || getenv("MKWMP_LAUNCHER_UPDATE")) update_fetch_start(L.exe_dir);
         ImGui::SameLine();
         if (ImGui::Button(menu_text(UI_LAUNCH_WHATS_NEW))) {
             snprintf(text, sizeof text, "https://github.com/%s/releases/tag/%s", repo(), u.tag);
@@ -533,7 +533,7 @@ static void update_card(float w) {
             snprintf(text, sizeof text, menu_text(UI_LAUNCH_UPDATE_PREPARE_FAILED), u.error);
             ImGui::TextColored(col4(LOOK_HEADING), "%s", text);
         }
-        bool press = ImGui::Button(menu_text(UI_LAUNCH_UPDATE_RESTART)) || getenv("PW_LAUNCHER_RESTART");
+        bool press = ImGui::Button(menu_text(UI_LAUNCH_UPDATE_RESTART)) || getenv("MKWMP_LAUNCHER_RESTART");
         if (press && update_apply(L.exe_dir))
             L.relaunch = 1, L.result = LAUNCHER_QUIT;
     } else {
@@ -547,9 +547,9 @@ static void update_card(float w) {
 }
 
 // After the game is set up, once: the desktop shortcut offered on the main page until it is made or put off. The
-// button stays on the Tools page; PW_SHORTCUT_ASKED (no settings row, like PW_PLAYER) keeps the answer.
+// button stays on the Tools page; MKWMP_SHORTCUT_ASKED (no settings row, like MKWMP_PLAYER) keeps the answer.
 static bool shortcut_asked(void) {
-    const char *v = cfg_get("PW_SHORTCUT_ASKED");
+    const char *v = cfg_get("MKWMP_SHORTCUT_ASKED");
     return v && *v && strcmp(v, "0");
 }
 
@@ -708,7 +708,7 @@ static void shortcut_card(float w) {
     if (make) make_shortcut();
     if (steam) steam_add(), steam_card = true;
     if (make || later || steam) {
-        cfg_set("PW_SHORTCUT_ASKED", "1");
+        cfg_set("MKWMP_SHORTCUT_ASKED", "1");
         opt_save_soon();
     }
 }
@@ -844,7 +844,7 @@ static void page_main(float w, float h) {
         L.focus_main = 0;
     }
     v0 = dl->VtxBuffer.Size;
-    static bool play_test = getenv("PW_LAUNCHER_PLAY") != nullptr;   // (test) once, as the button does
+    static bool play_test = getenv("MKWMP_LAUNCHER_PLAY") != nullptr;   // (test) once, as the button does
     float chip_w = fminf(170 * s, cw * 0.4f);
     bool play = play_button(menu_text(UI_LAUNCH_PLAY), ImVec2(cw - chip_w - gap, play_h), ready);
     ImGui::SameLine(0, gap);
@@ -946,7 +946,7 @@ static void page_main(float w, float h) {
     ImDrawList *fg = ImGui::GetForegroundDrawList();
     int f0 = fg->VtxBuffer.Size;
     char foot[200];
-    snprintf(foot, sizeof foot, "%s · Port World %s", menu_text(UI_LAUNCH_NO_GAME_DATA), rt_port_version);
+    snprintf(foot, sizeof foot, "%s · MKWMP %s", menu_text(UI_LAUNCH_NO_GAME_DATA), rt_port_version);
     const char *keys = menu_text(UI_LAUNCH_KEYS);
     float right = w - edge, y = h - 48 * s - lh;
     fg->AddText(ImVec2(right - ImGui::CalcTextSize(keys).x, y), LOOK_DIM, keys);
@@ -1161,7 +1161,7 @@ static bool romfs_card(const char *id, bool on, UiTextId title, UiTextId note, f
 static void game_dir_button(const SetupState &st, float act_h) {
     int up = update_state().phase;   // the update's tools are writing beside the game folder
     ImGui::BeginDisabled(st.running || up == UPDATE_FETCHING || up == UPDATE_READY || up == UPDATE_PREPARING ||
-                         cfg_from_env("PW_GAME_DIR"));
+                         cfg_from_env("MKWMP_GAME_DIR"));
     if (ImGui::Button(menu_text(UI_LAUNCH_PICK_GAME_DIR), ImVec2(0, act_h))) {
         L.picking = 1;
         SDL_ShowOpenFolderDialog(picked, &L.directory_restart, L.win, cfg_game_dir(), false);
@@ -1170,7 +1170,7 @@ static void game_dir_button(const SetupState &st, float act_h) {
 }
 
 static void game_dir_notes(void) {
-    if (cfg_from_env("PW_GAME_DIR")) ImGui::TextDisabled("%s PW_GAME_DIR", menu_text(UI_MENU_SET_BY_ENV));
+    if (cfg_from_env("MKWMP_GAME_DIR")) ImGui::TextDisabled("%s MKWMP_GAME_DIR", menu_text(UI_MENU_SET_BY_ENV));
     if (cfg_game_dir_invalid()) {
         ImGui::PushTextWrapPos(0);
 #ifdef _WIN32
@@ -1258,7 +1258,7 @@ static void setup_steps(const SetupState &st, bool ready, float act_h) {
 // copy it came from and the game folder), with the folder's buttons.
 static void files_summary(const SetupState &st, float act_h) {
     char port[64];
-    snprintf(port, sizeof port, "Port World %s", L.setup_port);
+    snprintf(port, sizeof port, "MKWMP %s", L.setup_port);
     const struct {
         UiTextId label;
         const char *value;
@@ -1347,7 +1347,7 @@ static void page_files(float w, float h) {
         ImGui::TextWrapped("%s", menu_text(UI_LAUNCH_NO_TOOLS));
     } else if (ready) {
         ImGui::Dummy(ImVec2(0, 8 * L.scale));
-        static bool open_test = getenv("PW_LAUNCHER_SETUP_OPEN") != nullptr;   // (test) unfolded, for a shot
+        static bool open_test = getenv("MKWMP_LAUNCHER_SETUP_OPEN") != nullptr;   // (test) unfolded, for a shot
         if (st.running || st.finished || open_test) ImGui::SetNextItemOpen(true, ImGuiCond_Always);   // its steps stay in view
         if (ImGui::CollapsingHeader(menu_text(UI_LAUNCH_SETUP_AGAIN))) {
             ImGui::TextColored(col4(LOOK_HEADING), "%s", menu_text(UI_LAUNCH_SETUP_AGAIN_HINT));
@@ -1447,10 +1447,10 @@ static void page_mods(float w, float h) {
     if (strcmp(shown, L.exe_dir)) {   // entered (buttons and the shot hook both land here)
         mods_refresh(L.exe_dir);
         snprintf(shown, sizeof shown, "%s", L.exe_dir);
-        if (!getenv("PW_LAUNCHER_NO_MERGE")) mods_merge_start(L.exe_dir);   // (test) skip: pre-merged shots
+        if (!getenv("MKWMP_LAUNCHER_NO_MERGE")) mods_merge_start(L.exe_dir);   // (test) skip: pre-merged shots
     }
-    // two tabs: the player's mods, and GameBanana's (PW_LAUNCHER_MODS_FIND=1 opens the second, for shots)
-    static int find_tab = getenv("PW_LAUNCHER_MODS_FIND") ? 1 : 0;
+    // two tabs: the player's mods, and GameBanana's (MKWMP_LAUNCHER_MODS_FIND=1 opens the second, for shots)
+    static int find_tab = getenv("MKWMP_LAUNCHER_MODS_FIND") ? 1 : 0;
     if (L.gb_open) find_tab = 1, L.gb_open = 0;
     if (ImGui::RadioButton(menu_text(UI_MOD_TAB_INSTALLED), find_tab == 0)) find_tab = 0;
     ImGui::SameLine();
@@ -1468,7 +1468,7 @@ static void page_mods(float w, float h) {
         go_main();
         return;
     }
-    if (const char *t = getenv("PW_LAUNCHER_MODS_PICK")) {   // (test) the picked zip or folder, as its dialog does
+    if (const char *t = getenv("MKWMP_LAUNCHER_MODS_PICK")) {   // (test) the picked zip or folder, as its dialog does
         if (!mods_has_pick()) {
             size_t n = strlen(t);
             mods_pick(t, n > 4 && t[n - 4] == '.' && (t[n - 3] == 'z' || t[n - 3] == 'Z'));
@@ -1476,14 +1476,14 @@ static void page_mods(float w, float h) {
     }
     static int toggled = 0;   // (test) toggle one mod once, as its checkbox does
     if (!toggled) {
-        if (const char *t = getenv("PW_LAUNCHER_MODS_TOGGLE")) {
+        if (const char *t = getenv("MKWMP_LAUNCHER_MODS_TOGGLE")) {
             toggled = 1;
             mods_toggle(t, !mods_is_enabled(t));
         }
     }
     static int picked_winner = 0;   // (test) cycle the first conflict of an archive once, as its button does
     if (!picked_winner) {
-        if (const char *t = getenv("PW_LAUNCHER_MODS_PICKWINNER")) {
+        if (const char *t = getenv("MKWMP_LAUNCHER_MODS_PICKWINNER")) {
             for (int i = 0; i < mods_conflict_count(); i++) {
                 const ModConflict *c = mods_conflict_at(i);
             if (c->resolved) continue;   // picked: it leaves the list until the mods around it change
@@ -1496,13 +1496,13 @@ static void page_mods(float w, float h) {
         }
     }
     static int imported_one = 0;   // (test) run the import once, as its Import button does
-    if (!imported_one && getenv("PW_LAUNCHER_MODS_IMPORT") && mods_has_pick()) {
+    if (!imported_one && getenv("MKWMP_LAUNCHER_MODS_IMPORT") && mods_has_pick()) {
         imported_one = 1;
         mods_import_start(L.exe_dir);
     }
     static int deleted_one = 0;   // (test) delete one mod once, as its confirmed modal does
     if (!deleted_one) {
-        if (const char *t = getenv("PW_LAUNCHER_MODS_DELETE")) {
+        if (const char *t = getenv("MKWMP_LAUNCHER_MODS_DELETE")) {
             deleted_one = 1;
             mods_delete(t);
         }
@@ -1622,12 +1622,12 @@ static void page_mods(float w, float h) {
     // heading per archive, then its inner files: the archive is the file the mods ship, the inner file
     // is what actually clashes.
     static int ok_forced = 0;   // (test) press the modal's OK once conflicts exist
-    if (!ok_forced && getenv("PW_LAUNCHER_MODS_CONFLICT_OK") && mods_conflict_unresolved() > 0) {
+    if (!ok_forced && getenv("MKWMP_LAUNCHER_MODS_CONFLICT_OK") && mods_conflict_unresolved() > 0) {
         ok_forced = 1;
         mods_conflict_commit();
     }
     static int modal_forced = 0;   // (test) open the picker once conflicts exist, as its button does
-    if (!modal_forced && getenv("PW_LAUNCHER_MODS_MODAL") && mods_conflict_unresolved() > 0) {
+    if (!modal_forced && getenv("MKWMP_LAUNCHER_MODS_MODAL") && mods_conflict_unresolved() > 0) {
         modal_forced = 1;
         ImGui::OpenPopup("##conflicts");
     }
@@ -1735,7 +1735,7 @@ static void page_tools(float w, float h) {
     launcher_player_dir(player, sizeof player);
     snprintf(backups, sizeof backups, "%s/backups", cfg_game_dir());
     static char report_note[200], undo_tag[96], undo_why[400];
-    static bool undo_test = getenv("PW_LAUNCHER_UNDO") != nullptr;   // (test) once, as the button does
+    static bool undo_test = getenv("MKWMP_LAUNCHER_UNDO") != nullptr;   // (test) once, as the button does
     ImGui::PushTextWrapPos(0);
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8 * s, 6 * s));   // rows apart, as the settings rows are
     if (ImGui::BeginTable("##tools", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX)) {
@@ -1753,7 +1753,7 @@ static void page_tools(float w, float h) {
         else snprintf(note, sizeof note, menu_text(UI_TOOLS_BACKUP_NOTE), launcher_player_name());
         tools_row(menu_text(UI_TOOLS_BACKUP), note, failed);
         ImGui::BeginDisabled(busy || !player[0]);
-        static bool backup_test = getenv("PW_LAUNCHER_BACKUP") != nullptr;   // (test) once, as the button does
+        static bool backup_test = getenv("MKWMP_LAUNCHER_BACKUP") != nullptr;   // (test) once, as the button does
         if (ImGui::Button(menu_text(UI_TOOLS_BACKUP_BUTTON), ImVec2(0, act_h)) || (backup_test && player[0])) {
             backup_test = false;
             const char *args[] = {"backup", "--profile", player, "--dest", backups, "--name", launcher_player_name(), nullptr};
@@ -1831,8 +1831,8 @@ static void page_tools(float w, float h) {
     ImGui::SetNextWindowPos(ImVec2(vp.x + vs.x * 0.5f, vp.y + vs.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     // opened here, in the window's ID scope where confirm_modal looks for it: inside the table it named another popup
     if (undo_tag[0] && !ImGui::IsPopupOpen("##undo")) ImGui::OpenPopup("##undo");
-    bool undo_confirmed = undo_test && undo_tag[0];   // (test) PW_LAUNCHER_UNDO=1 confirms too; =ask leaves it open
-    if (undo_confirmed && !strcmp(getenv("PW_LAUNCHER_UNDO"), "ask")) undo_confirmed = false;
+    bool undo_confirmed = undo_test && undo_tag[0];   // (test) MKWMP_LAUNCHER_UNDO=1 confirms too; =ask leaves it open
+    if (undo_confirmed && !strcmp(getenv("MKWMP_LAUNCHER_UNDO"), "ask")) undo_confirmed = false;
     undo_test = false;
     if (confirm_modal("##undo", undo_tag, sizeof undo_tag, UI_TOOLS_UNDO_ASK, UI_TOOLS_UNDO) || undo_confirmed) {
         if (update_revert(L.exe_dir, undo_why, sizeof undo_why)) L.relaunch = 1, L.result = LAUNCHER_QUIT;
@@ -1847,11 +1847,11 @@ static void page_tools(float w, float h) {
 
 // ---- the window
 static bool open_window(void) {
-    // PW_BACKGROUND_WINDOW=1 (agents' shots, never the player's default): the runs' app id, which the KWin rule opens
+    // MKWMP_BACKGROUND_WINDOW=1 (agents' shots, never the player's default): the runs' app id, which the KWin rule opens
     // minimized and without focus (tools/run/kwin-rule.sh), as gfx_window_sdl.c does for the game's window.
-    const char *bg = getenv("PW_BACKGROUND_WINDOW");
+    const char *bg = getenv("MKWMP_BACKGROUND_WINDOW");
     bool background = bg && *bg && strcmp(bg, "0");
-    SDL_SetHint(SDL_HINT_APP_ID, background ? "portworld-run" : "portworld");
+    SDL_SetHint(SDL_HINT_APP_ID, background ? "mkwmp-run" : "mkwmp");
     if (background) SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     if (const char *drv = cfg_steam_video_driver()) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, drv);   // as the game's window (cfg.h)
     input_wheel_hint();
@@ -1861,7 +1861,7 @@ static bool open_window(void) {
     }
     float ds = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     if (!(ds > 0)) ds = 1;
-    // A window: the game's PW_FULLSCREEN is the game's; the start screen goes fullscreen by its own F11, and from
+    // A window: the game's MKWMP_FULLSCREEN is the game's; the start screen goes fullscreen by its own F11, and from
     // Steam's Big Picture or Gaming Mode (it opened there: a setup to run, a notice), as Big Picture is.
     // Hidden until its first frame is drawn (launcher_run): shown at once, it is black while the first frame is made.
     SDL_WindowFlags f = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN |
@@ -1881,7 +1881,7 @@ static bool open_window(void) {
 
 static void save_shot(const char *suffix) {
     SDL_Surface *s = SDL_RenderReadPixels(L.ren, nullptr);
-    const char *base = getenv("PW_LAUNCHER_SHOT_OUT");
+    const char *base = getenv("MKWMP_LAUNCHER_SHOT_OUT");
     char out[1100];
     snprintf(out, sizeof out, "%s%s", base && *base ? base : "launcher.png", suffix);
     bool ok = s && SDL_SavePNG(s, out);
@@ -1903,13 +1903,13 @@ static void setup_paths_finished(const SetupState *state) {
     static unsigned seen;
     if (!state->finished || seen == state->generation) return;
     seen = state->generation;
-    // prepare.py wrote the linked package/folder (or "romfs" for a copy) into portworld.ini in another process. Play
+    // prepare.py wrote the linked package/folder (or "romfs" for a copy) into mkwmp.ini in another process. Play
     // reexecs and sees it, but without this refresh the Mods page kept startup's missing or previous RomFS.
-    if (state->finished > 0 && cfg_reload_key("PW_ROMFS")) launcher_refresh_romfs();
+    if (state->finished > 0 && cfg_reload_key("MKWMP_ROMFS")) launcher_refresh_romfs();
 }
 
 extern "C" void launcher_gb_install(const char *url) {
-    const char *p = !strncmp(url, "portworld:", 10) ? url + 10 : url;
+    const char *p = !strncmp(url, "mkwmp:", 10) ? url + 10 : url;
     int file = 0, mod = 0;
     char tail = 0;
     if (sscanf(p, "https://gamebanana.com/mmdl/%d,Mod,%d%c", &file, &mod, &tail) == 2 && file > 0 && mod > 0) {
@@ -1961,7 +1961,7 @@ static int start_screen_asked(void) {
     return asked;
 }
 
-// PW_START_SCREEN (General tab): auto skips the start screen when Steam's Big Picture or Gaming Mode started the game,
+// MKWMP_START_SCREEN (General tab): auto skips the start screen when Steam's Big Picture or Gaming Mode started the game,
 // as a console starts a game from its own menu (a controller-only player on Bazzite or a Steam Deck), skip always,
 // always never. It opens anyway when it has something to do or say: the game files not set up or gone from where the
 // setup left them (issue #486: a Steam Deck in Gaming Mode whose .nup was not there any more), a setup to
@@ -1969,7 +1969,7 @@ static int start_screen_asked(void) {
 // it does what Play does (the mods merged, the player's profile) and the game starts.
 static int console_start(int updated, int other) {
     if (L.shot_at || L.gb_open) return 0;
-    const char *mode = cfg_value("PW_START_SCREEN");
+    const char *mode = cfg_value("MKWMP_START_SCREEN");
     int skip = !strcmp(mode, "skip") || (!strcmp(mode, "auto") && steam_console());
     if (!skip) return 0;
     char state[PLAT_PATH_MAX * 3];
@@ -1982,14 +1982,14 @@ static int console_start(int updated, int other) {
                     : start_screen_asked()                                 ? "View / Select held"
                                                                            : nullptr;
     if (why) {
-        rt_log("launcher: start screen shown (PW_START_SCREEN=%s): %s", mode, why);
+        rt_log("launcher: start screen shown (MKWMP_START_SCREEN=%s): %s", mode, why);
         return 0;
     }
     mods_merge_sync(L.exe_dir);   // as Play does
     char player[PLAT_PATH_MAX * 2];
     launcher_player_dir(player, sizeof player);
     if (player[0]) mods_before_play(player);
-    rt_log("launcher: start screen skipped (PW_START_SCREEN=%s%s): the game starts", mode,
+    rt_log("launcher: start screen skipped (MKWMP_START_SCREEN=%s%s): the game starts", mode,
            steam_console() ? ", started by Steam's Big Picture or Gaming Mode" : "");
     return 1;
 }
@@ -2034,8 +2034,8 @@ extern "C" int launcher_run(void) {
         const char *appimage = getenv("APPIMAGE");   // Linux: the AppImage, not the mounted copy inside it
         if (appimage && *appimage) snprintf(exe, sizeof exe, "%s", appimage);
         else if (!plat_exe_path(exe, sizeof exe)) exe[0] = 0;
-        if (exe[0] && !plat_url_scheme("portworld", "Port World mods", exe, "--gb-install"))
-            rt_log("launcher: the portworld: links (GameBanana 1-Click) could not be registered");
+        if (exe[0] && !plat_url_scheme("mkwmp", "MKWMP mods", exe, "--gb-install"))
+            rt_log("launcher: the mkwmp: links (GameBanana 1-Click) could not be registered");
     }
     if ((updated || other) && L.tools && plat_file_exists(state)) {
         if (other) rt_log("launcher: the game files were set up by another version: setting up again what changed");
@@ -2043,14 +2043,14 @@ extern "C" int launcher_run(void) {
         // no source and no mode: prepare.py takes both from the record, so the player's RomFS choice survives an
         // update (asking for "copy" here would copy the whole RomFS over a linked one)
         setup_start(L.exe_dir, cfg_game_dir(), nullptr, -1);
-    } else if (*repo() && (!L.shot_at || getenv("PW_UPDATE_AS"))) {
+    } else if (*repo() && (!L.shot_at || getenv("MKWMP_UPDATE_AS"))) {
         update_check_start(L.exe_dir);
     }
-    if (!L.shot_at || getenv("PW_LAUNCHER_LASTRUN")) lastrun_start(L.exe_dir, cfg_game_dir());
-    // PW_LAUNCHER_FIND=1 (test): the search in a shot too, as at a plain start
-    if (L.tools && (!L.shot_at || getenv("PW_LAUNCHER_FIND"))) finddumps_start(L.exe_dir, cfg_game_dir());
-    if (getenv("PW_LAUNCHER_SHORTCUT")) make_shortcut();   // (test) as the button does
-    if (const char *t = getenv("PW_LAUNCHER_SETUP")) {   // (test) the setup started from that folder, as Set up does
+    if (!L.shot_at || getenv("MKWMP_LAUNCHER_LASTRUN")) lastrun_start(L.exe_dir, cfg_game_dir());
+    // MKWMP_LAUNCHER_FIND=1 (test): the search in a shot too, as at a plain start
+    if (L.tools && (!L.shot_at || getenv("MKWMP_LAUNCHER_FIND"))) finddumps_start(L.exe_dir, cfg_game_dir());
+    if (getenv("MKWMP_LAUNCHER_SHORTCUT")) make_shortcut();   // (test) as the button does
+    if (const char *t = getenv("MKWMP_LAUNCHER_SETUP")) {   // (test) the setup started from that folder, as Set up does
         snprintf(L.source, sizeof L.source, "%s", t);
         char *link = strstr(L.source, ":link");
         if (link) *link = 0, L.link_romfs = 1;
@@ -2102,7 +2102,7 @@ extern "C" int launcher_run(void) {
         int pw, ph;
         SDL_GetCurrentRenderOutputSize(L.ren, &pw, &ph);
         restyle(menu_look_scale((uint32_t)ph));
-        if (L.steam_art || (frame == 2 && getenv("PW_LAUNCHER_STEAM_ART"))) steam_art_draw();   // (test) as Add to Steam
+        if (L.steam_art || (frame == 2 && getenv("MKWMP_LAUNCHER_STEAM_ART"))) steam_art_draw();   // (test) as Add to Steam
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         io.DisplaySize = ImVec2((float)pw, (float)ph);   // pixels: the style and fonts follow the height
@@ -2139,7 +2139,7 @@ extern "C" int launcher_run(void) {
         SDL_SetRenderDrawColor(L.ren, 0, 0, 0, 255);
         SDL_RenderClear(L.ren);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), L.ren);
-        bool setup_test = getenv("PW_LAUNCHER_EXIT_AFTER_SETUP") && L.source[0];
+        bool setup_test = getenv("MKWMP_LAUNCHER_EXIT_AFTER_SETUP") && L.source[0];
         if (setup_test && setup_state().finished) {   // the page as the setup left it, then out
             save_shot("-end.png");
             L.result = LAUNCHER_QUIT;

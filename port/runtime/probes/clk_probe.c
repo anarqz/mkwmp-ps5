@@ -1,13 +1,13 @@
 // --probe-gpu-clocks: does this GPU's driver lower the clock when the GPU is busy only part of each frame, as the race's
 // chain leaves it (record while the GPU waits, then the GPU runs while the game waits; gfx/vk/device/vk_pstate.c)?
-// A fixed compute batch of ~PW_CLK_TARGET_MS (default 8) ms, then the CPU spins a gap of 0 to 50 ms, repeated for
-// PW_CLK_SECS (default 3) s per gap. The batch's work never changes, so its GPU time (timestamps) only changes with the
+// A fixed compute batch of ~MKWMP_CLK_TARGET_MS (default 8) ms, then the CPU spins a gap of 0 to 50 ms, repeated for
+// MKWMP_CLK_SECS (default 3) s per gap. The batch's work never changes, so its GPU time (timestamps) only changes with the
 // clock: a batch slower after a gap is a clock the driver lowered during it. On amdgpu the core clock at the start of
-// each batch is read from sysfs too. It runs with the runtime's own device, so PW_GPU_CLOCKS applies (peak, off):
-// the same probe shows what holding the clock does. PW_CLK_FILL=0.25 keeps the GPU busy that share of each gap with
+// each batch is read from sysfs too. It runs with the runtime's own device, so MKWMP_GPU_CLOCKS applies (peak, off):
+// the same probe shows what holding the clock does. MKWMP_CLK_FILL=0.25 keeps the GPU busy that share of each gap with
 // ~1 ms batches (whether a filler would hold the clock where no driver op exists, as on Windows).
 // Measured 17/11/2026: Radeon 660M (RADV) starts each batch at 400-533 of 1900 MHz after any gap of 8 ms or more,
-// +7 to +42 % a batch (median), 8.0 ms flat with PW_GPU_CLOCKS=peak or PW_CLK_FILL=0.25 (0.1 is not enough);
+// +7 to +42 % a batch (median), 8.0 ms flat with MKWMP_GPU_CLOCKS=peak or MKWMP_CLK_FILL=0.25 (0.1 is not enough);
 // GTX 1050 Ti (Windows) +0 to +14 %.
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,13 +150,13 @@ static double cfg_num(const char *name, double def) {
 }
 
 int probe_gpu_clocks(void) {
-    double target = cfg_num("PW_CLK_TARGET_MS", 8), secs = cfg_num("PW_CLK_SECS", 3), fill = cfg_num("PW_CLK_FILL", 0);
+    double target = cfg_num("MKWMP_CLK_TARGET_MS", 8), secs = cfg_num("MKWMP_CLK_SECS", 3), fill = cfg_num("MKWMP_CLK_FILL", 0);
     if (!vk_init()) { printf("probe-gpu-clocks: FAIL vk_init\n"); return 1; }
     P.c = vk_ctx();
     if (!setup()) { printf("probe-gpu-clocks: FAIL pipeline\n"); return 1; }
-    printf("probe-gpu-clocks: %s (vendor 0x%04x, driver 0x%x), PW_GPU_CLOCKS=%s, filler %.0f %% of each gap\n",
+    printf("probe-gpu-clocks: %s (vendor 0x%04x, driver 0x%x), MKWMP_GPU_CLOCKS=%s, filler %.0f %% of each gap\n",
            P.c->props.deviceName, P.c->props.vendorID, P.c->props.driverVersion,
-           cfg_get("PW_GPU_CLOCKS") ? cfg_get("PW_GPU_CLOCKS") : "auto", fill * 100);
+           cfg_get("MKWMP_GPU_CLOCKS") ? cfg_get("MKWMP_GPU_CLOCKS") : "auto", fill * 100);
     // Calibration back to back (2 s, the clock ramps up): iterations for ~target ms
     uint32_t iters = 1024;
     double g = 0;

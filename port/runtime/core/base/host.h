@@ -17,7 +17,7 @@
 
 // ---- logging and results
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-int rt_player_mode(void);   // core/boot/main.c: PW_PLAYER_MODE=1, nothing that measures the game   // "[host] <msg>\n" to the log, one write
+int rt_player_mode(void);   // core/boot/main.c: MKWMP_PLAYER_MODE=1, nothing that measures the game   // "[host] <msg>\n" to the log, one write
 // Set by the renderer (vk_mem_log.c): frees what it can of `bytes` (idle textures) when an allocation outside it failed;
 // NULL before it starts. cpu/dispatch.c holds it.
 extern void (*rt_relieve_memory)(uint64_t bytes);
@@ -30,8 +30,8 @@ const char *rt_log_path(void);                  // the log file, NULL when this 
 enum { RT_TRACE_SVC = 1, RT_TRACE_HOSTCALL = 2, RT_TRACE_FS = 8, RT_TRACE_GFX = 16, RT_TRACE_PERF = 32,
        RT_TRACE_SCHED = 64, RT_TRACE_AUDIO = 128, RT_TRACE_PRESENT = 256,
        RT_TRACE_DRAW = 512 };   // draw: the replay's per-op and per-draw clocks (a TSC read per stage of every draw)
-extern unsigned rt_trace;                       // from PW_TRACE=svc,host,fs,gfx,perf,sched,audio,present (or all)
-// prof_win.c: PW_PROFILE=<path> sampling profiler; PW_TRACE=perf frame timing (waits of the render thread)
+extern unsigned rt_trace;                       // from MKWMP_TRACE=svc,host,fs,gfx,perf,sched,audio,present (or all)
+// prof_win.c: MKWMP_PROFILE=<path> sampling profiler; MKWMP_TRACE=perf frame timing (waits of the render thread)
 // PERF_TEX: texture uploads on the render thread (deswizzle, decode, staging), PERF_ASTC included
 enum { PERF_PACE, PERF_FENCE, PERF_DRAIN, PERF_PIPE, PERF_TEX, PERF_ASTC, PERF_N };
 void prof_start(void);
@@ -40,7 +40,7 @@ uint64_t perf_begin(void);                      // start time of a wait; pair wi
 void perf_end(int kind, uint64_t t0);           // counts render-thread time only
 void perf_replay(uint64_t t0);                  // replay (NVN -> Vulkan recording) time on any thread, waits inside it included
 void perf_replay_thread(void);                  // the calling thread replays for the render thread: perf_end counts its waits
-void perf_main_thread(void);                    // the calling thread is the guest main thread (PW_PROFILE_MAIN)
+void perf_main_thread(void);                    // the calling thread is the guest main thread (MKWMP_PROFILE_MAIN)
 // Events per 60-frame window: graphics pipelines finished by the background workers, draws skipped while pending,
 // first texture uploads and re-uploads after CPU writes, draws that waited for their pending pipeline and got it, draws
 // into a target the previous frame did not render that waited for their pending pipeline instead of being skipped
@@ -64,9 +64,9 @@ typedef struct {
 } PerfGpu;
 extern void (*perf_gpu_stats)(PerfGpu *out);
 // The performance overlay (perfmon.c): mode 0 off, 1 fps, 2 full. While it is on, perf_present hands every frame to
-// perfmon_frame; full also takes the event counts (perf_count) and the GPU timestamps as PW_TRACE=perf does.
+// perfmon_frame; full also takes the event counts (perf_count) and the GPU timestamps as MKWMP_TRACE=perf does.
 void perf_set_overlay(int mode);
-int perf_gpu_timing(void);                      // GPU timestamps wanted: PW_TRACE=perf or the full overlay
+int perf_gpu_timing(void);                      // GPU timestamps wanted: MKWMP_TRACE=perf or the full overlay
 void perf_gpu_busy(uint64_t ns);                // GPU busy time of a timed submission part (vk_sync.c, any thread)
 uint64_t perf_gpu_busy_total(void);             // its running total (the overlay's GPU time per frame)
 #define RT_RESULT(module, desc) ((uint32_t)(module) | ((uint32_t)(desc) << 9))
@@ -141,7 +141,7 @@ typedef struct { uint64_t base, size; } RtRange;
 typedef struct { RtRange aslr, stack, heap, alias, kernel, hostfn; uint64_t pool; } RtGuestLayout;
 typedef struct { uint64_t base, size; uint32_t state, attr, perm, ipc, device, pad; } RtMemoryInfo;   // Horizon layout
 void mem_init(void);                                       // reserve every region; on a collision re-run the process
-                                                           // (up to 20 times, PW_REEXEC), then fatal
+                                                           // (up to 20 times, MKWMP_REEXEC), then fatal
 const RtGuestLayout *mem_layout(void);
 uint32_t mem_set_heap_size(uint64_t size, uint64_t *addr);                      // 0x01
 uint32_t mem_set_permission(uint64_t a, uint64_t n, uint32_t perm);             // 0x02
@@ -174,9 +174,9 @@ int mem_frozen(uint64_t a);                                // the 2 MiB region o
 void mem_thaw(uint64_t a, uint64_t n);                     // makes the frozen regions over [a, a+n) writable again;
                                                            // before a kernel write (file read) into guest memory;
                                                            // commits the range first (mem_commit_range)
-void mem_host_wrote(uint64_t a, uint64_t n);   // (Port World) the runtime wrote [a, a + n) of guest memory natively:
+void mem_host_wrote(uint64_t a, uint64_t n);   // (MKWMP) the runtime wrote [a, a + n) of guest memory natively:
                                                // the PS5's soft write watch marks it (elsewhere the kernel's watch sees it)
-void mem_commit_range(uint64_t a, uint64_t n);             // Windows' lazy commit (PW_LAZY_COMMIT): the game's
+void mem_commit_range(uint64_t a, uint64_t n);             // Windows' lazy commit (MKWMP_LAZY_COMMIT): the game's
                                                            // pages of [a, a+n) committed now, before something that
                                                            // does not fault into the handler reads or writes them
                                                            // (the kernel, a driver import); a no-op elsewhere
@@ -199,11 +199,11 @@ int mem_base_trap(uint64_t lo, uint64_t hi, uint64_t *bits);   // whole pages of
                                                            // bit per page trapped; 0: no trap map (Windows)
 void mem_base_release(uint64_t lo, uint64_t hi);           // the pages still trapped back to read-write, no copy
 int64_t mem_base_pages(void);                              // pages base-trapped now
-// PW_EARLY_READ=1 (memory_early.c, a diagnosis): the pages a submit's GPU work writes are watched from the submit
+// MKWMP_EARLY_READ=1 (memory_early.c, a diagnosis): the pages a submit's GPU work writes are watched from the submit
 // (fence: its value) until first touched, counting the game's touches before the GPU finished it.
 int mem_early_on(void);
-int mem_early_waits(void);   // an early read of what the GPU writes waits (PW_EARLY_READ 2 or 3)
-// PW_FENCE_EARLY (nvn_api_core.c nvnSyncWait): the game's fence waits end once the submit is recorded, before its GPU
+int mem_early_waits(void);   // an early read of what the GPU writes waits (MKWMP_EARLY_READ 2 or 3)
+// MKWMP_FENCE_EARLY (nvn_api_core.c nvnSyncWait): the game's fence waits end once the submit is recorded, before its GPU
 // work; mem_early_rel is the newest fence so released. An early read then also waits for a writer up to it (the console
 // game finds its bytes there after the wait), and the shadow copy waits for its GPU (vk_sync.c prologue).
 extern int mem_fence_early;
@@ -230,20 +230,20 @@ typedef struct {
 void ldr_load(const char *exefs_dir);                      // load, relocate (overrides applied), seal; once
 int ldr_count(void);
 const RtLoaded *ldr_module(int i);                         // order: main, subsdk0, sdk
-void seqwatch_init(void);                                  // PW_SEQ_WATCH=1: log the game's sequence nodes (seqwatch.c)
-void impcensus_init(void);                                 // PW_IMPORT_CENSUS=<file>: SDK functions main calls
+void seqwatch_init(void);                                  // MKWMP_SEQ_WATCH=1: log the game's sequence nodes (seqwatch.c)
+void impcensus_init(void);                                 // MKWMP_IMPORT_CENSUS=<file>: SDK functions main calls
 void impcensus_hit(uint64_t addr, uint64_t lr);            // from fnprof_hit, while impcensus_on
 void impcensus_write(void);                                // the census file, at exit (prof_write)
 extern volatile int impcensus_on;
-void hostfn_time_report(uint64_t frame);                   // PW_HOST_TIME=1: host functions by time, every 600 presents
-void hostfn_time_window(uint64_t frame);                   // the same since the last report, now (seqwatch.c PW_SEQ_EXIT)
+void hostfn_time_report(uint64_t frame);                   // MKWMP_HOST_TIME=1: host functions by time, every 600 presents
+void hostfn_time_window(uint64_t frame);                   // the same since the last report, now (seqwatch.c MKWMP_SEQ_EXIT)
 void seqwatch_frame(uint64_t frame);                       // each present: phases whose update stopped have ended
-int seqwatch_window(void);                                 // PW_SEQ_EXIT's window is open: no periodic host time report
-int64_t seqwatch_since_us(void);                         // since PW_SEQ_UNTIL's event, -1 before (the A/B world clock)
-int seqwatch_hold(void);                                   // a PW_SEQ_HOLD node is active: no input script presses
+int seqwatch_window(void);                                 // MKWMP_SEQ_EXIT's window is open: no periodic host time report
+int64_t seqwatch_since_us(void);                         // since MKWMP_SEQ_UNTIL's event, -1 before (the A/B world clock)
+int seqwatch_hold(void);                                   // a MKWMP_SEQ_HOLD node is active: no input script presses
 void seqwatch_movie_end(void);                              // a video reached its end of stream (ov_codec.c)
 void seqwatch_log_active(void);                            // ctl seq: the active sequence nodes
-int seqwatch_probe(void);                                  // inside a PW_PROBE window: a probe logs every call
+int seqwatch_probe(void);                                  // inside a MKWMP_PROBE window: a probe logs every call
 uint64_t ldr_symbol(const char *name);                     // exported definition, 0 if none
 uint64_t ldr_plt_stub(const char *module, const char *name); // PLT stub whose GOT slot holds name, 0 if none
 const char *ldr_describe(uint64_t a, char *buf, int n);    // "main+0x1234 (symbol+0x10)", "host <name>", or the address
@@ -268,14 +268,14 @@ void kern_core_back(int *away);
 void kern_checkpoint(void);                                // preemption point, at every SVC and indirect call
 // A preempt request is pending for the thread (Cpu.thread): its RtThread starts with the flag (kernel.c).
 static inline int kern_preempt_pending(const void *thread) { return __atomic_load_n((const int *)thread, __ATOMIC_RELAXED); }
-// Set once before guest threads start (PW_CORE_DIAG, PW_ASYNC_PREEMPT): host calls (hostfn.c) and SVCs (svc.c) count their depth in
+// Set once before guest threads start (MKWMP_CORE_DIAG, MKWMP_ASYNC_PREEMPT): host calls (hostfn.c) and SVCs (svc.c) count their depth in
 // the thread's second int, so the kernel knows whether a core owner runs game code at the top level.
 extern int kern_host_track;
 static inline int *kern_host_depth(void *thread) { return (int *)thread + 1; }
 void kern_host_left(void *thread);                         // back at depth 0 with a preempt request pending
 void kern_core_diag_frame(uint64_t frame, uint64_t interval_ns);   // perf_present, every present (also logs the
                                                            // asynchronous preemption counters)
-void kern_sched_report(uint64_t frame);                    // PW_TRACE=sched: per-thread time split, on present
+void kern_sched_report(uint64_t frame);                    // MKWMP_TRACE=sched: per-thread time split, on present
 uint32_t kern_handle_new(int kind, void *obj);             // kind: KERN_TMEM (svc.c)
 void *kern_handle_get(uint32_t h, int kind);
 void kern_handle_close(uint32_t h);                        // CloseHandle from the host side, any thread; fatal on a
@@ -310,18 +310,18 @@ void rt_patch_hosts(void);                                 // before the dispatc
                                                            // patch page holds (hostfn_seal)
 void rt_patch_switch(int set, int on);                     // at run time (live settings): each site takes the new code
                                                            // the next time it runs
-int64_t frame_step_world_us(void);                         // game time since the phase PW_SEQ_UNTIL waits for, -1 before
-int64_t frame_ab_clock_us(void);                           // the A/B blocks' clock: that one, or without PW_SEQ_UNTIL
+int64_t frame_step_world_us(void);                         // game time since the phase MKWMP_SEQ_UNTIL waits for, -1 before
+int64_t frame_ab_clock_us(void);                           // the A/B blocks' clock: that one, or without MKWMP_SEQ_UNTIL
                                                            // from the first race's first frame; -1 before
-void ctl_init(void);                                       // PW_CTL=<fifo>: commands to the running game (ctl.c)
-void ctl_run(char *line);                                  // one ctl command now (PW_SEQ_CTL, seqwatch.c)
+void ctl_init(void);                                       // MKWMP_CTL=<fifo>: commands to the running game (ctl.c)
+void ctl_run(char *line);                                  // one ctl command now (MKWMP_SEQ_CTL, seqwatch.c)
 void rt_shot_request(const char *path);                    // the next presented frame to path, full size (boot.c)
-void gfx_aspect_set(float a);  // gfx_present.c, from patches.c: PW_ASPECT's width / height when wider than 16:9, else 0
+void gfx_aspect_set(float a);  // gfx_present.c, from patches.c: MKWMP_ASPECT's width / height when wider than 16:9, else 0
 int ov_movie_playing(void);  // ov_codec.c: a full-screen movie (1280 wide or more) gave a frame in the last half second
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)
-// In-launch A/B measurement: PW_AB=<seconds> splits the A/B clock (frame_ab_clock_us) into blocks of that much
-// game time in the order A B B A (repeated; B A A B with PW_AB_INVERT=1); rt_ab() is 1 in the B blocks, 0 in A
-// blocks, before the world clock and without PW_AB. rt_knob(name, def) reads the switch PW_<name> once per call
+// In-launch A/B measurement: MKWMP_AB=<seconds> splits the A/B clock (frame_ab_clock_us) into blocks of that much
+// game time in the order A B B A (repeated; B A A B with MKWMP_AB_INVERT=1); rt_ab() is 1 in the B blocks, 0 in A
+// blocks, before the world clock and without MKWMP_AB. rt_knob(name, def) reads the switch MKWMP_<name> once per call
 // (def when unset): 0 off, 2 for "ab" (on in the B blocks only), 1 for anything else;
 // callers keep it and test it with RT_KNOB_ON. The perf line counts the B frames of its window (tools/ab_summary.py
 // compares the windows that are wholly A or wholly B).
@@ -332,9 +332,9 @@ extern volatile uint64_t nvn_timestamp_last; // nvn_ext.c: the counter timestamp
 void frame_step_present(uint64_t display_ns, int interval); // nvnQueuePresentTexture: the frame's display time and
                                                            // present interval (60 Hz ticks)
 int frame_present_interval(void);   // the interval of the game's last present (1-4), any thread: frame generation's rate
-// PW_FPS=auto (fps_auto.c): the present interval from each frame's measured time, with hysteresis: in vsync ticks of
+// MKWMP_FPS=auto (fps_auto.c): the present interval from each frame's measured time, with hysteresis: in vsync ticks of
 // hz (0 is 60; this tree runs the logic at 60 only), 1 to FPS_AUTO_MAX * hz / 60 (15 fps at any rate).
-// (Kart World) mkw-recomp 0.1.21's controller (8d0df871, 8ca3cf09, 86a6e6e8): trials below 30 fps, ups only on game time
+// (MKWMP) mkw-recomp 0.1.21's controller (8d0df871, 8ca3cf09, 86a6e6e8): trials below 30 fps, ups only on game time
 // lost, a trial's first frames not judged on the ramp.
 #define FPS_AUTO_MAX 4
 #define FPS_AUTO_HIST 120
@@ -363,14 +363,14 @@ int fps_auto_step(FpsAuto *a, double measured_ms, double real_ms, double game_ms
 int probe_discord(void);                                   // discord_probe.c: Rich Presence against the local Discord
 int probe_dsu(void);                                       // dsu_probe.c: the DSU motion client against a fake server
 int probe_fps(void);                                       // fps_probe.c: the controller on synthetic frame times
-void lat_input_read(void);                                 // vk_latency.c PW_LATENCY: the game read the controller
+void lat_input_read(void);                                 // vk_latency.c MKWMP_LATENCY: the game read the controller
 void lat_game_present(uint64_t slot);                      // ... and presented the frame shown at slot (pacer, ns)
-void lat_mark(const char *what);                           // ... a frame event, logged in PW_PROBE's window
-// PW_LOW_LATENCY (frame_jit.c): acquires wait until the next slot minus the frame's measured work
+void lat_mark(const char *what);                           // ... a frame event, logged in MKWMP_PROBE's window
+// MKWMP_LOW_LATENCY (frame_jit.c): acquires wait until the next slot minus the frame's measured work
 void frame_jit_present(uint64_t slot, uint64_t acquired);  // nvnQueuePresentTexture: the frame's slot, its acquire (ns)
 void frame_jit_slack(uint64_t slot, int64_t slack);        // present thread: slot minus GPU done (< 0: not ready)
 uint64_t frame_jit_start(uint64_t next_slot);              // acquire: the time to wait until, 0 none
-void frame_rate_host(uint64_t patch_page);                 // game.c PW_FPS: register its host function (patches.c)
+void frame_rate_host(uint64_t patch_page);                 // game.c MKWMP_FPS: register its host function (patches.c)
 void frame_rate_init(uint64_t patch_page);                 // and point the frame object's vtable slot at it
 void race_scene_host(uint64_t patch_page);                 // race_scene.c: register its host function (patches.c)
 void race_scene_init(uint64_t patch_page);                 // point the race nodes' start slots at it (after seqwatch)
@@ -383,7 +383,7 @@ typedef struct { const char *exefs, *romfs, *profile; int boot; double seconds; 
                                                            // romfs: the dump's loose romfs/ directory or
                                                            // its .nup package;
                                                            // frames: --frames N (0 = no limit); shot: --shot
-                                                           // PATH; gpu: PW_GPU
+                                                           // PATH; gpu: MKWMP_GPU
 const RtConfig *rt_config(void);
 void rt_boot_event(const char *what, Cpu *c, const char *detail);   // checkpoint log; "nvn" ends --boot
 void rt_boot(void);                                        // boot.c
@@ -400,7 +400,7 @@ int probe_window(void);                                    // gfx_window_probe.c
 int probe_vkmem(void), probe_vkexec(void), probe_astc(void);                 // tex_probe.c, vk_exec_probe.c, astc_probe.c
 int probe_texpre(void);                                    // texpre_probe.c: GPU BC7 against bc7enc on game textures
 int probe_framegen(void);                                  // fg_probe.c: frame generation on two pictures
-int probe_gpu_clocks(void);                                // clk_probe.c: the GPU clock after idle gaps (PW_GPU_CLOCKS)
+int probe_gpu_clocks(void);                                // clk_probe.c: the GPU clock after idle gaps (MKWMP_GPU_CLOCKS)
 
 int vk_texpre_encode(void);                                  // vk_texpre.c: --texpre (BC7 of the recorded ASTC textures)
 int vk_pipeline_prewarm_main(void);                          // vk_pipe_pairs.c: --prewarm (setup's warm step, no game)

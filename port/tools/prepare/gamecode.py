@@ -52,12 +52,12 @@ def write_link_response(rsp: Path, objects: list[Path], windows_quoting: bool) -
 
 
 def cpu_level() -> str:
-    """The x86-64 level the game code is built for: v3 (AVX2, FMA, BMI2: build.py ARCH_FLAGS) or, with PW_SETUP_CPU=v2,
+    """The x86-64 level the game code is built for: v3 (AVX2, FMA, BMI2: build.py ARCH_FLAGS) or, with MKWMP_SETUP_CPU=v2,
     x86-64-v2 (SSE4.2), for CPUs without AVX2 (an AMD FX, an Intel Core before Haswell). Each level has its own object
     keys (the flags are in them)."""
-    level = os.environ.get("PW_SETUP_CPU", "v3")
+    level = os.environ.get("MKWMP_SETUP_CPU", "v3")
     if level not in ("v2", "v3"):
-        sys.exit(f"PW_SETUP_CPU={level}: v2 or v3")
+        sys.exit(f"MKWMP_SETUP_CPU={level}: v2 or v3")
     return level
 
 

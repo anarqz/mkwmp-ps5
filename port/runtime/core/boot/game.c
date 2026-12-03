@@ -1,16 +1,16 @@
 // The game clock the shared runtime reads (host.h frame_step_*), for Mario Kart World: counted from presents, and
-// for the A/B blocks from the phase PW_SEQ_UNTIL waits for. Resolution and frame-rate patch sites
+// for the A/B blocks from the phase MKWMP_SEQ_UNTIL waits for. Resolution and frame-rate patch sites
 // of other games have no MKW counterpart.
 //
-// Frame rate (PW_FPS, Screen tab): the game picks its present interval each frame in its frame object's per-frame
+// Frame rate (MKWMP_FPS, Screen tab): the game picks its present interval each frame in its frame object's per-frame
 // virtual (1.0.0: main+0x3a9e28, column main+0x329fc70 slot 28; 1.8.0: main+0x69cbb0, column main+0x367a9e0 slot 28;
 // version.c) from the time it measured for the frame, and its game clock (1.0.0: [main+0x33e6ae8]) advances by that
 // interval: a frame at interval 1 is 1/60 s of game time. Its wait for the GPU
-// counts only through the GPU timestamps (vk_exec_xfer.c PW_REPORT_GPU_END): with the submit's time instead, a
+// counts only through the GPU timestamps (vk_exec_xfer.c MKWMP_REPORT_GPU_END): with the submit's time instead, a
 // machine near 30 fps stayed at interval 1 and the race ran at half speed (Adrià 09/11/2026: "como si estuviera en
 // modo 60 yendo a 30"). [obj+0x210] = 1 or 2 is the game's own fixed interval, which skips that choice; any other
 // non-zero value skips it too and keeps the interval in [+0x214] as it is (main+0x3aa034), so 20 and 15 fps (3 and 4)
-// need no patch: both words are written before each call. PW_FPS: auto (the game's own choice while it holds 30 fps,
+// need no patch: both words are written before each call. MKWMP_FPS: auto (the game's own choice while it holds 30 fps,
 // fps_auto.c's 3 or 4 below that in a race; auto_want), 60, 30, 20, 15, or game (the game's own choice, 1-2: the
 // console's, for A/B).
 #include <stdatomic.h>
@@ -30,18 +30,18 @@
 
 static _Atomic uint64_t ticks;   // 60 Hz ticks since the first present
 
-// MKW has no save-load point: the A/B blocks (PW_AB, perf.c rt_ab) count from the phase PW_SEQ_UNTIL waits for
+// MKW has no save-load point: the A/B blocks (MKWMP_AB, perf.c rt_ab) count from the phase MKWMP_SEQ_UNTIL waits for
 // (the race's start in tools/run/race.sh), so both halves measure the same scene.
 int64_t frame_step_world_us(void) { return seqwatch_since_us(); }
 
-// The A/B blocks' clock (perf.c rt_ab): frame_step_world_us when PW_SEQ_UNTIL is set (our scripts), else from the
-// first frame of the first race. A player's run of a release has no PW_SEQ_UNTIL: the world clock never started and
-// every frame was A, so PW_AB=<s> with a switch at "ab" measured nothing (#590; Kart World: mkw-recomp 4764d50c).
+// The A/B blocks' clock (perf.c rt_ab): frame_step_world_us when MKWMP_SEQ_UNTIL is set (our scripts), else from the
+// first frame of the first race. A player's run of a release has no MKWMP_SEQ_UNTIL: the world clock never started and
+// every frame was A, so MKWMP_AB=<s> with a switch at "ab" measured nothing (#590; MKWMP: mkw-recomp 4764d50c).
 int64_t frame_ab_clock_us(void) {
     static int seq = -1;
     static _Atomic uint64_t race_t0;
     if (seq < 0) {
-        const char *u = cfg_get("PW_SEQ_UNTIL");
+        const char *u = cfg_get("MKWMP_SEQ_UNTIL");
         seq = u && *u;
     }
     if (seq) return seqwatch_since_us();
@@ -57,17 +57,17 @@ int64_t frame_ab_clock_us(void) {
 
 uint64_t frame_step_ticks(void) { return atomic_load_explicit(&ticks, memory_order_relaxed); }
 
-// (Kart World) mkw-recomp 579ce8e4: PW_FPS in effect: "auto" while a plugin holds the hacks' lock (core/hacks/lock.c;
-// MKWMP takes it online), whatever portworld.ini, the environment or the menu says. A fixed rate the console does not
+// (MKWMP) mkw-recomp 579ce8e4: MKWMP_FPS in effect: "auto" while a plugin holds the hacks' lock (core/hacks/lock.c;
+// MKWMP takes it online), whatever mkwmp.ini, the environment or the menu says. A fixed rate the console does not
 // hold runs the race in slow motion, since each frame advances its interval and no more; in a session the plugin keeps
 // fair that player falls behind the others, while auto keeps 1.00x down to 15 fps. Logged when the lock overrides a value.
 static const char *fps_setting(void) {
-    const char *v = cfg_value("PW_FPS");
+    const char *v = cfg_value("MKWMP_FPS");
     static int told;
     int over = hacks_locked() && strcmp(v, "auto");
     if (over != told) {
         told = over;
-        rt_log("game: frame rate %s (PW_FPS %s)", over ? "automatic while a plugin holds the hacks' lock" : "as set", v);
+        rt_log("game: frame rate %s (MKWMP_FPS %s)", over ? "automatic while a plugin holds the hacks' lock" : "as set", v);
     }
     return hacks_locked() ? "auto" : v;
 }
@@ -88,7 +88,7 @@ static void speed_note(int interval) {
     if (interval != sp.interval) sp.changes++, sp.interval = interval;
     if (now - sp.t0 < SPEED_WINDOW_NS) return;
     double real = (double)(now - sp.t0) / 1e9;
-    rt_log("game: speed %.2fx over %.1f s (%u frames, %u interval changes, PW_FPS %s)",
+    rt_log("game: speed %.2fx over %.1f s (%u frames, %u interval changes, MKWMP_FPS %s)",
            (double)(clock - sp.clock0) / 60.0 / real, real, sp.frames, sp.changes, fps_setting());
     sp.t0 = now, sp.clock0 = clock, sp.frames = sp.changes = 0;
 }
@@ -104,7 +104,7 @@ void frame_step_present(uint64_t display_ns, int interval) {
     speed_note(interval);
 }
 
-// PW_FRAME_TRACE=1 (diagnosis, game/speed): one line per frame with what the game's interval choice reads. The
+// MKWMP_FRAME_TRACE=1 (diagnosis, game/speed): one line per frame with what the game's interval choice reads. The
 // frame object keeps [+0xf0] the tick its last frame ended, [+0x128] the measured time (the CPU up to after its update,
 // raised by main+0x13e174 to the GPU timestamp of the frame's last counter report minus [+0xf0], read with
 // nvnDeviceGetTimestampInNanoseconds), [+0xe8] the whole CPU frame, [+0x214] the interval and [+0x218] the accumulated
@@ -132,11 +132,11 @@ static int fixed_interval(const char *fps) {
     return 0;
 }
 
-// PW_FPS=auto: the frame's interval from the time the game measured for the last one ([+0x128], ticks), logged
+// MKWMP_FPS=auto: the frame's interval from the time the game measured for the last one ([+0x128], ticks), logged
 // when it changes with the median that moved it.
-// (Kart World) mkw-recomp 8ca3cf09: each frame's game time too (the 60 Hz ticks its present advanced: this tree runs the
+// (MKWMP) mkw-recomp 8ca3cf09: each frame's game time too (the 60 Hz ticks its present advanced: this tree runs the
 // logic at 60 only), so an up answers game time lost and not late frames the pacer catches up; out of a race the
-// controller stays at 30 at most. PW_FPS_AUTO_LOSS=0 the rule before it (an up on the median alone).
+// controller stays at 30 at most. MKWMP_FPS_AUTO_LOSS=0 the rule before it (an up on the median alone).
 static int auto_interval(uint64_t obj) {
     static FpsAuto a;
     static int ready, loss_mode = -1;
@@ -145,7 +145,7 @@ static int auto_interval(uint64_t obj) {
     if (!ready) fps_auto_reset(&a), ready = 1;
     if (loss_mode < 0) {
         loss_mode = rt_knob("FPS_AUTO_LOSS", "1");
-        if (loss_mode != 1) rt_log("game: auto moves up on the median alone (PW_FPS_AUTO_LOSS)");
+        if (loss_mode != 1) rt_log("game: auto moves up on the median alone (MKWMP_FPS_AUTO_LOSS)");
     }
     a.median_up = !RT_KNOB_ON(loss_mode);
     fps_auto_cap(&a, race_scene_on() ? 0 : OUT_OF_RACE_MAX);   // 20 and 15 only in a race (host_frame_update)
@@ -161,7 +161,7 @@ static int auto_interval(uint64_t obj) {
     return iv;
 }
 
-// PW_FPS=auto's interval to write, 0 for the game's own choice. While the controller fits 30 fps (interval 1 or 2) the
+// MKWMP_FPS=auto's interval to write, 0 for the game's own choice. While the controller fits 30 fps (interval 1 or 2) the
 // game picks 1 or 2 each frame from its own lateness, as on the console: a PC at 45-55 fps alternates them at 1.00x
 // (v0.1.11, fl124a). A whole interval there held such a PC at 30, since 60 needs a 2 s median under 14.2 ms, and 60
 // forced ran it in slow motion (#442, #446: auto at 2 on 20-25 ms frames; v0.1.12). Below 30 the game's choice stops
@@ -170,17 +170,17 @@ static int auto_interval(uint64_t obj) {
 // which would change from one frame to the next.
 static int auto_want(uint64_t obj) {
     int iv = auto_interval(obj);
-    if (strcmp(cfg_value("PW_FRAMEGEN"), "off")) return iv;
+    if (strcmp(cfg_value("MKWMP_FRAMEGEN"), "off")) return iv;
     return iv > OUT_OF_RACE_MAX && race_scene_on() ? iv : 0;
 }
 
-// The game thread, once per frame: PW_FPS into the fixed interval, then the game's own function. saved: the game's
-// value before the first forced frame, put back with PW_FPS=game.
+// The game thread, once per frame: MKWMP_FPS into the fixed interval, then the game's own function. saved: the game's
+// value before the first forced frame, put back with MKWMP_FPS=game.
 static void host_frame_update(Cpu *c) {
     static int saved = -1;
     uint32_t *fixed = (uint32_t *)(uintptr_t)(c->x[0] + FRAME_FIXED);
     const char *fps = fps_setting();   // auto while a plugin holds the hacks' lock
-    // A full-screen movie (a cup opening) goes at the game's own choice, 60 or 30 as on the console, whatever PW_FPS
+    // A full-screen movie (a cup opening) goes at the game's own choice, 60 or 30 as on the console, whatever MKWMP_FPS
     // says: at 15 it played at 15 and its skip (core/hacks/skip.c, presses counted in 60 Hz ticks) never landed
     // (gp15a, vis2: "no end of the movie after 600 ticks"; Adrià 15/11/2026: "the video does not skip and looks laggy")
     // A cup opening goes at 1 from its file's open until its decoder closes (core/hacks/skip.c): opened at 2 or 4 it
@@ -205,14 +205,14 @@ static void host_frame_update(Cpu *c) {
     if (want) {
         if (saved < 0) {
             saved = (int)*fixed;
-            rt_log("game: present interval fixed at %d (PW_FPS %s; the game's value was %d)", want, fps, saved);
+            rt_log("game: present interval fixed at %d (MKWMP_FPS %s; the game's value was %d)", want, fps, saved);
         }
         *fixed = (uint32_t)want;
         *(uint32_t *)(uintptr_t)(c->x[0] + FRAME_INTERVAL) = (uint32_t)want;   // 3 and 4: the game leaves it
     } else if (saved >= 0) {
         *fixed = (uint32_t)saved;
         saved = -1;
-        rt_log("game: present interval chosen by the game again (PW_FPS %s)", fps);
+        rt_log("game: present interval chosen by the game again (MKWMP_FPS %s)", fps);
     }
     uint64_t obj = c->x[0], t0 = kern_now_ns();
     lat_mark("frame update start");
@@ -228,12 +228,12 @@ void frame_rate_init(uint64_t patch_page) {
     const RtVersion *v = rt_version();
     uint64_t at = rt_main_addr(v->frame_slot), fn = rt_main_addr(v->frame_update);
     if (!at || !fn) {
-        rt_log("game: no frame update address for game version %s: PW_FPS has no effect", v->display);
+        rt_log("game: no frame update address for game version %s: MKWMP_FPS has no effect", v->display);
         return;
     }
     uint64_t *slot = (uint64_t *)(uintptr_t)at;
     if (*slot != fn) {
-        rt_log("game: vtable slot %#llx holds %#llx, not the frame update: PW_FPS has no effect",
+        rt_log("game: vtable slot %#llx holds %#llx, not the frame update: MKWMP_FPS has no effect",
                (unsigned long long)at, (unsigned long long)*slot);
         return;
     }

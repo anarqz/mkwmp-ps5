@@ -1,5 +1,5 @@
 // Part of the kernel (kernel.c; split from it 06/11/2026, same sources and licences as its header).
-// PW_CRIT, the PW_TRACE=sched accounting and report, and PW_CORE_DIAG: diagnostics of the scheduler.
+// MKWMP_CRIT, the MKWMP_TRACE=sched accounting and report, and MKWMP_CORE_DIAG: diagnostics of the scheduler.
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,9 +10,9 @@
 #include "platform/platform.h"
 
 
-// ---- PW_CRIT=<first>-<last frame> with PW_TRACE=sched: every state change and wake of the guest threads and
-// every present over those frames, written to PW_CRIT_OUT (default crit.bin) at the last one, for
-// tools/crit_path.py, which walks the chain of waits back from each present (holding G). PW_CRIT=w<lo>-<hi> takes
+// ---- MKWMP_CRIT=<first>-<last frame> with MKWMP_TRACE=sched: every state change and wake of the guest threads and
+// every present over those frames, written to MKWMP_CRIT_OUT (default crit.bin) at the last one, for
+// tools/crit_path.py, which walks the chain of waits back from each present (holding G). MKWMP_CRIT=w<lo>-<hi> takes
 // world-clock seconds instead (frame_step_world_us): from the first present at or after lo to the first after hi, so a
 #define CRIT_N (1u << 22)                // 128 MiB, about 2000 fight frames
 static CritEv *g_crit;
@@ -28,7 +28,7 @@ void crit_add(int kind, uint32_t a, uint32_t b, int st, uint64_t obj, uint64_t t
     else __atomic_store_n(&g_crit_n, CRIT_N, __ATOMIC_RELAXED);
 }
 
-// ---- PW_TRACE=sched accounting (holding G)
+// ---- MKWMP_TRACE=sched accounting (holding G)
 #define RW_N 32
 static RtThread *g_render;                               // the thread that presents (sched trace, core diag)
 typedef struct { int st; uint32_t waker; uint64_t obj, ns; } WaitRec;
@@ -63,7 +63,7 @@ void acct(RtThread *t, int st) {
     t->st_since = now;
 }
 
-// ---- PW_CORE_DIAG=1: why ready threads wait for a virtual core, and for how long
+// ---- MKWMP_CORE_DIAG=1: why ready threads wait for a virtual core, and for how long
 // Each core wait is split into classes: the owner asked to give the core up ran game code (DG_GAME, the part an
 // asynchronous preemption would remove), was in a host call or SVC that kept the core (DG_HOST), every owner the waiter
 // may displace was of better or equal priority (DG_EQ: Horizon waits too), or the worse owners were claimed by better
@@ -89,11 +89,11 @@ uint64_t g_dg_samples, g_dg_lines, g_sync36, g_sync36_flag;
 
 void diag_init(void) {
     if (g_diag >= 0) return;
-    const char *e = cfg_get("PW_CORE_DIAG");
+    const char *e = cfg_get("MKWMP_CORE_DIAG");
     g_diag = e && *e && strcmp(e, "0");
     if (g_diag) {
         kern_host_track = 1;
-        rt_log("core-diag: on (PW_CORE_DIAG)");
+        rt_log("core-diag: on (MKWMP_CORE_DIAG)");
     }
 }
 
@@ -195,7 +195,7 @@ void dg_sample(RtThread *t) {
 
 // perf_present, every present: a line for a present over 25 ms, the 60-present summary.
 void kern_core_diag_frame(uint64_t frame, uint64_t interval_ns) {
-    if (g_ap > 0 && frame && frame % 600 == 0) {   // PW_ASYNC_PREEMPT counters since the start
+    if (g_ap > 0 && frame && frame % 600 == 0) {   // MKWMP_ASYNC_PREEMPT counters since the start
         lock();
         uint64_t v[8] = {g_ap_sent, g_ap_taken, g_ap_host, g_ap_pc, g_ap_deferred, g_ap_fail, g_ap_spin_ok, g_sync36};
         unlock();
@@ -258,11 +258,11 @@ void kern_core_diag_frame(uint64_t frame, uint64_t interval_ns) {
     }
     if (o) rt_log("core-diag: owners (ms/frame):%s", s);
 }
-// PW_TRACE=sched: every 120 presents, the time split of the busiest threads (running, waiting for a core, host
+// MKWMP_TRACE=sched: every 120 presents, the time split of the busiest threads (running, waiting for a core, host
 // calls) and of the render thread, the render and the main thread's longest waits by object and by the thread whose
 // signal ended them, and the preemption latency.
 #define REP_N 8
-// At each present (holding G): starts recording at PW_CRIT's first frame, stops and writes the file at its last.
+// At each present (holding G): starts recording at MKWMP_CRIT's first frame, stops and writes the file at its last.
 // File: "CRIT", thread count, event count (u32 each); per thread handle, priority, flags (1 main, 2 presents), host
 // tid (u32 each); then the CritEv records.
 #define CRIT_WINDOWS 8
@@ -281,7 +281,7 @@ typedef struct { uint32_t *rows, nt, n; uint64_t lo, hi; } CritJob;
 static volatile int g_crit_writing;   // a window's file being written: no recording until it is
 static void crit_writer(void *arg) {
     CritJob *j = arg;
-    const char *base = cfg_get("PW_CRIT_OUT");
+    const char *base = cfg_get("MKWMP_CRIT_OUT");
     char path[512];
     snprintf(path, sizeof path, crit_nw > 1 ? "%s.%d" : "%s", base && *base ? base : "crit.bin", crit_at + 1);
     FILE *f = fopen(path, "wb");
@@ -306,7 +306,7 @@ static void crit_frame(RtThread *self, uint64_t frame) {
     static int parsed;
     if (!parsed) {
         parsed = 1;
-        const char *e = cfg_get("PW_CRIT");
+        const char *e = cfg_get("MKWMP_CRIT");
         unsigned long long lo, hi;
         double wl, wh;
         if (e && e[0] == 'w' && sscanf(e + 1, "%lf-%lf", &wl, &wh) == 2 && wl >= 0 && wl < wh &&
@@ -315,7 +315,7 @@ static void crit_frame(RtThread *self, uint64_t frame) {
             g_crit_lo = g_crit_hi = UINT64_MAX;
             rt_log("crit: recording world seconds %g-%g", wl, wh);
         } else if (e && sscanf(e, "%llu-%llu", &lo, &hi) == 2 && lo < hi && (g_crit = malloc(CRIT_N * sizeof *g_crit))) {
-            // (Port World) several windows, "lo-hi,lo-hi,...", one file each (PW_CRIT_OUT.1, .2, ...): one Grand Prix
+            // (MKWMP) several windows, "lo-hi,lo-hi,...", one file each (MKWMP_CRIT_OUT.1, .2, ...): one Grand Prix
             // run covers several races and circuits (2026-11-19: the closing check of every improvement)
             crit_nw = 0;
             for (const char *p = e; p && crit_nw < CRIT_WINDOWS; p = strchr(p, ','), p = p ? p + 1 : NULL)
@@ -338,7 +338,7 @@ static void crit_frame(RtThread *self, uint64_t frame) {
     crit_add(CRIT_FRAME, self ? self->handle : 0, 0, 0, frame, kern_now_ns());
     if (frame < g_crit_hi) return;
     g_crit_on = 0;
-    // (Port World) written by a thread of its own, not here under G: writing 30-36 MB to the USB drive while holding G
+    // (MKWMP) written by a thread of its own, not here under G: writing 30-36 MB to the USB drive while holding G
     // stopped every guest thread for 5-67 s at each window's end (run p90, 2026-11-19). The thread rows are copied now;
     // the next window starts once the file is written (crit_frame waits for g_crit_writing to clear).
     uint32_t nt = 0;

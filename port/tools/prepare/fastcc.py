@@ -6,7 +6,7 @@ for the same machine code (objdump identical; only section order and the version
 that line (zig's libc headers, the target, the flags); LLVM's clang runs it with each chunk's paths put in. Same
 version, same line: the objects keep zig's key, so either compiler's objects are reused by the other.
 zig compiles as before when the package has no clang, it does not start (a Linux older than glibc 2.34 or libstdc++
-of GCC 12), its version is not zig's, or PW_SETUP_CC=zig. zig still links. Not run on its own.
+of GCC 12), its version is not zig's, or MKWMP_SETUP_CC=zig. zig still links. Not run on its own.
 """
 
 import os
@@ -78,8 +78,8 @@ def setup(zig_cc: list[str], package: Path, obj: Path, flag_sets: list[list[str]
     """The Cc1 for these flag sets, or None (zig compiles) with the reason in setup.log."""
     clang = clang_path(package)
     why = ""
-    if os.environ.get("PW_SETUP_CC") == "zig":
-        why = "PW_SETUP_CC=zig"
+    if os.environ.get("MKWMP_SETUP_CC") == "zig":
+        why = "MKWMP_SETUP_CC=zig"
     elif Path(zig_cc[0]).stem != "zig":
         why = f"the compiler is {zig_cc[0]}, not zig"
     elif not clang.is_file():

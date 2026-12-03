@@ -1,12 +1,13 @@
-PortWorld-PS5
-=============
+MKWMP-PS5
+=========
 
-PortWorld-PS5 runs Mario Kart World on the PlayStation 5. It contains no game data, keys, firmware or Sony SDK files:
-the player supplies their own copy of the game.
+MKWMP-PS5 runs Mario Kart World on the PlayStation 5, with the MKWMP online mod built in. It is a modified version of
+PortWorld-PS5 by elmonomalvad0 (https://github.com/elmonomalvad0/PortWorld-PS5), changed since 2026-12-01 (see the git
+history). It contains no game data, keys, firmware or Sony SDK files: the player supplies their own copy of the game.
 
 License of the whole
 --------------------
-PortWorld-PS5 as distributed is licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later;
+MKWMP-PS5 as distributed is licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later;
 full text in COPYING). Every file keeps its own copyright and license: the parts under the MIT License, zlib License
 and other permissive licenses remain under them, and their notices must be kept in any copy.
 
@@ -32,6 +33,8 @@ zlib License:
   - deko3d                              Copyright (C) 2018-2020 fincs        (full notice in port/runtime/gfx/nvn/tex/nvn_tex.c)
 
 GPL-3.0-or-later (COPYING):
+  - PortWorld-PS5                       Copyright (C) 2026 elmonomalvad0    (the PS5 port this project is built on)
+  - MKWMP                               Copyright (C) 2026 Alexandre Moraes   (mkwmp/, a git submodule)
   - PS5_Vulkan                          Copyright (C) 2026 Mihawk-99; Copyright (C) 2026 BlackBearReloaded
   - Longshot, Hookshot                  Copyright (C) 2026 the Longshot contributors; NotRexed and the Hookshot contributors
   - PS5_MihawkGen                       Copyright (C) 2026 Mihawk          (port/runtime/third_party/mihawkgen)
@@ -41,7 +44,7 @@ AMD FidelityFX, Roboto, Nunito (SIL Open Font License 1.1: port/runtime/ui/fonts
 nvsass-disassembler and DocumentSASS.
 
 Mario Kart World, Nintendo Switch and Nintendo Switch 2 are trademarks of Nintendo. PlayStation and PS5 are trademarks
-of Sony Interactive Entertainment. PortWorld-PS5 is not affiliated with or endorsed by either.
+of Sony Interactive Entertainment. MKWMP-PS5 is not affiliated with or endorsed by either.
 
 
 MIT License

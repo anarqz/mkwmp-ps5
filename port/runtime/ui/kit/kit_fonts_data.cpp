@@ -10,28 +10,28 @@
 static const unsigned char nunito_regular[] = {
 #if defined(__has_embed)
 #embed "../fonts/Nunito-Regular.ttf"
-#else   // (Port World) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
+#else   // (MKWMP) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
 #include "nunito_regular_ttf.inc"
 #endif
 };
 static const unsigned char nunito_semibold[] = {
 #if defined(__has_embed)
 #embed "../fonts/Nunito-SemiBold.ttf"
-#else   // (Port World) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
+#else   // (MKWMP) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
 #include "nunito_semibold_ttf.inc"
 #endif
 };
 static const unsigned char nunito_bold[] = {
 #if defined(__has_embed)
 #embed "../fonts/Nunito-Bold.ttf"
-#else   // (Port World) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
+#else   // (MKWMP) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
 #include "nunito_bold_ttf.inc"
 #endif
 };
 static const unsigned char nunito_extrabold[] = {
 #if defined(__has_embed)
 #embed "../fonts/Nunito-ExtraBold.ttf"
-#else   // (Port World) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
+#else   // (MKWMP) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
 #include "nunito_extrabold_ttf.inc"
 #endif
 };

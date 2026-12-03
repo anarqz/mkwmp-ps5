@@ -177,7 +177,7 @@ int plat_mem_poke(uint64_t addr, const void *src, size_t n) {
     return fd >= 0 && pwrite(fd, src, n, (off_t)addr) == (ssize_t)n;
 }
 
-// Reads through the page protection, as plat_mem_poke writes: the runtime copying a page PW_EARLY_READ watches.
+// Reads through the page protection, as plat_mem_poke writes: the runtime copying a page MKWMP_EARLY_READ watches.
 int plat_mem_peek(void *dst, uint64_t addr, size_t n) {
     int fd = self_mem();
     return fd >= 0 && pread(fd, dst, n, (off_t)addr) == (ssize_t)n;
@@ -302,7 +302,7 @@ static long fault_err(const ucontext_t *u) { return u->uc_mcontext.gregs[REG_ERR
 #define UC_RET(u) (*(const uint64_t *)(uintptr_t)(u)->uc_mcontext.gregs[REG_RSP])
 #endif
 
-// (Port World) plat_guard_run, as anarqz/mkw-recomp's linux_mem.c (native-ui, 1e8bfb49): the thread's innermost guard
+// (MKWMP) plat_guard_run, as anarqz/mkw-recomp's linux_mem.c (native-ui, 1e8bfb49): the thread's innermost guard
 // and the fault it took (fault_handler jumps back to it).
 static _Thread_local sigjmp_buf *guard_jb;
 static _Thread_local PlatCrash guard_why;
@@ -317,7 +317,7 @@ static void fault_handler(int sig, siginfo_t *si, void *uc) {
     plat_fault_ret = (uint64_t)UC_RET(u);   // a leaf (libc memcpy): its caller
     if (sig == SIGSEGV && fault_hook && fault_hook((uint64_t)(uintptr_t)si->si_addr)) return;   // reads too: traps
     uintptr_t rip = (uintptr_t)UC_PC(u);
-    if (guard_jb) {   // (Port World) inside plat_guard_run, in any module: the guarded call ends here, the game goes on
+    if (guard_jb) {   // (MKWMP) inside plat_guard_run, in any module: the guarded call ends here, the game goes on
         sigjmp_buf *jb = guard_jb;
         Dl_info in = {0}, exe = {0};
         int known = dladdr((void *)rip, &in) != 0;
@@ -387,7 +387,7 @@ void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
     fault_install();
 }
 
-int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {   // (Port World) platform.h
+int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {   // (MKWMP) platform.h
     sigjmp_buf jb;
     sigjmp_buf *outer = guard_jb;
     fault_install();

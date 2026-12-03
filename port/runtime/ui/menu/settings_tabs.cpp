@@ -19,7 +19,7 @@ extern "C" {
 #include "cfg.h"
 #include "fs.h"
 #include "gfx.h"
-#include "hacks.h"   // (Port World, the recorder's merge) hacks_locked
+#include "hacks.h"   // (MKWMP, the recorder's merge) hacks_locked
 #include "input.h"
 #include "input_map.h"
 #include "platform/platform.h"
@@ -36,7 +36,7 @@ static int g_gpu_n = -1;   // -1: not listed yet
 static uint32_t g_gpu_vram_mb[MAX_GPUS];   // the largest device-local heap, for Auto-set
 static bool g_gpu_discrete[MAX_GPUS];
 
-// The Vulkan devices in vkEnumeratePhysicalDevices order, which PW_GPU_INDEX counts in (vk_device.c pick_device).
+// The Vulkan devices in vkEnumeratePhysicalDevices order, which MKWMP_GPU_INDEX counts in (vk_device.c pick_device).
 void settings_list_gpus(VkInstance inst) {
     if (g_gpu_n >= 0) return;
     VkPhysicalDevice pd[MAX_GPUS];
@@ -80,7 +80,7 @@ static void row_game_lang(void) {
     const char *vals[sizeof langs / sizeof *langs + 1], *names[sizeof langs / sizeof *langs + 1];
     vals[0] = "";
     names[0] = menu_text(UI_MENU_GAME_LANG_AUTO);
-    const char *now = cfg_value("PW_LANG");
+    const char *now = cfg_value("MKWMP_LANG");
     int cur = *now ? -1 : 0;
     // Prefer a dedicated row over a shared UI catalog. Aliases such as en-GB still show their language.
     int i = 1;
@@ -92,10 +92,10 @@ static void row_game_lang(void) {
         else if (cur < 0 && !strcmp(ui_text_lang(now), ui_text_lang(vals[i]))) cur = i;
         i++;
     }
-    opt_choice_list("PW_LANG", UI_MENU_GAME_LANG, vals, names, N, UI_MENU_GAME_LANG_DESC, cur);
+    opt_choice_list("MKWMP_LANG", UI_MENU_GAME_LANG, vals, names, N, UI_MENU_GAME_LANG_DESC, cur);
 }
 
-// The menu's name of a PW_VK_PRESENT mode (gfx_window_present_mode); NULL for another.
+// The menu's name of a MKWMP_VK_PRESENT mode (gfx_window_present_mode); NULL for another.
 const char *settings_present_name(const char *mode) {
     static const struct { const char *mode; UiTextId name; } names[] = {
         {"mailbox", UI_MENU_PRESENT_MAILBOX}, {"fifo", UI_MENU_PRESENT_VSYNC}, {"immediate", UI_MENU_PRESENT_IMMEDIATE},
@@ -116,19 +116,19 @@ static void locked_next(void) {
 // The window and the picture's shape on it.
 static void tab_screen(float scale) {
     opt_begin("##screen", scale);
-    // Port World (18/11/2026): no window settings (full screen, window size, graphics card, presentation);
+    // MKWMP (18/11/2026): no window settings (full screen, window size, graphics card, presentation);
     // the console has one full screen, one GPU and its own presentation
     opt_group(UI_MENU_GRAPHICS);
-    // Port World: no "Picture fit" (bars or stretched when a window's shape differs; the console's output is 16:9)
+    // MKWMP: no "Picture fit" (bars or stretched when a window's shape differs; the console's output is 16:9)
     {   // the cameras' aspect and the output's width (core/boot/patches.c, set aspect), read at start
         static const char *const vals[] = {"16:9", "window", "21:9", "32:9", "48:9"};   // 48:9: three screens, #264
         const char *names[5] = {"16:9", menu_text(UI_MENU_ASPECT_WINDOW), "21:9", "32:9", "48:9"};
-        opt_choice_list("PW_ASPECT", UI_MENU_ASPECT, vals, names, 5, UI_MENU_ASPECT_DESC);
+        opt_choice_list("MKWMP_ASPECT", UI_MENU_ASPECT, vals, names, 5, UI_MENU_ASPECT_DESC);
     }
     {   // the game's own HDR picture on an HDR display (gfx/nvn/host/gfx_hdr.c), live
         static const char *const vals[] = {"auto", "off"};
         const char *names[2] = {menu_text(UI_MENU_FPS_AUTO), menu_text(UI_MENU_PERF_OFF)};
-        opt_choice_list("PW_HDR", UI_MENU_HDR, vals, names, 2, UI_MENU_HDR_DESC);
+        opt_choice_list("MKWMP_HDR", UI_MENU_HDR, vals, names, 2, UI_MENU_HDR_DESC);
     }
     opt_end();
 }
@@ -137,7 +137,7 @@ static void tab_screen(float scale) {
 // The Quality presets: the values each one gives the four rows below it, in the order
 // of kQualityKeys. Console is every row's default. The others are a first guess until each row's cost is measured on
 // the Radeon 660M and the GTX 1050 Ti (its PLAN).
-static const char *const kQualityKeys[] = {"PW_ANISO", "PW_TEX_QUALITY", "PW_DETAIL_DISTANCE", "PW_SHADOW_SIZE"};
+static const char *const kQualityKeys[] = {"MKWMP_ANISO", "MKWMP_TEX_QUALITY", "MKWMP_DETAIL_DISTANCE", "MKWMP_SHADOW_SIZE"};
 static const struct { const char *name; const char *v[4]; } kPresets[] = {
     {"low", {"game", "quarter", "1", "1024"}},     {"medium", {"game", "half", "1.5", "2048"}},
     {"console", {"game", "full", "2", "console"}}, {"high", {"8", "full", "3", "4096"}},
@@ -161,10 +161,10 @@ static void row_quality(void) {
                                      UI_MENU_DETAIL_HIGH, UI_MENU_DETAIL_ULTRA};
     for (int p = 0; p < NPRESETS; p++) vals[p] = kPresets[p].name, names[p] = menu_text(shown[p]);
     vals[NPRESETS] = "custom", names[NPRESETS] = menu_text(UI_MENU_QUALITY_CUSTOM);
-    if (!opt_choice_list("PW_QUALITY", UI_MENU_QUALITY, vals, names, NPRESETS + 1, UI_MENU_QUALITY_DESC,
+    if (!opt_choice_list("MKWMP_QUALITY", UI_MENU_QUALITY, vals, names, NPRESETS + 1, UI_MENU_QUALITY_DESC,
                          quality_now()))
         return;
-    const char *picked = cfg_value("PW_QUALITY");
+    const char *picked = cfg_value("MKWMP_QUALITY");
     for (int p = 0; p < NPRESETS; p++)
         if (!strcmp(picked, kPresets[p].name))
             for (int k = 0; k < 4; k++) cfg_set(kQualityKeys[k], kPresets[p].v[k]);
@@ -174,97 +174,97 @@ static void row_quality(void) {
 // sets hanging under it, then the resolution, then how fast frames come.
 static void tab_graphics(float scale) {
     opt_begin("##graphics", scale);
-    // Port World: no Auto-set (it picks from a PC's graphics card and screen)
+    // MKWMP: no Auto-set (it picks from a PC's graphics card and screen)
     row_quality();
     opt_indent(true);
     {   // a floor on anisotropic filtering (gfx/vk/tex/vk_tex_slots.c make_sampler)
         static const char *const vals[] = {"game", "2", "4", "8", "16"};
         const char *names[5] = {menu_text(UI_MENU_ANISO_GAME), "2x", "4x", "8x", "16x"};
-        opt_choice_list("PW_ANISO", UI_MENU_ANISO, vals, names, 5, UI_MENU_ANISO_DESC);
+        opt_choice_list("MKWMP_ANISO", UI_MENU_ANISO, vals, names, 5, UI_MENU_ANISO_DESC);
     }
     static const UiTextId texq[] = {UI_MENU_TEX_QUALITY_FULL, UI_MENU_TEX_QUALITY_HALF, UI_MENU_TEX_QUALITY_QUARTER};
-    opt_choice("PW_TEX_QUALITY", UI_MENU_TEX_QUALITY, texq, 3, UI_MENU_TEX_QUALITY_DESC);
+    opt_choice("MKWMP_TEX_QUALITY", UI_MENU_TEX_QUALITY, texq, 3, UI_MENU_TEX_QUALITY_DESC);
     {   // the game's LODDistanceRatio (sdk/fs/romfs_res.c), 2 on the console
         static const char *const vals[] = {"1", "1.5", "2", "3", "4"};
         const char *names[5] = {menu_text(UI_MENU_DETAIL_LOW), menu_text(UI_MENU_DETAIL_MEDIUM),
                                 menu_text(UI_MENU_DETAIL_CONSOLE), menu_text(UI_MENU_DETAIL_HIGH),
                                 menu_text(UI_MENU_DETAIL_ULTRA)};
-        opt_choice_list("PW_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 5, UI_MENU_DETAIL_DESC);
+        opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 5, UI_MENU_DETAIL_DESC);
     }
     {   // the cascaded shadow map size (core/boot/patches.c, set shadow)
         static const char *const vals[] = {"console", "1024", "2048", "3072", "4096"};
         const char *names[5] = {menu_text(UI_MENU_DETAIL_CONSOLE), "1024", "2048", "3072", "4096"};
-        opt_choice_list("PW_SHADOW_SIZE", UI_MENU_SHADOW, vals, names, 5, UI_MENU_SHADOW_DESC);
+        opt_choice_list("MKWMP_SHADOW_SIZE", UI_MENU_SHADOW, vals, names, 5, UI_MENU_SHADOW_DESC);
     }
     opt_indent(false);
     opt_group(UI_MENU_GROUP_RESOLUTION);
     {   // the game's internal render resolution (sdk/fs/romfs_res.c), read at start
 #ifdef __PROSPERO__
-        // (Port World, 2026-11-19) the console's three: 720p and 1440p are the Switch 2's own, handheld and
+        // (MKWMP, 2026-11-19) the console's three: 720p and 1440p are the Switch 2's own, handheld and
         // docked, named beside the value
         static char hand[96], dock[96];
         snprintf(hand, sizeof hand, "720p   %s", menu_text(UI_MENU_RESOLUTION_HANDHELD_NOTE));
         snprintf(dock, sizeof dock, "1440p   %s", menu_text(UI_MENU_RESOLUTION_DOCKED_NOTE));
         static const char *const vals[] = {"720", "1080", "1440"};
         const char *names[3] = {hand, "1080p", dock};
-        opt_choice_list("PW_RESOLUTION", UI_MENU_RESOLUTION, vals, names, 3, UI_MENU_RESOLUTION_DESC);
+        opt_choice_list("MKWMP_RESOLUTION", UI_MENU_RESOLUTION, vals, names, 3, UI_MENU_RESOLUTION_DESC);
 #else
         static const char *const vals[] = {"original", "540", "720", "900", "1080", "1440", "2160"};   // 2160: issue #55
         const char *names[7] = {menu_text(UI_MENU_RESOLUTION_ORIGINAL), "540p", "720p", "900p", "1080p", "1440p", "2160p"};
-        opt_choice_list("PW_RESOLUTION", UI_MENU_RESOLUTION, vals, names, 7, UI_MENU_RESOLUTION_DESC);
+        opt_choice_list("MKWMP_RESOLUTION", UI_MENU_RESOLUTION, vals, names, 7, UI_MENU_RESOLUTION_DESC);
 #endif
     }
     static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR};
 #ifdef __PROSPERO__   // (2026-11-19) the console has a screen, not a window
-    opt_choice("PW_UPSCALER", UI_MENU_UPSCALER_PS5, up, 2, UI_MENU_UPSCALER_DESC_PS5);
+    opt_choice("MKWMP_UPSCALER", UI_MENU_UPSCALER_PS5, up, 2, UI_MENU_UPSCALER_DESC_PS5);
 #else
-    opt_choice("PW_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
+    opt_choice("MKWMP_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
 #endif
-    if (strcmp(cfg_value("PW_UPSCALER"), "fsr")) opt_disable_next(UI_MENU_SHARPNESS_FSR_ONLY);   // FSR's own pass
-    opt_slider("PW_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
+    if (strcmp(cfg_value("MKWMP_UPSCALER"), "fsr")) opt_disable_next(UI_MENU_SHARPNESS_FSR_ONLY);   // FSR's own pass
+    opt_slider("MKWMP_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
-    opt_choice("PW_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
-#if defined(__PROSPERO__) && defined(PW_PS5_HDR)   // hidden until the console's HDR output exists (gfx_window_ps5.c)
-    {   // (Port World, 2026-11-19) HDR here, the Screen page gone: the game's own HDR picture (gfx_hdr.c), live
+    opt_choice("MKWMP_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
+#if defined(__PROSPERO__) && defined(MKWMP_PS5_HDR)   // hidden until the console's HDR output exists (gfx_window_ps5.c)
+    {   // (MKWMP, 2026-11-19) HDR here, the Screen page gone: the game's own HDR picture (gfx_hdr.c), live
         static const char *const vals[] = {"auto", "off"};
         const char *names[2] = {menu_text(UI_MENU_FPS_AUTO), menu_text(UI_MENU_PERF_OFF)};
-        opt_choice_list("PW_HDR", UI_MENU_HDR, vals, names, 2, UI_MENU_HDR_DESC);
+        opt_choice_list("MKWMP_HDR", UI_MENU_HDR, vals, names, 2, UI_MENU_HDR_DESC);
     }
 #endif
     opt_group(UI_MENU_GROUP_PERFORMANCE);
     {   // the game's present interval (core/boot/game.c), live; "game" (its own 1-2 choice) is for A/B only
         static const char *const vals[] = {"auto", "60", "30", "20", "15"};
         const char *names[5] = {menu_text(UI_MENU_FPS_AUTO), "60", "30", "20", "15"};
-        // (Kart World, mkw-recomp 579ce8e4) automatic while a plugin holds the hacks' lock, whatever the row says
+        // (MKWMP, mkw-recomp 579ce8e4) automatic while a plugin holds the hacks' lock, whatever the row says
         // (core/boot/game.c fps_setting)
         if (hacks_locked()) opt_disable_next(UI_MENU_FPS_LOCKED);
-        opt_choice_list("PW_FPS", UI_MENU_FPS, vals, names, 5, UI_MENU_FPS_DESC);
+        opt_choice_list("MKWMP_FPS", UI_MENU_FPS, vals, names, 5, UI_MENU_FPS_DESC);
     }
     {   // frames made between the game's (gfx/vk/device/vk_framegen.c), live
         static const char *const vals[] = {"off", "auto", "2", "3", "4", "120"};
         const char *names[6] = {menu_text(UI_MENU_PERF_OFF), menu_text(UI_MENU_FPS_AUTO), "2x", "3x", "4x", "120 fps"};
-        opt_choice_list("PW_FRAMEGEN", UI_MENU_FRAMEGEN, vals, names, 6, UI_MENU_FRAMEGEN_DESC);
+        opt_choice_list("MKWMP_FRAMEGEN", UI_MENU_FRAMEGEN, vals, names, 6, UI_MENU_FRAMEGEN_DESC);
         if (vk_fg_uneven()) opt_text(UI_MENU_FRAMEGEN_UNEVEN, true);   // a fixed factor that judders on this screen
     }
-#if !defined(__PROSPERO__) || defined(PW_PS5_VRR)   // (Port World) hidden on the PS5 until its VRR output exists
-    opt_toggle("PW_VRR", UI_MENU_VRR, UI_MENU_VRR_DESC);   // gfx/vk/device/vk_framegen.c fits, live
+#if !defined(__PROSPERO__) || defined(MKWMP_PS5_VRR)   // (MKWMP) hidden on the PS5 until its VRR output exists
+    opt_toggle("MKWMP_VRR", UI_MENU_VRR, UI_MENU_VRR_DESC);   // gfx/vk/device/vk_framegen.c fits, live
 #endif
-    opt_toggle("PW_LOW_LATENCY", UI_MENU_LOW_LATENCY, UI_MENU_LOW_LATENCY_DESC);   // core/boot/frame_jit.c, live
+    opt_toggle("MKWMP_LOW_LATENCY", UI_MENU_LOW_LATENCY, UI_MENU_LOW_LATENCY_DESC);   // core/boot/frame_jit.c, live
     static const UiTextId perf[] = {UI_MENU_PERF_OFF, UI_MENU_PERF_FPS, UI_MENU_PERF_FULL};
-    opt_choice("PW_PERF_OVERLAY", UI_MENU_PERF_OVERLAY, perf, 3, UI_MENU_PERF_OVERLAY_DESC);
+    opt_choice("MKWMP_PERF_OVERLAY", UI_MENU_PERF_OVERLAY, perf, 3, UI_MENU_PERF_OVERLAY_DESC);
     opt_end();
 }
 
-#ifndef __PROSPERO__   // (Port World, 2026-11-19) no Sound page on the PS5: the console and the TV set the volume
+#ifndef __PROSPERO__   // (MKWMP, 2026-11-19) no Sound page on the PS5: the console and the TV set the volume
 static void tab_sound(float scale) {
     opt_begin("##sound", scale);
-    opt_slider("PW_VOLUME", UI_MENU_VOLUME, 0, 100, UI_MENU_VOLUME_DESC, 5, "%.0f %%");
-#if !defined(__PROSPERO__) || defined(PW_PS5_SPEAKERS)   // (Port World) hidden until checked on the console (at the end)
+    opt_slider("MKWMP_VOLUME", UI_MENU_VOLUME, 0, 100, UI_MENU_VOLUME_DESC, 5, "%.0f %%");
+#if !defined(__PROSPERO__) || defined(MKWMP_PS5_SPEAKERS)   // (MKWMP) hidden until checked on the console (at the end)
     {   // the game's 5.1 mix on a 6-channel output (audio/audio_mixer.c audio_output_channels), at the next start
         static const char *const vals[] = {"auto", "2", "6"};
         const char *names[3] = {menu_text(UI_MENU_FPS_AUTO), menu_text(UI_MENU_SPEAKERS_STEREO),
                                 menu_text(UI_MENU_SPEAKERS_51)};
-        opt_choice_list("PW_AUDIO_CHANNELS", UI_MENU_SPEAKERS, vals, names, 3, UI_MENU_SPEAKERS_DESC);
+        opt_choice_list("MKWMP_AUDIO_CHANNELS", UI_MENU_SPEAKERS, vals, names, 3, UI_MENU_SPEAKERS_DESC);
     }
 #endif
     opt_end();
@@ -274,7 +274,7 @@ static void tab_sound(float scale) {
 // "in use: Xbox" under the layout when it is Automatic and a gamepad is connected; NULL otherwise.
 static const char *pad_layout_note(void) {
     int got = input_pad_layout();
-    if (got < 0 || strcmp(cfg_value("PW_PAD_LAYOUT"), "auto")) return nullptr;
+    if (got < 0 || strcmp(cfg_value("MKWMP_PAD_LAYOUT"), "auto")) return nullptr;
     static char note[96];
     snprintf(note, sizeof note, menu_text(UI_MENU_PAD_LAYOUT_IN_USE),
              menu_text(got == PAD_LAYOUT_XBOX ? UI_MENU_PAD_LAYOUT_XBOX : UI_MENU_PAD_LAYOUT_NINTENDO));
@@ -283,7 +283,7 @@ static const char *pad_layout_note(void) {
 
 // "in use: Xbox" under the icons when they are Automatic; NULL otherwise.
 static const char *button_icons_note(void) {
-    if (strcmp(cfg_value("PW_BUTTON_ICONS"), "auto")) return nullptr;
+    if (strcmp(cfg_value("MKWMP_BUTTON_ICONS"), "auto")) return nullptr;
     static const UiTextId names[] = {UI_MENU_ICONS_NINTENDO, UI_MENU_ICONS_XBOX, UI_MENU_ICONS_PLAYSTATION,
                                      UI_MENU_ICONS_KEYBOARD};
     static char note[96];
@@ -311,34 +311,34 @@ static void pad_rows(void) {
 // Under the Menu shortcut description while Guide is picked: Steam's overlay opens on it too (as does the
 // Xbox Game Bar on Windows), so the game may never see it.
 static const char *shortcut_guide_note(void) {
-    if (strcmp(cfg_value("PW_MENU_SHORTCUT"), "guide")) return nullptr;
+    if (strcmp(cfg_value("MKWMP_MENU_SHORTCUT"), "guide")) return nullptr;
     return menu_text(UI_MENU_SHORTCUT_STEAM_NOTE);
 }
 
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
-#if !defined(__PROSPERO__) || defined(PW_PS5_PADS)   // (Port World) hidden until checked on the console (at the end)
+#if !defined(__PROSPERO__) || defined(MKWMP_PS5_PADS)   // (MKWMP) hidden until checked on the console (at the end)
     pad_rows();
 #endif
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX};
-    opt_choice("PW_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 3, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
+    opt_choice("MKWMP_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 3, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     static const UiTextId icons[] = {UI_MENU_AUTO, UI_MENU_ICONS_NINTENDO, UI_MENU_ICONS_XBOX, UI_MENU_ICONS_PLAYSTATION,
                                      UI_MENU_ICONS_KEYBOARD};
-    opt_choice("PW_BUTTON_ICONS", UI_MENU_BUTTON_ICONS, icons, 5, UI_MENU_BUTTON_ICONS_DESC, button_icons_note());
-#ifndef __PROSPERO__   // (Port World, 2026-11-19) removed on the PS5: the touch pad opens the menu, PS is the system's
+    opt_choice("MKWMP_BUTTON_ICONS", UI_MENU_BUTTON_ICONS, icons, 5, UI_MENU_BUTTON_ICONS_DESC, button_icons_note());
+#ifndef __PROSPERO__   // (MKWMP, 2026-11-19) removed on the PS5: the touch pad opens the menu, PS is the system's
     static const UiTextId shortcut[] = {UI_MENU_SHORTCUT_MINUS_PLUS, UI_MENU_SHORTCUT_GUIDE};
-    opt_choice("PW_MENU_SHORTCUT", UI_MENU_MENU_SHORTCUT, shortcut, 2, UI_MENU_MENU_SHORTCUT_DESC, nullptr,
+    opt_choice("MKWMP_MENU_SHORTCUT", UI_MENU_MENU_SHORTCUT, shortcut, 2, UI_MENU_MENU_SHORTCUT_DESC, nullptr,
                shortcut_guide_note());
 #endif
-#if !defined(__PROSPERO__) || defined(PW_PS5_MOTION)   // (Port World) hidden until the DualSense's sensors are read
-    opt_toggle("PW_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
+#if !defined(__PROSPERO__) || defined(MKWMP_PS5_MOTION)   // (MKWMP) hidden until the DualSense's sensors are read
+    opt_toggle("MKWMP_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
 #endif
-    opt_slider("PW_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
-    opt_slider("PW_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
-#ifndef __PROSPERO__   // (Port World) removed on the PS5: an Xbox pad's trigger motors (the DualSense's are adaptive triggers)
-    opt_toggle("PW_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
+    opt_slider("MKWMP_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
+    opt_slider("MKWMP_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
+#ifndef __PROSPERO__   // (MKWMP) removed on the PS5: an Xbox pad's trigger motors (the DualSense's are adaptive triggers)
+    opt_toggle("MKWMP_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
 #endif
-    opt_slider("PW_STICK_DEADZONE", UI_MENU_STICK_DEADZONE, 0, 40, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%");   // input.c
+    opt_slider("MKWMP_STICK_DEADZONE", UI_MENU_STICK_DEADZONE, 0, 40, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%");   // input.c
     binds_rows(scale);
     opt_end();
     binds_after_page();
@@ -357,9 +357,9 @@ static void tab_general(float scale) {
         UI_MENU_LANGNAME_GL, UI_MENU_LANGNAME_EU, UI_MENU_LANGNAME_PL, UI_MENU_LANGNAME_TR, UI_MENU_LANGNAME_UK,
         UI_MENU_LANGNAME_TH,
     };
-    opt_choice("PW_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
-#ifndef __PROSPERO__   // (Port World) removed on the PS5: LAN play with PCs; network play is phase 8 (docs/ROADMAP.md)
-    opt_toggle("PW_LAN", UI_MENU_LAN, UI_MENU_LAN_DESC);   // sdk/ov/ov_socket.c, the lan set of recomp/patches-mkw.txt
+    opt_choice("MKWMP_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
+#ifndef __PROSPERO__   // (MKWMP) removed on the PS5: LAN play with PCs; network play is phase 8 (docs/ROADMAP.md)
+    opt_toggle("MKWMP_LAN", UI_MENU_LAN, UI_MENU_LAN_DESC);   // sdk/ov/ov_socket.c, the lan set of recomp/patches-mkw.txt
 #endif
     opt_end();
 }
@@ -387,7 +387,7 @@ static bool validation_layer_present(void) {
     return have != 0;
 }
 
-// Every setting the menu shows back to its default (the environment's keys stay), written to portworld.ini. The Mods page's
+// Every setting the menu shows back to its default (the environment's keys stay), written to mkwmp.ini. The Mods page's
 // keys have rows too but are the player's choices, not settings: a reset left every mod disabled.
 static void reset_all(void) {
     static const char *const keep[] = {"MODS", "MODS_ACK", "MODS_PLAYED"};
@@ -410,54 +410,54 @@ static void tab_advanced(float scale) {
 
     opt_group(UI_MENU_GROUP_SCHED);
     static const UiTextId preempt[] = {UI_MENU_PREEMPT_OFF, UI_MENU_PREEMPT_ON, UI_MENU_PREEMPT_INHERIT};   // 0|1|2
-    opt_choice("PW_ASYNC_PREEMPT", UI_MENU_ASYNC_PREEMPT, preempt, 3, UI_MENU_ASYNC_PREEMPT_DESC);
-    opt_toggle("PW_REPLAY_ASYNC", UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC);
+    opt_choice("MKWMP_ASYNC_PREEMPT", UI_MENU_ASYNC_PREEMPT, preempt, 3, UI_MENU_ASYNC_PREEMPT_DESC);
+    opt_toggle("MKWMP_REPLAY_ASYNC", UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC);
 
     opt_group(UI_MENU_GROUP_SHADERS);
     static const UiTextId wait[] = {UI_MENU_PIPE_WAIT_DEFAULT, UI_MENU_PIPE_WAIT_DRAW};
-    opt_choice("PW_PIPE_WAIT", UI_MENU_PIPE_WAIT, wait, 2, UI_MENU_PIPE_WAIT_DESC);
+    opt_choice("MKWMP_PIPE_WAIT", UI_MENU_PIPE_WAIT, wait, 2, UI_MENU_PIPE_WAIT_DESC);
     static const UiTextId skip[] = {UI_MENU_PIPE_SKIP_STRICT, UI_MENU_PIPE_SKIP_ANY, UI_MENU_PIPE_SKIP_FULLSCREEN};
-    opt_choice("PW_PIPE_SKIP", UI_MENU_PIPE_SKIP, skip, 3, UI_MENU_PIPE_SKIP_DESC);
-    opt_toggle("PW_PIPE_PREBUILD", UI_MENU_PIPE_PREBUILD, UI_MENU_PIPE_PREBUILD_DESC);
-    opt_toggle("PW_GPL", UI_MENU_GPL, UI_MENU_GPL_DESC);
+    opt_choice("MKWMP_PIPE_SKIP", UI_MENU_PIPE_SKIP, skip, 3, UI_MENU_PIPE_SKIP_DESC);
+    opt_toggle("MKWMP_PIPE_PREBUILD", UI_MENU_PIPE_PREBUILD, UI_MENU_PIPE_PREBUILD_DESC);
+    opt_toggle("MKWMP_GPL", UI_MENU_GPL, UI_MENU_GPL_DESC);
 
     opt_group(UI_MENU_GROUP_TEXMEM);
     static const UiTextId astc[] = {UI_MENU_ASTC_AUTO, UI_MENU_ASTC_GPU, UI_MENU_ASTC_NATIVE, UI_MENU_ASTC_CPU};
-    opt_choice("PW_ASTC", UI_MENU_ASTC, astc, 4, UI_MENU_ASTC_DESC);
+    opt_choice("MKWMP_ASTC", UI_MENU_ASTC, astc, 4, UI_MENU_ASTC_DESC);
     static const UiTextId mem[] = {UI_MENU_MEMORY_AUTO, UI_MENU_MEMORY_IMPORT, UI_MENU_MEMORY_MIRROR,
                                    UI_MENU_MEMORY_VERIFY};
-    opt_choice("PW_MEMORY", UI_MENU_MEMORY, mem, 4, UI_MENU_MEMORY_DESC);
-    opt_toggle("PW_TEX_ALIAS", UI_MENU_TEX_ALIAS, UI_MENU_TEX_ALIAS_DESC);
+    opt_choice("MKWMP_MEMORY", UI_MENU_MEMORY, mem, 4, UI_MENU_MEMORY_DESC);
+    opt_toggle("MKWMP_TEX_ALIAS", UI_MENU_TEX_ALIAS, UI_MENU_TEX_ALIAS_DESC);
 
     opt_group(UI_MENU_GROUP_FIXES);
-    opt_toggle("PW_FIX_C0", UI_MENU_FIX_C0, UI_MENU_FIX_C0_DESC);
-    opt_toggle("PW_FIX_ZERO", UI_MENU_FIX_ZERO, UI_MENU_FIX_ZERO_DESC);
-    opt_toggle("PW_BIND_SKIP", UI_MENU_BIND_SKIP, UI_MENU_BIND_SKIP_DESC);
-    opt_toggle("PW_SHADER_MEMO", UI_MENU_SHADER_MEMO, UI_MENU_SHADER_MEMO_DESC);
-    opt_toggle("PW_PIPE_MEMO", UI_MENU_PIPE_MEMO, UI_MENU_PIPE_MEMO_DESC);
-    opt_toggle("PW_TEX_MEMO", UI_MENU_TEX_MEMO, UI_MENU_TEX_MEMO_DESC);
-    opt_toggle("PW_DESC_TEMPLATE", UI_MENU_DESC_TEMPLATE, UI_MENU_DESC_TEMPLATE_DESC);
-    opt_toggle("PW_PUSH_SKIP", UI_MENU_PUSH_SKIP, UI_MENU_PUSH_SKIP_DESC);
-    opt_slider("PW_SPLIT_DRAWS", UI_MENU_SPLIT_DRAWS, 0, 1000, UI_MENU_SPLIT_DRAWS_DESC, 8, "%.0f");
+    opt_toggle("MKWMP_FIX_C0", UI_MENU_FIX_C0, UI_MENU_FIX_C0_DESC);
+    opt_toggle("MKWMP_FIX_ZERO", UI_MENU_FIX_ZERO, UI_MENU_FIX_ZERO_DESC);
+    opt_toggle("MKWMP_BIND_SKIP", UI_MENU_BIND_SKIP, UI_MENU_BIND_SKIP_DESC);
+    opt_toggle("MKWMP_SHADER_MEMO", UI_MENU_SHADER_MEMO, UI_MENU_SHADER_MEMO_DESC);
+    opt_toggle("MKWMP_PIPE_MEMO", UI_MENU_PIPE_MEMO, UI_MENU_PIPE_MEMO_DESC);
+    opt_toggle("MKWMP_TEX_MEMO", UI_MENU_TEX_MEMO, UI_MENU_TEX_MEMO_DESC);
+    opt_toggle("MKWMP_DESC_TEMPLATE", UI_MENU_DESC_TEMPLATE, UI_MENU_DESC_TEMPLATE_DESC);
+    opt_toggle("MKWMP_PUSH_SKIP", UI_MENU_PUSH_SKIP, UI_MENU_PUSH_SKIP_DESC);
+    opt_slider("MKWMP_SPLIT_DRAWS", UI_MENU_SPLIT_DRAWS, 0, 1000, UI_MENU_SPLIT_DRAWS_DESC, 8, "%.0f");
 
     opt_group(UI_MENU_GROUP_VULKAN);
-    if (!validation_layer_present() && !cfg_bool("PW_VK_VALIDATION")) opt_disable_next(UI_MENU_VK_VALIDATION_MISSING);
-    opt_toggle("PW_VK_VALIDATION", UI_MENU_VK_VALIDATION, UI_MENU_VK_VALIDATION_DESC);
+    if (!validation_layer_present() && !cfg_bool("MKWMP_VK_VALIDATION")) opt_disable_next(UI_MENU_VK_VALIDATION_MISSING);
+    opt_toggle("MKWMP_VK_VALIDATION", UI_MENU_VK_VALIDATION, UI_MENU_VK_VALIDATION_DESC);
     static const UiTextId dyn[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
-    opt_choice("PW_VK_DYN_VERTEX", UI_MENU_VK_DYN_VERTEX, dyn, 3, UI_MENU_VK_DYN_VERTEX_DESC);
-    opt_toggle("PW_VK_SUBGROUP_PIN", UI_MENU_VK_SUBGROUP_PIN, UI_MENU_VK_SUBGROUP_PIN_DESC);
+    opt_choice("MKWMP_VK_DYN_VERTEX", UI_MENU_VK_DYN_VERTEX, dyn, 3, UI_MENU_VK_DYN_VERTEX_DESC);
+    opt_toggle("MKWMP_VK_SUBGROUP_PIN", UI_MENU_VK_SUBGROUP_PIN, UI_MENU_VK_SUBGROUP_PIN_DESC);
 
     opt_group(UI_MENU_GROUP_DIAG);
-    row_set_or_not("PW_TRACE", UI_MENU_TRACE, UI_MENU_TRACE_DESC, "perf");
-    opt_toggle("PW_FLIGHT", UI_MENU_FLIGHT, UI_MENU_FLIGHT_DESC);
-    opt_slider("PW_FLIGHT_SPIKE_MS", UI_MENU_FLIGHT_SPIKE_MS, 20, 1000, UI_MENU_FLIGHT_SPIKE_MS_DESC, 10, "%.0f");
+    row_set_or_not("MKWMP_TRACE", UI_MENU_TRACE, UI_MENU_TRACE_DESC, "perf");
+    opt_toggle("MKWMP_FLIGHT", UI_MENU_FLIGHT, UI_MENU_FLIGHT_DESC);
+    opt_slider("MKWMP_FLIGHT_SPIKE_MS", UI_MENU_FLIGHT_SPIKE_MS, 20, 1000, UI_MENU_FLIGHT_SPIKE_MS_DESC, 10, "%.0f");
     static char rec_path[PLAT_PATH_MAX * 3 + 32];   // the recording goes beside the log
     if (!rec_path[0]) {
         char dir[PLAT_PATH_MAX * 3];
         snprintf(rec_path, sizeof rec_path, "%s/input-record.txt", sysinfo_log_folder(dir, sizeof dir) ? dir : ".");
     }
-    row_set_or_not("PW_INPUT_RECORD", UI_MENU_INPUT_RECORD, UI_MENU_INPUT_RECORD_DESC, rec_path);
-    // Port World: no "Open log folder" nor "Copy system info" (a desktop's folder and clipboard)
+    row_set_or_not("MKWMP_INPUT_RECORD", UI_MENU_INPUT_RECORD, UI_MENU_INPUT_RECORD_DESC, rec_path);
+    // MKWMP: no "Open log folder" nor "Copy system info" (a desktop's folder and clipboard)
     bool ask = opt_button("##reset", UI_MENU_RESET, UI_MENU_RESET_DESC);
     opt_end();
     if (opt_sinking()) {   // a plugin's page asks the player itself, then settings_confirm_reset
@@ -504,35 +504,35 @@ static void tab_hacks(float scale) {
     {
         static const char *const vals[] = {"off", "on"};
         const char *names[2] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_ON)};
-        locked_next();   // (Port World) as the other turbo row
-        opt_choice_list("PW_TURBO", UI_MENU_TURBO, vals, names, 2, UI_MENU_TURBO_DESC_PS5);
+        locked_next();   // (MKWMP) as the other turbo row
+        opt_choice_list("MKWMP_TURBO", UI_MENU_TURBO, vals, names, 2, UI_MENU_TURBO_DESC_PS5);
     }
 #else
     static const UiTextId turbo[] = {UI_MENU_OFF, UI_MENU_TURBO_HOLD, UI_MENU_TURBO_TOGGLE, UI_MENU_ON};
     locked_next();
-    opt_choice("PW_TURBO", UI_MENU_TURBO, turbo, 4, UI_MENU_TURBO_DESC);
+    opt_choice("MKWMP_TURBO", UI_MENU_TURBO, turbo, 4, UI_MENU_TURBO_DESC);
 #endif
     locked_next();
-    opt_slider("PW_TURBO_SPEED", UI_MENU_TURBO_SPEED, 2, 8, UI_MENU_TURBO_SPEED_DESC, 1, "x%.0f");
-    opt_toggle("PW_SKIP_MOVIES", UI_MENU_SKIP_MOVIES, UI_MENU_SKIP_MOVIES_DESC);
+    opt_slider("MKWMP_TURBO_SPEED", UI_MENU_TURBO_SPEED, 2, 8, UI_MENU_TURBO_SPEED_DESC, 1, "x%.0f");
+    opt_toggle("MKWMP_SKIP_MOVIES", UI_MENU_SKIP_MOVIES, UI_MENU_SKIP_MOVIES_DESC);
     locked_next();
-    row_set_or_not("PW_SEED", UI_MENU_SEED, UI_MENU_SEED_DESC, "1");
-    opt_toggle("PW_UNLOCK_ALL", UI_MENU_UNLOCK_ALL, UI_MENU_UNLOCK_ALL_DESC);
+    row_set_or_not("MKWMP_SEED", UI_MENU_SEED, UI_MENU_SEED_DESC, "1");
+    opt_toggle("MKWMP_UNLOCK_ALL", UI_MENU_UNLOCK_ALL, UI_MENU_UNLOCK_ALL_DESC);
     static const UiTextId quick[] = {UI_MENU_OFF, UI_MENU_QUICK_RACE_TT, UI_MENU_QUICK_RACE_GP, UI_MENU_QUICK_RACE_FREE};
-    opt_choice("PW_QUICK_RACE", UI_MENU_QUICK_RACE, quick, 4, UI_MENU_QUICK_RACE_DESC);
-#ifndef __PROSPERO__   // (Port World) removed on the PS5: F3 / F4 of a keyboard
+    opt_choice("MKWMP_QUICK_RACE", UI_MENU_QUICK_RACE, quick, 4, UI_MENU_QUICK_RACE_DESC);
+#ifndef __PROSPERO__   // (MKWMP) removed on the PS5: F3 / F4 of a keyboard
     locked_next();
-    opt_toggle("PW_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC);
+    opt_toggle("MKWMP_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC);
 #endif
-    opt_toggle("PW_CLASSIC_GP", UI_MENU_CLASSIC_GP, UI_MENU_CLASSIC_GP_DESC);
-    opt_toggle("PW_CLASSIC_VS", UI_MENU_CLASSIC_VS, UI_MENU_CLASSIC_VS_DESC);
+    opt_toggle("MKWMP_CLASSIC_GP", UI_MENU_CLASSIC_GP, UI_MENU_CLASSIC_GP_DESC);
+    opt_toggle("MKWMP_CLASSIC_VS", UI_MENU_CLASSIC_VS, UI_MENU_CLASSIC_VS_DESC);
     opt_end();
 }
 
 #ifdef __PROSPERO__
-#define PW_TAB_DIM TAB_HACKS      // the pages drawn dimmer, from Hacks on (no Advanced page here)
+#define MKWMP_TAB_DIM TAB_HACKS      // the pages drawn dimmer, from Hacks on (no Advanced page here)
 #else
-#define PW_TAB_DIM TAB_ADVANCED
+#define MKWMP_TAB_DIM TAB_ADVANCED
 #endif
 static const UiTextId kTabNames[TAB_COUNT] = {
 #ifndef __PROSPERO__
@@ -543,7 +543,7 @@ static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_SOUND,
 #endif
     UI_MENU_TAB_CONTROLS, UI_MENU_TAB_GENERAL,
-#ifndef __PROSPERO__   // (Port World, 2026-11-19) the developer settings: in the test inis on the console, not in its menu
+#ifndef __PROSPERO__   // (MKWMP, 2026-11-19) the developer settings: in the test inis on the console, not in its menu
     UI_MENU_TAB_ADVANCED,
 #endif
     UI_MENU_TAB_HACKS};
@@ -574,7 +574,7 @@ bool settings_back_used(void) { return g_back_used; }
 bool settings_in_page(void) { return g_in_page; }
 int settings_side_button(void) { return g_in_page || g_side < TAB_COUNT ? 0 : g_side - TAB_COUNT + 1; }
 int settings_side_fire(void) { int f = g_fire; g_fire = 0; return f; }
-// The in-game menu opened: Port World's cursor starts in the category column
+// The in-game menu opened: MKWMP's cursor starts in the category column
 // (settings_opened), where no stray D-pad move can retune a setting.
 void settings_opened_menu(void) { settings_opened(); }
 
@@ -631,7 +631,7 @@ void settings_tabs(float scale, float bottom) {
         if (!g_in_page && g_side == k)
             dl->AddRect(p, ImVec2(p.x + side_w - 12 * scale, p.y + ih), IM_COL32(255, 122, 26, 255), 4 * scale, 0, 2 * scale);
         ImU32 tc = on ? IM_COL32(255, 140, 50, 255)
-                 : k >= PW_TAB_DIM ? ImGui::GetColorU32(ImGuiCol_TextDisabled) : ImGui::GetColorU32(ImGuiCol_Text);
+                 : k >= MKWMP_TAB_DIM ? ImGui::GetColorU32(ImGuiCol_TextDisabled) : ImGui::GetColorU32(ImGuiCol_Text);
         dl->AddText(ImVec2(p.x + 18 * scale, p.y + (ih - ImGui::GetFontSize()) * 0.5f), tc, name);
     }
     ImGui::EndChild();
@@ -692,7 +692,7 @@ int settings_tab_record(int tab, OptSink *sink) {
     if (tab >= SETTINGS_TAB_DIM) sink->flags |= MKW_SETF_DIM;   // drawn dim in the menu's tab bar
     opt_sink_begin(sink);
     switch (tab) {
-#ifndef __PROSPERO__   // (Port World) the PS5 has no Screen, Sound or Advanced page (settings_tabs.h)
+#ifndef __PROSPERO__   // (MKWMP) the PS5 has no Screen, Sound or Advanced page (settings_tabs.h)
     case TAB_SCREEN: tab_screen(1); break;
     case TAB_SOUND: tab_sound(1); break;
     case TAB_ADVANCED: tab_advanced(1); break;

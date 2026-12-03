@@ -377,7 +377,7 @@ bool SDL_RumbleGamepadTriggers(SDL_Gamepad *g, Uint16 left, Uint16 right, Uint32
     return (void)g, (void)left, (void)right, (void)ms, false;
 }
 
-// ---- events and the controller's motion sensors: none read yet (PW_MOTION finds no sensor)
+// ---- events and the controller's motion sensors: none read yet (MKWMP_MOTION finds no sensor)
 void SDL_SetEventEnabled(Uint32 type, bool enabled) { (void)type, (void)enabled; }
 bool SDL_SetGamepadSensorEnabled(SDL_Gamepad *g, SDL_SensorType type, bool enabled) {
     return (void)g, (void)type, (void)enabled, false;

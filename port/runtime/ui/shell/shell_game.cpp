@@ -1,4 +1,4 @@
-// (Port World) The part of shell.h a game with no start screen needs (the console boots straight into the game): which
+// (MKWMP) The part of shell.h a game with no start screen needs (the console boots straight into the game): which
 // UI the in-game menu shows, and the hand-offs the pages make to whichever host draws them, here always the in-game
 // overlay (ui/overlay: shell_page_sink). anarqz/mkw-recomp has these in its start screen's files (shell_host.cpp,
 // shell_view.cpp), which are not brought over.
@@ -16,15 +16,15 @@ namespace {
 ShellPageSink g_sink;   // the overlay's view sets it while it lives (present thread)
 }
 
-// PW_UI: native (the default) draws the native UI's overlay in the in-game menu's place; classic keeps PortWorld's own
+// MKWMP_UI: native (the default) draws the native UI's overlay in the in-game menu's place; classic keeps MKWMP's own
 // menu. Read once; a value that is neither warns and gives the default.
 extern "C" int shell_native(void) {
     static int v = -1;
     if (v >= 0) return v;
-    const char *s = cfg_get("PW_UI");
+    const char *s = cfg_get("MKWMP_UI");
     v = 1;
     if (s && !strcmp(s, "classic")) v = 0;
-    else if (s && *s && strcmp(s, "native")) rt_log("ui: PW_UI=%s is neither native nor classic: native", s);
+    else if (s && *s && strcmp(s, "native")) rt_log("ui: MKWMP_UI=%s is neither native nor classic: native", s);
     rt_log("ui: the in-game menu is the %s one", v ? "native UI's overlay" : "classic");
     return v;
 }

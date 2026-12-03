@@ -1,4 +1,4 @@
-// Port World: PS5_MihawkGen's neural frame generation behind a C interface for vk_framegen.c (whose made frames it
+// MKWMP: PS5_MihawkGen's neural frame generation behind a C interface for vk_framegen.c (whose made frames it
 // makes instead of the block-matching flow when its network is loaded). The library is third_party/mihawkgen
 // (GPL-3.0-or-later, Copyright (C) 2026 Mihawk), built into the PS5 title. Why: the flow made from 16x16 blocks warped the ground round
 // the kart ("quicksand") and lost the distant karts at 15-20 game frames a second (18/11/2026).

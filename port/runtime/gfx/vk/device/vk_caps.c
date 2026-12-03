@@ -1,17 +1,17 @@
 // What the runtime branches on, logged once at device creation, and the fallbacks for GPUs other than the RX 9070.
 //
 // Fallbacks (each also forced on any GPU by an environment switch, to test it where the GPU does not need it):
-//   - no shaderFloat64 (PW_VK_NO_FLOAT64=1 clears the feature before vkCreateDevice): the translator lowers FP64 to
+//   - no shaderFloat64 (MKWMP_VK_NO_FLOAT64=1 clears the feature before vkCreateDevice): the translator lowers FP64 to
 //     FP32 ("softfloat64"), so no shader declares Float64.
-//   - minStorageBufferOffsetAlignment above 4 (PW_VK_SSBO_ALIGN=<power of two> raises it): the translator computes
+//   - minStorageBufferOffsetAlignment above 4 (MKWMP_VK_SSBO_ALIGN=<power of two> raises it): the translator computes
 //     storage offsets from the guest address rounded down to that alignment (the unaligned storage path), and
 //     vk_exec_bind.c ssbo_info binds the rounded-down address, so shader writes reach guest memory instead of a copy.
-//   - no graphics pipeline library with fast linking (PW_GPL=0 forces it): vk_caps.gpl = 0, the extension stays
+//   - no graphics pipeline library with fast linking (MKWMP_GPL=0 forces it): vk_caps.gpl = 0, the extension stays
 //     disabled, and pipelines are built whole.
-//   - no 32-lane pin (no subgroupSizeControl, 32 outside min..max, or PW_VK_SUBGROUP_PIN=0): stages run at the
+//   - no 32-lane pin (no subgroupSizeControl, 32 outside min..max, or MKWMP_VK_SUBGROUP_PIN=0): stages run at the
 //     device's subgroupSize (SPIR-V 1.3 without a required size) while the shaders still assume 32 lanes (the setup
 //     translates them once). At 64 on RADV the race differs in 1 846 pixels of 3.7 M (sg-0, 10/11/2026).
-//     PW_VK_SUBGROUP=<n> pins n instead of 32 where the driver allows it. PW_VK_SUBGROUP_PIN_STAGES=<mask> pins only
+//     MKWMP_VK_SUBGROUP=<n> pins n instead of 32 where the driver allows it. MKWMP_VK_SUBGROUP_PIN_STAGES=<mask> pins only
 //     on those of the driver's stages: 0xe0 leaves vertex and fragment unpinned as Intel ANV does (issue #26), so a
 //     GPU that can pin them shows what those drivers draw.
 // The defaults (Float64, no storage rounding, 32 everywhere) leave the shader cache keys as they were (gfx_shader.c).
@@ -35,7 +35,7 @@ static uint32_t env_u32(const char *name, uint32_t def) {
 
 void vk_caps_features(VkPhysicalDeviceFeatures *f) {
     f64_supported = f->shaderFloat64;
-    if (env_u32("PW_VK_NO_FLOAT64", 0)) f->shaderFloat64 = VK_FALSE;
+    if (env_u32("MKWMP_VK_NO_FLOAT64", 0)) f->shaderFloat64 = VK_FALSE;
     vk_caps.float64 = f->shaderFloat64;
 }
 
@@ -43,7 +43,7 @@ int vk_caps_gpl(const VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT *f,
                 const VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT *p) {
     gpl_lib = f->graphicsPipelineLibrary;
     gpl_fast = p->graphicsPipelineLibraryFastLinking;
-    vk_caps.gpl = gpl_lib && gpl_fast && cfg_bool("PW_GPL");
+    vk_caps.gpl = gpl_lib && gpl_fast && cfg_bool("MKWMP_GPL");
     return vk_caps.gpl;
 }
 
@@ -84,24 +84,24 @@ void vk_caps_init(VkCtx *c) {
     VkExtensionProperties *ep = calloc(ne ? ne : 1, sizeof *ep);
     vkEnumerateDeviceExtensionProperties(c->phys, NULL, &ne, ep);
 
-    uint32_t real_align = (uint32_t)l->minStorageBufferOffsetAlignment, a = env_u32("PW_VK_SSBO_ALIGN", 0);
+    uint32_t real_align = (uint32_t)l->minStorageBufferOffsetAlignment, a = env_u32("MKWMP_VK_SSBO_ALIGN", 0);
     if (a && !(a & (a - 1)) && a > real_align) l->minStorageBufferOffsetAlignment = a;
     vk_caps.sbuf_align = l->minStorageBufferOffsetAlignment > 4 ? (uint32_t)l->minStorageBufferOffsetAlignment : 0;
 
-    uint32_t want = env_u32("PW_VK_SUBGROUP", 32);
-    int pin = f13.subgroupSizeControl && cfg_bool("PW_VK_SUBGROUP_PIN") && p13.minSubgroupSize <= want &&
+    uint32_t want = env_u32("MKWMP_VK_SUBGROUP", 32);
+    int pin = f13.subgroupSizeControl && cfg_bool("MKWMP_VK_SUBGROUP_PIN") && p13.minSubgroupSize <= want &&
               want <= p13.maxSubgroupSize;
     vk_caps.sg_size = want;
-    vk_caps.sg_pin_stages = pin ? p13.requiredSubgroupSizeStages & env_u32("PW_VK_SUBGROUP_PIN_STAGES", ~0u) : 0;
+    vk_caps.sg_pin_stages = pin ? p13.requiredSubgroupSizeStages & env_u32("MKWMP_VK_SUBGROUP_PIN_STAGES", ~0u) : 0;
     // Adreno (Turnip): a compute shader with a workgroup barrier must fit all its waves at once, and deep branching
     // (the branch stack) limits the waves an SP holds; the compiler then ends the process (ir3.c
     // ir3_get_reg_independent_max_waves: "impossible to have enough concurrent waves", exit(1)), which MKW's translated
-    // shaders hit at the first race load. The widest wave halves the waves of a workgroup. PW_VK_CS_SUBGROUP=<n>
+    // shaders hit at the first race load. The widest wave halves the waves of a workgroup. MKWMP_VK_CS_SUBGROUP=<n>
     // sets it on any device, 0 never.
-    uint32_t wide = env_u32("PW_VK_CS_SUBGROUP", c->props.vendorID == 0x5143 ? p13.maxSubgroupSize : 0);
+    uint32_t wide = env_u32("MKWMP_VK_CS_SUBGROUP", c->props.vendorID == 0x5143 ? p13.maxSubgroupSize : 0);
     vk_caps.cs_wide = wide && f13.subgroupSizeControl && (p13.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT) &&
                       p13.minSubgroupSize <= wide && wide <= p13.maxSubgroupSize ? wide : 0;
-    if (vk_caps.cs_wide) rt_log("vk caps: compute shaders at subgroup size %u (PW_VK_CS_SUBGROUP)", vk_caps.cs_wide);
+    if (vk_caps.cs_wide) rt_log("vk caps: compute shaders at subgroup size %u (MKWMP_VK_CS_SUBGROUP)", vk_caps.cs_wide);
 
     vk_caps.driver_id = drv.driverID;
     char dv[32];
@@ -127,7 +127,7 @@ void vk_caps_init(VkCtx *c) {
            depth_ok(p, VK_FORMAT_D24_UNORM_S8_UINT), depth_ok(p, VK_FORMAT_X8_D24_UNORM_PACK32), depth_ok(p, VK_FORMAT_D32_SFLOAT),
            depth_ok(p, VK_FORMAT_D32_SFLOAT_S8_UINT));
     rt_log("vk caps: gpl %s fast-link %s (graphicsPipelineLibrary %u%s)", vk_caps.gpl ? "yes" : "no",
-           gpl_fast ? "yes" : "no", (unsigned)gpl_lib, gpl_lib && gpl_fast && !vk_caps.gpl ? ", off by PW_GPL=0" : "");
+           gpl_fast ? "yes" : "no", (unsigned)gpl_lib, gpl_lib && gpl_fast && !vk_caps.gpl ? ", off by MKWMP_GPL=0" : "");
     rt_log("vk caps: fallbacks: float64 %s, storage buffers %s %u, subgroup pin %u on stages %#x, device subgroup %u",
            vk_caps.float64 ? "native" : "softfloat64", vk_caps.sbuf_align ? "rounded down to" : "exact, alignment",
            (unsigned)l->minStorageBufferOffsetAlignment, want, (unsigned)vk_caps.sg_pin_stages, sg.subgroupSize);

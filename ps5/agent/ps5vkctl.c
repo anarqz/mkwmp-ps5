@@ -70,7 +70,7 @@
 /* The agent's port, the longest command it answers, and its own log. */
 #define PS5VKCTL_PORT 9111
 #define PS5VKCTL_LINE 256
-#define PS5VKCTL_LOG "/mnt/ext1/ps5vkctl/ps5vkctl.log"   /* (Port World) on the second drive, never /data: the project's rule */
+#define PS5VKCTL_LOG "/mnt/ext1/ps5vkctl/ps5vkctl.log"   /* (MKWMP) on the second drive, never /data: the project's rule */
 #define PS5VKCTL_MAX_PIDS 16
 #define PS5VKCTL_TITLE 9
 #define PS5VKCTL_LOG_LIMIT (4L << 20)

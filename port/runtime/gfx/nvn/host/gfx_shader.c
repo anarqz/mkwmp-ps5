@@ -96,13 +96,13 @@ static int spirv_complete(const uint32_t *w, uint64_t n) {
 
 // ---- MKW: SPIR-V prepared before the game runs (tools/shaders/translate.py)
 // <game dir>/spirv/<key>.spv and .res.json, key = nvn2_program_key(control, code): every program the game ships was
-// translated offline, so play never translates. PW_SPIRV names another directory.
+// translated offline, so play never translates. MKWMP_SPIRV names another directory.
 static char prepared_dir[PATH_CAP];
 _Static_assert(CFG_GAME_DIR_MAX + 256 <= PATH_CAP, "game directory must leave room for derived shader paths");
 
 static void prepared_init(void *param) {
     (void)param;
-    const char *e = cfg_get("PW_SPIRV");
+    const char *e = cfg_get("MKWMP_SPIRV");
     if (e && *e) {
         snprintf(prepared_dir, sizeof prepared_dir, "%s", e);
     } else {
@@ -186,8 +186,8 @@ static const GfxShader *prepared_get(const uint8_t *control, const uint8_t *code
         static volatile int32_t n_missing;
         int32_t n = plat_inc32(&n_missing);
         if (n <= 20 || !(n & (n - 1))) rt_log("gfx_shader: no prepared SPIR-V %s (%d lookups so far)", hex, n);
-        // PW_SPIRV_DUMP=<dir>: the missing program's control section and code, to find where it comes from.
-        const char *dump = cfg_get("PW_SPIRV_DUMP");
+        // MKWMP_SPIRV_DUMP=<dir>: the missing program's control section and code, to find where it comes from.
+        const char *dump = cfg_get("MKWMP_SPIRV_DUMP");
         if (dump && *dump) {   // every missing program once (the file exists after the first time)
             char p[PATH_CAP + 80];
             uint32_t ctl_size = 0xd8, size;
@@ -232,7 +232,7 @@ const GfxShader *gfx_shader_load_input(const uint8_t iid[32]) {
 static struct { const uint8_t (*iids)[32]; const GfxShader **out; size_t n; volatile int64_t next, miss, done; } PW;
 
 static void prewarm_worker(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     (void)arg;
     for (int64_t i; (i = plat_inc64(&PW.next) - 1) < (int64_t)PW.n;) {
         if (!(PW.out[i] = gfx_shader_load_input(PW.iids[i]))) plat_inc64(&PW.miss);
@@ -324,7 +324,7 @@ const uint32_t *gfx_shader_spirv(const GfxShader *cs, uint64_t *words) {
 // read to build its pipelines. gfx_shader_spirv_trim (every ~10 s from the memory log) releases the SPIR-V of shaders
 // loaded from the prepared dir that nobody asked for in SPIRV_IDLE_S seconds; a later gfx_shader_spirv reads it again
 // from its file (spirv_reload). The memory itself goes SPIRV_GRACE_S seconds after the release (a pipeline build that
-// took the pointer just before may still read it). PW_SPIRV_TRIM=0: kept for good (before p259).
+// took the pointer just before may still read it). MKWMP_SPIRV_TRIM=0: kept for good (before p259).
 enum { SPIRV_IDLE_S = 60, SPIRV_GRACE_S = 30 };
 typedef struct { uint32_t *p; uint32_t at; } SpirvDead;
 static SpirvDead *spirv_dead;
@@ -333,9 +333,9 @@ static uint64_t spirv_trimmed_bytes, spirv_trimmed_n;
 void gfx_shader_spirv_trim(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_SPIRV_TRIM");
+        const char *e = cfg_get("MKWMP_SPIRV_TRIM");
         on = !e || !*e || atoi(e) != 0;
-        rt_log("gfx_shader: SPIR-V of shaders idle %d s released (PW_SPIRV_TRIM, phase 4.4) %s", SPIRV_IDLE_S, on ? "on" : "off");
+        rt_log("gfx_shader: SPIR-V of shaders idle %d s released (MKWMP_SPIRV_TRIM, phase 4.4) %s", SPIRV_IDLE_S, on ? "on" : "off");
     }
     if (!on) return;
     uint32_t now = (uint32_t)(plat_now_ns() / 1000000000ull);
@@ -482,7 +482,7 @@ uint32_t gfx_shader_outputs(const GfxShader *s, GfxShaderIo io[32]) {
 }
 
 int gfx_shader_mesh_kind(const GfxShader *s) { return s ? s->mesh_kind : GFX_MESH_NONE; }
-GfxMeshOutput gfx_shader_mesh_output(const GfxShader *s) {   // (Kart World: mkw-recomp 3ae8d80e, #1064)
+GfxMeshOutput gfx_shader_mesh_output(const GfxShader *s) {   // (MKWMP: mkw-recomp 3ae8d80e, #1064)
     return s && s->mesh_output.vertices ? s->mesh_output : (GfxMeshOutput){32, 64, MESH_CS_VWORDS, 0};
 }
 

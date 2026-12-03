@@ -129,12 +129,12 @@ def test_fetch_update_package(
     source = tmp_path / "download"
     if os_name == "windows":
         with zipfile.ZipFile(source, "w") as archive:
-            archive.writestr("portworld/mkw.exe", payload)
+            archive.writestr("mkwmp/mkw.exe", payload)
     else:
         source.write_bytes(payload)
     data = source.read_bytes()
     asset = {
-        "name": "portworld-v9.8.7" + update.ASSET_SUFFIX[os_name],
+        "name": "mkwmp-v9.8.7" + update.ASSET_SUFFIX[os_name],
         "size": len(data) + (damage == "size"),
         "digest": "sha256:" + ("0" * 64 if damage == "digest" else hashlib.sha256(data).hexdigest()),
         "browser_download_url": source.as_uri(),
@@ -142,10 +142,10 @@ def test_fetch_update_package(
     metadata = tmp_path / "release.json"
     metadata.write_text(json.dumps({
         "tag_name": "v9.8.7", "draft": False, "prerelease": False,
-        "assets": [dict(asset, name="portworld-v9.8.7" + suffix) for suffix in update.ASSET_SUFFIX.values()],
+        "assets": [dict(asset, name="mkwmp-v9.8.7" + suffix) for suffix in update.ASSET_SUFFIX.values()],
     }))
     real_get = update.get
-    monkeypatch.setattr(update, "REPO", "owner/portworld")  # none by default until the port's own repository
+    monkeypatch.setattr(update, "REPO", "owner/mkwmp")  # none by default until the port's own repository
 
     def local_get(url: str, timeout: int):
         # Redirect only the release API to a local JSON file; selection, reads and staging use production code.
@@ -169,7 +169,7 @@ def test_fetch_update_package(
         assert not output.err
         return
     update.main()
-    out = dest / "new/portworld/mkw.exe" if os_name == "windows" else dest / asset["name"]
+    out = dest / "new/mkwmp/mkw.exe" if os_name == "windows" else dest / asset["name"]
     assert out.read_bytes() == payload and not part.exists()
     ready = out.parent if os_name == "windows" else out
     assert f"ready {ready}\n" in capsys.readouterr().out
@@ -285,7 +285,7 @@ def test_warm_uses_launcher_with_selected_installation(tmp_path: Path, monkeypat
     prepare.warm(game, game / "setup-work", runtime)
     argv, kwargs = calls[0]
     assert argv == [str(runtime / ("mkw.exe" if os.name == "nt" else "mkw")), "--prewarm"]
-    assert kwargs["env"]["PW_GAME_DIR"] == str(game)
+    assert kwargs["env"]["MKWMP_GAME_DIR"] == str(game)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="creating directory symlinks requires Windows privileges")
@@ -323,7 +323,7 @@ def test_setup_preserves_short_alias_for_warmup(tmp_path: Path, monkeypatch: pyt
             sys.stderr.close()
     argv, kwargs = calls[0]
     assert argv == [str(runtime / "mkw"), "--prewarm"]
-    assert kwargs["env"]["PW_GAME_DIR"] == str(alias)
+    assert kwargs["env"]["MKWMP_GAME_DIR"] == str(alias)
 
 
 @pytest.mark.parametrize("driver", ["clang", "lld-link", "zig"])

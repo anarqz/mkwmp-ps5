@@ -18,9 +18,9 @@ hex: a translation keeps them as the dump with --tags gives them. \\n is a line 
 Usage:
   uv run tools/i18n/game_texts.py dump EUde [JPja ...] [-o DIR] [--tags]   every text of those folders
   uv run tools/i18n/game_texts.py todo ca            the base language's lines (with tags) ca.tsv still lacks
-  uv run tools/i18n/game_texts.py build ca [-o DIR]  the overlay (default build/lang/ca): PW_ROMFS_MODS=DIR
+  uv run tools/i18n/game_texts.py build ca [-o DIR]  the overlay (default build/lang/ca): MKWMP_ROMFS_MODS=DIR
   uv run tools/i18n/game_texts.py list               the folders the game has
-The game copy is game/ in the repository (a link to your copy) or PW_GAME.
+The game copy is game/ in the repository (a link to your copy) or MKWMP_GAME.
 """
 
 import argparse
@@ -41,7 +41,7 @@ TAG = re.compile(r"\{(0[EF](?: [0-9A-F]{4})*)\}")
 
 
 def game_dir() -> Path:
-    return Path(os.environ.get("PW_GAME", ROOT / "game"))
+    return Path(os.environ.get("MKWMP_GAME", ROOT / "game"))
 
 
 def romfs_folder(sub: str) -> Path:

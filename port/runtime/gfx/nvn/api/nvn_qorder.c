@@ -1,4 +1,4 @@
-// The game's queues ordered by their events (PW_QUEUE_WAITS, default 1; 0 off, "ab": in the B blocks). MKW's two worker
+// The game's queues ordered by their events (MKWMP_QUEUE_WAITS, default 1; 0 off, "ab": in the B blocks). MKW's two worker
 // queues pass stages back and forth with nvnCommandBufferWaitEvent; replayed in submit order on our one Vulkan queue,
 // a wait the signals submitted before it do not meet ran its work before what it waits for (wc1: 50-65 % of the waits,
 // each met by the other queue's next submit; found in another MKW recompilation, an idea only).
@@ -13,8 +13,8 @@
 // than on the console, never earlier. A CPU signal (nvnEventSignal) can let a queue on too.
 //
 // Let go as it stands, as before (gfx_held_force): when the replay reaches a held submission still empty and waits
-// PW_QUEUE_HOLD_MS (vk_backend.c), the oldest waiting queue goes past its wait, the others as far as theirs allow.
-// PW_QUEUE_WAITS=0 only counts the waits the submit order breaks (the census of wc1), one line every 1,500 submits.
+// MKWMP_QUEUE_HOLD_MS (vk_backend.c), the oldest waiting queue goes past its wait, the others as far as theirs allow.
+// MKWMP_QUEUE_WAITS=0 only counts the waits the submit order breaks (the census of wc1), one line every 1,500 submits.
 // On by default since #430: in a split-screen race both views' culling blocks run on the compute queue and write the
 // same buffers, each followed on the console by its own view; in submit order the second block ran before the first
 // view, so every view drew with the last view's culling (a parked player 1 lost the crowd the far player 2 no longer
@@ -52,7 +52,7 @@ static int mode(void) {
     static int m = -1;
     if (m < 0) {
         m = rt_knob("QUEUE_WAITS", "1");
-        rt_log("nvn: the queues' work ordered by their event waits%s (PW_QUEUE_WAITS)",
+        rt_log("nvn: the queues' work ordered by their event waits%s (MKWMP_QUEUE_WAITS)",
                !m ? ": off, a census only" : m == 2 ? " in the B blocks" : "");
     }
     return m;
@@ -266,7 +266,7 @@ static void log_line(void) {
     static uint64_t subs;
     if (++subs % 1500) return;
     rt_log("nvn: queue order in the last 1500 submits: %llu event waits, %llu not met in submit order (the census, "
-           "PW_QUEUE_WAITS=0); %llu episodes, %llu submissions held, %llu waits let go, %llu queues let on by the CPU, "
+           "MKWMP_QUEUE_WAITS=0); %llu episodes, %llu submissions held, %llu waits let go, %llu queues let on by the CPU, "
            "%.1f MiB of ops ordered", (unsigned long long)st_waits, (unsigned long long)st_unmet,
            (unsigned long long)st_episodes, (unsigned long long)st_held, (unsigned long long)st_forced,
            (unsigned long long)st_cpu, st_bytes / 1048576.0);

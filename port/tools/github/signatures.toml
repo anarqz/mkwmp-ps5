@@ -99,7 +99,7 @@ what = "Intel's GPUs hang in a compute program that reaches `barrier()` after an
 issue = 50
 wiki = "amd-on-linux-radv-device-lost-at-the-title"
 all = ["driver radv", "task/mesh draws as mesh shaders", "upload submit failed (-4)"]
-what = "RADV loses the device at the title with the game's mesh shaders run natively: from 0.1.10 RADV draws them as compute passes by default (`mesh_compute = 1` in `portworld.ini` does the same before)"
+what = "RADV loses the device at the title with the game's mesh shaders run natively: from 0.1.10 RADV draws them as compute passes by default (`mesh_compute = 1` in `mkwmp.ini` does the same before)"
 
 [[signature]]
 issue = 152
@@ -175,6 +175,6 @@ what = "no Vulkan driver that can draw to a window is installed (the video drive
 [[signature]]
 issue = 14
 wiki = "black-ground-or-terrain"
-all = ["Intel Corporation", "Vulkan block 64x64", "tile slots over PW_SPARSE_MIB"]
+all = ["Intel Corporation", "Vulkan block 64x64", "tile slots over MKWMP_SPARSE_MIB"]
 fixed = "v0.1.13"
 what = "Intel Arc on Windows: the terrain's sparse blocks read in the wrong unit, ground, roads and trees black or missing"

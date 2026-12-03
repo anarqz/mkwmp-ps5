@@ -59,7 +59,7 @@ def paths_probe(tmp_path_factory: pytest.TempPathFactory) -> Path:
         cut(setup, "    unsigned generation =", "    SDL_UnlockMutex(g_lock);")
             .replace("SetupState{", "(SetupState){"),
         "}\nstatic void boot_paths(int argc, char **argv) {\n",
-        cut(boot, "    cfg_init();   // portworld.ini: the settings pages", "    // the players (Profiles page)"),
+        cut(boot, "    cfg_init();   // mkwmp.ini: the settings pages", "    // the players (Profiles page)"),
         "}\n",
     ]
     (folder / "launcher_paths.inc").write_text("".join(snippets), encoding="utf-8")
@@ -126,14 +126,14 @@ def session(paths_probe: Path):
         launcher = tmp_path / "Launcher ñ"
         launcher.mkdir()
         executable = Path(shutil.copy2(paths_probe, launcher / paths_probe.name))
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("PW_", "TEST_LOG_", "TEST_STDERR_"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("MKWMP_", "TEST_LOG_", "TEST_STDERR_"))}
         opened = []
 
         def start(initial: str = "", args: tuple[str, ...] = (), **overrides: str) -> tuple[Session, Path]:
             game = tmp_path / "Game ñ"
             game.mkdir(exist_ok=True)
-            (launcher / "portworld.ini").write_text(f'game_dir = "{game}"\n', encoding="utf-8")
-            (game / "portworld.ini").write_text(initial, encoding="utf-8")
+            (launcher / "mkwmp.ini").write_text(f'game_dir = "{game}"\n', encoding="utf-8")
+            (game / "mkwmp.ini").write_text(initial, encoding="utf-8")
             s = Session(executable, args, env | overrides)
             opened.append(s)
             return s, game
@@ -170,7 +170,7 @@ def test_linked_setup_reaches_real_import(session, tmp_path: Path) -> None:
     before = import_mod(game, s.initial["romfs"], archive)
     assert before.returncode == 1 and "error romfs " in before.stdout
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", str(nup))
+    ini_set(game / "mkwmp.ini", "romfs", str(nup))
     after = s.command("finish 1")
     assert after["romfs"] == str(nup)
     imported = import_mod(game, after["romfs"], archive)
@@ -185,7 +185,7 @@ def test_switching_nups_changes_import_hashes(session, tmp_path: Path) -> None:
     s, game = session(f"romfs = {first}\n")
     Nup(first).extract("exefs", game / "exefs")
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", str(second))
+    ini_set(game / "mkwmp.ini", "romfs", str(second))
     path = s.command("finish 1")["romfs"]
     archive = tmp_path / "Changed source.zip"
     with zipfile.ZipFile(archive, "w") as z:
@@ -209,7 +209,7 @@ def test_refreshed_nup_is_merge_baseline(session, tmp_path: Path) -> None:
     pack(source, nup, 0x0400C3F00006E000, 0)
     s, game = session()
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", str(nup))
+    ini_set(game / "mkwmp.ini", "romfs", str(nup))
     chosen = s.command("finish 1")["romfs"]
     for name, files in [("First", [("a.txt", b"changed A"), ("b.txt", b"original B")]),
                         ("Second", [("a.txt", b"original A"), ("b.txt", b"changed B")])]:
@@ -231,7 +231,7 @@ def test_missing_linked_package_reports_selected_path(session, tmp_path: Path) -
     s, game = session()
     missing = tmp_path / "External folder" / "Missing.nup"
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", str(missing))
+    ini_set(game / "mkwmp.ini", "romfs", str(missing))
     chosen = s.command("finish 1")["romfs"]
     p = import_mod(game, chosen, tmp_path / "not-read.zip")
     assert p.returncode == 1 and f"error romfs {missing} " in p.stdout
@@ -244,7 +244,7 @@ def test_missing_linked_package_reports_selected_path(session, tmp_path: Path) -
 def test_source_changes(session, old: str, new: str) -> None:
     s, game = session(f"romfs = {old}\n")
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", new)
+    ini_set(game / "mkwmp.ini", "romfs", new)
     after = s.command("finish 1")
     expected = new if new[0] in "/\\" or new[1:2] == ":" else f"{game}/{new}"
     assert after["romfs"] == expected
@@ -253,29 +253,29 @@ def test_source_changes(session, old: str, new: str) -> None:
 
 @pytest.mark.parametrize("flag", ["--romfs", "--nup"])
 def test_argv_override_survives_setup(session, flag: str) -> None:
-    s, game = session("romfs = /old.nup\n", args=(flag, "/explicit.nup"), PW_ROMFS="/environment.nup")
+    s, game = session("romfs = /old.nup\n", args=(flag, "/explicit.nup"), MKWMP_ROMFS="/environment.nup")
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", "/new.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/new.nup")
     assert s.command("finish 1")["romfs"] == "/explicit.nup"
 
 
 def test_environment_override_survives_setup(session) -> None:
-    s, game = session("romfs = /old.nup\n", PW_ROMFS="/environment.nup")
+    s, game = session("romfs = /old.nup\n", MKWMP_ROMFS="/environment.nup")
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", "/new.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/new.nup")
     assert s.command("finish 1")["romfs"] == "/environment.nup"
 
 
 def test_failed_and_repeated_completion(session) -> None:
     s, game = session("romfs = /old.nup\n")
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", "/failed.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/failed.nup")
     assert s.command("finish -1")["romfs"] == "/old.nup"
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", "/good.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/good.nup")
     good = s.command("finish 1")
     assert good["romfs"] == "/good.nup"
-    ini_set(game / "portworld.ini", "romfs", "/not-another-setup.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/not-another-setup.nup")
     polled = s.command("poll")
     assert polled["romfs"] == good["romfs"] and polled["version"] == good["version"]
     s.command("start")  # start and finish entirely between polls still advances the production generation
@@ -287,13 +287,13 @@ def test_reload_preserves_dirty_settings_and_disk_path(session) -> None:
     s.command("volume 37")
     s.command("mods First,Second")
     s.command("start")
-    ini_set(game / "portworld.ini", "romfs", "/new.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/new.nup")
     after = s.command("finish 1")
     assert after["volume"] == "37" and after["mods"] == "First,Second"
     # The reloaded key stays clean: a later external change must not be overwritten by an unrelated menu save.
-    ini_set(game / "portworld.ini", "romfs", "/later.nup")
+    ini_set(game / "mkwmp.ini", "romfs", "/later.nup")
     assert s.command("save")["result"] == "1"
-    saved = (game / "portworld.ini").read_text(encoding="utf-8")
+    saved = (game / "mkwmp.ini").read_text(encoding="utf-8")
     assert "romfs = /later.nup" in saved and "volume = 37" in saved and "mods = First,Second" in saved
 
 
@@ -302,16 +302,16 @@ def test_missing_file_or_nonempty_key_keeps_previous_source(session, content: st
     s, game = session("romfs = /old.nup\n")
     s.command("start")
     if content is None:
-        (game / "portworld.ini").unlink()
+        (game / "mkwmp.ini").unlink()
     else:
-        (game / "portworld.ini").write_text(content, encoding="utf-8")
+        (game / "mkwmp.ini").write_text(content, encoding="utf-8")
     assert s.command("finish 1")["romfs"] == "/old.nup"
 
 
 def test_reload_matches_startup_ini_rules(session) -> None:
     s, game = session("romfs = /old.nup\n")
     s.command("start")
-    (game / "portworld.ini").write_bytes(b'\xef\xbb\xbf[files]\r\n# romfs = ignored\r\nRoMfS = /earlier\r\n'
+    (game / "mkwmp.ini").write_bytes(b'\xef\xbb\xbf[files]\r\n# romfs = ignored\r\nRoMfS = /earlier\r\n'
                                   b' MkW_rOmFs = "/final path.nup" \r\nromfs = \r\n; comment\r\n')
     after = s.command("finish 1")
     assert after["romfs"] == "/final path.nup" and after["cfg"] == "/final path.nup"

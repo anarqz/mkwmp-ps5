@@ -1,4 +1,4 @@
-// --probe-cfg: portworld.ini parsing, the environment override and a missing file (cfg.c). Needs no game files.
+// --probe-cfg: mkwmp.ini parsing, the environment override and a missing file (cfg.c). Needs no game files.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,35 +28,35 @@ int probe_cfg(void) {
         "Picture_Fit=stretch\r\n"
         "[Display]\r\n"
         "GPU_name = \"My GPU 1\"\r\n"
-        "PW_Locale = de-DE\r\n"
+        "MKWMP_Locale = de-DE\r\n"
         "lang =\r\n"
         "trace = a\r\n"
         "trace = b\r\n"
         "no_such_setting = 1\r\n"
         "no equals sign\r\n"
         "last = no newline at the end";
-    plat_setenv("PW_LOCALE", "");   // an empty variable is how _putenv_s spells "remove" on Windows
-    plat_setenv("PW_FULLSCREEN", "");
-    plat_setenv("PW_PICTURE_FIT", "");
-    plat_setenv("PW_SHARPNESS", "");
+    plat_setenv("MKWMP_LOCALE", "");   // an empty variable is how _putenv_s spells "remove" on Windows
+    plat_setenv("MKWMP_FULLSCREEN", "");
+    plat_setenv("MKWMP_PICTURE_FIT", "");
+    plat_setenv("MKWMP_SHARPNESS", "");
     CHECK(plat_file_write(path, ini, sizeof ini - 1), "write the probe ini");
     CHECK(cfg_load(path) == 1, "load the probe ini");
-    CHECK(EQ(cfg_get("PW_FULLSCREEN"), "0"), "value read, whitespace trimmed, lower-case key");
-    CHECK(EQ(cfg_get("PW_PICTURE_FIT"), "stretch"), "key without spaces, mixed case");
-    CHECK(EQ(cfg_get("PW_GPU_NAME"), "My GPU 1"), "quoted value, section ignored");
-    CHECK(EQ(cfg_get("PW_LOCALE"), "de-DE"), "PW_ prefix accepted in the file");
-    CHECK(cfg_get("PW_LANG") == NULL, "empty value is unset");
-    CHECK(EQ(cfg_get("PW_TRACE"), "b"), "later line wins");
-    CHECK(cfg_get("PW_SHARPNESS") == NULL, "absent key is NULL");
-    CHECK(cfg_get("PW_comment") == NULL, "comment is not a key");
-    CHECK(EQ(cfg_get("PW_NO_SUCH_SETTING"), "1"), "unknown key is still readable");
-    plat_setenv("PW_FULLSCREEN", "1");
-    CHECK(EQ(cfg_get("PW_FULLSCREEN"), "1"), "environment overrides the file");
-    plat_setenv("PW_FULLSCREEN", "");
-    CHECK(EQ(cfg_get("PW_FULLSCREEN"), "0"), "file value returns when the variable is removed");
+    CHECK(EQ(cfg_get("MKWMP_FULLSCREEN"), "0"), "value read, whitespace trimmed, lower-case key");
+    CHECK(EQ(cfg_get("MKWMP_PICTURE_FIT"), "stretch"), "key without spaces, mixed case");
+    CHECK(EQ(cfg_get("MKWMP_GPU_NAME"), "My GPU 1"), "quoted value, section ignored");
+    CHECK(EQ(cfg_get("MKWMP_LOCALE"), "de-DE"), "MKWMP_ prefix accepted in the file");
+    CHECK(cfg_get("MKWMP_LANG") == NULL, "empty value is unset");
+    CHECK(EQ(cfg_get("MKWMP_TRACE"), "b"), "later line wins");
+    CHECK(cfg_get("MKWMP_SHARPNESS") == NULL, "absent key is NULL");
+    CHECK(cfg_get("MKWMP_comment") == NULL, "comment is not a key");
+    CHECK(EQ(cfg_get("MKWMP_NO_SUCH_SETTING"), "1"), "unknown key is still readable");
+    plat_setenv("MKWMP_FULLSCREEN", "1");
+    CHECK(EQ(cfg_get("MKWMP_FULLSCREEN"), "1"), "environment overrides the file");
+    plat_setenv("MKWMP_FULLSCREEN", "");
+    CHECK(EQ(cfg_get("MKWMP_FULLSCREEN"), "0"), "file value returns when the variable is removed");
     plat_file_delete(path);
     CHECK(cfg_load(path) == 0, "missing file is not an error");
-    CHECK(cfg_get("PW_FULLSCREEN") == NULL, "missing file leaves no keys");
+    CHECK(cfg_get("MKWMP_FULLSCREEN") == NULL, "missing file leaves no keys");
 
     // cfg_set / cfg_save: only changed lines move, comments stay, a missing key goes under its section
     static const char before[] =
@@ -92,18 +92,18 @@ int probe_cfg(void) {
         "\r\n"
         "[audio]\r\n"
         "volume = 40\r\n";
-    plat_setenv("PW_MOTION", "");
-    plat_setenv("PW_VOLUME", "");
-    plat_setenv("PW_RUMBLE_STRENGTH", "");
+    plat_setenv("MKWMP_MOTION", "");
+    plat_setenv("MKWMP_VOLUME", "");
+    plat_setenv("MKWMP_RUMBLE_STRENGTH", "");
     CHECK(plat_file_write(path, before, sizeof before - 1), "write the save ini");
     CHECK(cfg_load(path) == 1, "load the save ini");
     unsigned v0 = cfg_version();
-    cfg_set("PW_FULLSCREEN", "0");
-    cfg_set("PW_MOTION", "0");
-    cfg_set("PW_RUMBLE_STRENGTH", "80");
-    cfg_set("PW_VOLUME", "40");
+    cfg_set("MKWMP_FULLSCREEN", "0");
+    cfg_set("MKWMP_MOTION", "0");
+    cfg_set("MKWMP_RUMBLE_STRENGTH", "80");
+    cfg_set("MKWMP_VOLUME", "40");
     CHECK(cfg_version() == v0 + 4, "cfg_set bumps the version");
-    CHECK(EQ(cfg_get("PW_FULLSCREEN"), "0") && EQ(cfg_get("PW_VOLUME"), "40"), "cfg_set values are read back at once");
+    CHECK(EQ(cfg_get("MKWMP_FULLSCREEN"), "0") && EQ(cfg_get("MKWMP_VOLUME"), "40"), "cfg_set values are read back at once");
     CHECK(cfg_save_to(path) == 1, "cfg_save_to writes");
     uint64_t got_n = 0;
     uint8_t *got = plat_file_read(path, &got_n);
@@ -115,16 +115,16 @@ int probe_cfg(void) {
     got = plat_file_read(path, &got_n);
     CHECK(got && got_n == sizeof after - 1 && !memcmp(got, after, got_n), "a save with nothing changed keeps the file");
     free(got);
-    CHECK(cfg_load(path) == 1 && EQ(cfg_get("PW_FULLSCREEN"), "0") && EQ(cfg_get("PW_MOTION"), "0") &&
-          EQ(cfg_get("PW_RUMBLE_STRENGTH"), "80") && EQ(cfg_get("PW_VOLUME"), "40") &&
-          EQ(cfg_get("PW_ROMFS_MODS"), "C:\\mods"), "the saved file reads back");
-    const char *held = cfg_get("PW_VOLUME");
-    plat_setenv("PW_VOLUME", "70");
-    cfg_set("PW_VOLUME", "90");
-    CHECK(cfg_from_env("PW_VOLUME") && EQ(cfg_get("PW_VOLUME"), "70"), "environment wins over cfg_set");
+    CHECK(cfg_load(path) == 1 && EQ(cfg_get("MKWMP_FULLSCREEN"), "0") && EQ(cfg_get("MKWMP_MOTION"), "0") &&
+          EQ(cfg_get("MKWMP_RUMBLE_STRENGTH"), "80") && EQ(cfg_get("MKWMP_VOLUME"), "40") &&
+          EQ(cfg_get("MKWMP_ROMFS_MODS"), "C:\\mods"), "the saved file reads back");
+    const char *held = cfg_get("MKWMP_VOLUME");
+    plat_setenv("MKWMP_VOLUME", "70");
+    cfg_set("MKWMP_VOLUME", "90");
+    CHECK(cfg_from_env("MKWMP_VOLUME") && EQ(cfg_get("MKWMP_VOLUME"), "70"), "environment wins over cfg_set");
     CHECK(EQ(held, "40"), "a pointer cfg_get handed out stays valid after cfg_set");
-    plat_setenv("PW_VOLUME", "");
-    CHECK(!cfg_from_env("PW_VOLUME") && EQ(cfg_get("PW_VOLUME"), "90"), "cfg_set value returns without the variable");
+    plat_setenv("MKWMP_VOLUME", "");
+    CHECK(!cfg_from_env("MKWMP_VOLUME") && EQ(cfg_get("MKWMP_VOLUME"), "90"), "cfg_set value returns without the variable");
     plat_file_delete(path);
     CHECK(cfg_save_to(path) == 1, "cfg_save_to creates a missing file");
     got = plat_file_read(path, &got_n);
@@ -146,20 +146,20 @@ int probe_cfg(void) {
     CHECK(cfg_meta("BIND_A") == NULL && cfg_meta("FPS_COUNTER") == NULL && cfg_meta("NO_SUCH") == NULL,
           "meta: keys the menu does not show are NULL");
 
-    // cfg_reset: the key's active lines leave portworld.ini, the commented example stays
+    // cfg_reset: the key's active lines leave mkwmp.ini, the commented example stays
     static const char rbase[] = "[audio]\n# volume = 100\n[input]\nmotion = 0\n";
     static const char *const vol[] = {"VOLUME"};
-    plat_setenv("PW_VOLUME", "");
+    plat_setenv("MKWMP_VOLUME", "");
     CHECK(plat_file_write(path, rbase, sizeof rbase - 1), "write the reset ini");
     CHECK(cfg_load(path) == 1, "load the reset ini");
-    cfg_set("PW_VOLUME", "40");
+    cfg_set("MKWMP_VOLUME", "40");
     CHECK(cfg_save_to(path) == 1 && cfg_last_save_ok(), "reset: volume saved");
     got = plat_file_read(path, &got_n);
     CHECK(got && strstr((const char *)got, "\nvolume = 40\n"), "reset: the active line is in the file");
     free(got);
     unsigned v1 = cfg_version();
     CHECK(cfg_reset(vol, 1) == 1, "reset: one key reset");
-    CHECK(cfg_version() > v1 && cfg_get("PW_VOLUME") == NULL, "reset: the value is gone in memory, the version moved");
+    CHECK(cfg_version() > v1 && cfg_get("MKWMP_VOLUME") == NULL, "reset: the value is gone in memory, the version moved");
     CHECK(cfg_reset(vol, 1) == 0, "reset: a key already reset counts 0");
     CHECK(cfg_save_to(path) == 1, "reset: save");
     got = plat_file_read(path, &got_n);
@@ -167,31 +167,31 @@ int probe_cfg(void) {
           "reset: no active volume line, the commented example and the other keys stay");
     if (got && (got_n != sizeof rbase - 1 || memcmp(got, rbase, got_n))) fprintf(stderr, "---- saved:\n%s\n----\n", got);
     free(got);
-    cfg_set("PW_VOLUME", "55");
-    CHECK(cfg_reset(vol, 1) == 1 && cfg_get("PW_VOLUME") == NULL, "reset: a value set after a save resets too");
-    cfg_set("PW_VOLUME", "60");
-    CHECK(cfg_save_to(path) == 1 && EQ(cfg_get("PW_VOLUME"), "60"), "reset then set before the save: the set wins");
+    cfg_set("MKWMP_VOLUME", "55");
+    CHECK(cfg_reset(vol, 1) == 1 && cfg_get("MKWMP_VOLUME") == NULL, "reset: a value set after a save resets too");
+    cfg_set("MKWMP_VOLUME", "60");
+    CHECK(cfg_save_to(path) == 1 && EQ(cfg_get("MKWMP_VOLUME"), "60"), "reset then set before the save: the set wins");
     got = plat_file_read(path, &got_n);
     CHECK(got && strstr((const char *)got, "\nvolume = 60\n"), "reset then set: the new line is written");
     free(got);
 
     // an active line with an empty value has no entry in memory; Reset still removes it from the file
     static const char rempty[] = "[audio]\n# volume = 100\nvolume =\n[input]\nmotion = 0\n";
-    CHECK(plat_file_write(path, rempty, sizeof rempty - 1) && cfg_load(path) == 1 && cfg_get("PW_VOLUME") == NULL,
+    CHECK(plat_file_write(path, rempty, sizeof rempty - 1) && cfg_load(path) == 1 && cfg_get("MKWMP_VOLUME") == NULL,
           "reset: load an ini with an empty value");
     CHECK(cfg_reset(vol, 1) == 0 && cfg_save_to(path) == 1, "reset: an empty-valued key saves");
     got = plat_file_read(path, &got_n);
     CHECK(got && got_n == sizeof rbase - 1 && !memcmp(got, rbase, got_n), "reset: the empty-valued line is gone");
     free(got);
-    cfg_set("PW_VOLUME", "60");
+    cfg_set("MKWMP_VOLUME", "60");
     CHECK(cfg_save_to(path) == 1, "reset: volume 60 again for the environment case");
 
     // a key the environment sets is skipped and keeps its file line
-    CHECK(cfg_load(path) == 1 && EQ(cfg_get("PW_VOLUME"), "60"), "reset: reload");
-    plat_setenv("PW_VOLUME", "70");
+    CHECK(cfg_load(path) == 1 && EQ(cfg_get("MKWMP_VOLUME"), "60"), "reset: reload");
+    plat_setenv("MKWMP_VOLUME", "70");
     CHECK(cfg_reset(vol, 1) == 0, "reset: an environment-set key is skipped");
-    plat_setenv("PW_VOLUME", "");
-    CHECK(EQ(cfg_get("PW_VOLUME"), "60"), "reset: the skipped key keeps its value");
+    plat_setenv("MKWMP_VOLUME", "");
+    CHECK(EQ(cfg_get("MKWMP_VOLUME"), "60"), "reset: the skipped key keeps its value");
     CHECK(cfg_save_to(path) == 1, "reset: save after a skip");
     got = plat_file_read(path, &got_n);
     CHECK(got && strstr((const char *)got, "\nvolume = 60\n"), "reset: the skipped key keeps its file line");
@@ -199,16 +199,16 @@ int probe_cfg(void) {
 
     // a failed save: the call fails, cfg_last_save_ok says so, the value stays set and a later save works
     CHECK(cfg_last_save_ok() == 1, "save status: ok after a good save");
-    cfg_set("PW_VOLUME", "20");
+    cfg_set("MKWMP_VOLUME", "20");
     char bad[1100];
     snprintf(bad, sizeof bad, "%s", path);
     strcpy(plat_last_sep(bad) + 1, "no-such-dir/cfg-probe.ini");
-    CHECK(cfg_save_to(bad) == 0 && cfg_last_save_ok() == 0 && EQ(cfg_get("PW_VOLUME"), "20"),
+    CHECK(cfg_save_to(bad) == 0 && cfg_last_save_ok() == 0 && EQ(cfg_get("MKWMP_VOLUME"), "20"),
           "save status: an unwritable path fails, the value stays");
-    cfg_set("PW_VOLUME", "21");
+    cfg_set("MKWMP_VOLUME", "21");
     CHECK(plat_file_write(path, rbase, sizeof rbase - 1), "write the read-only ini");
     CHECK(plat_file_set_readonly(path, 1), "set the file read-only");
-    CHECK(cfg_save_to(path) == 0 && cfg_last_save_ok() == 0 && EQ(cfg_get("PW_VOLUME"), "21"),
+    CHECK(cfg_save_to(path) == 0 && cfg_last_save_ok() == 0 && EQ(cfg_get("MKWMP_VOLUME"), "21"),
           "save status: a read-only file fails, cfg_get returns the new value");
     plat_file_set_readonly(path, 0);
     CHECK(cfg_save_to(path) == 1 && cfg_last_save_ok() == 1, "save status: the retry after the failure works");
@@ -334,24 +334,24 @@ int probe_cfg(void) {
     CHECK(!strcmp(line, "none"), "edit: a stick direction without keys is none");
     // defaults live in the CfgMeta table: cfg_value and the typed accessors fall back to it
     cfg_load("cfg-probe-missing.ini");
-    plat_setenv("PW_PIPE_PREBUILD", "");
-    plat_setenv("PW_MOUSE_SENS", "");
-    plat_setenv("PW_FREE_CORES", "");
-    CHECK(cfg_bool("PW_PIPE_PREBUILD") == 1, "default: unset PIPE_PREBUILD is on");
-    CHECK(EQ(cfg_value("PW_VK_PRESENT"), "mailbox") && cfg_int("PW_SPLIT_DRAWS") == 64, "default: text and integer");
-    plat_setenv("PW_MOUSE_SENS", "2.5");
-    CHECK(cfg_double("PW_MOUSE_SENS") == 2.5, "double: the environment value");
-    plat_setenv("PW_MOUSE_SENS", "fast");
-    CHECK(cfg_double("PW_MOUSE_SENS") == 1.0, "double: a value that does not parse gives the default");
-    plat_setenv("PW_MOUSE_SENS", "");
-    cfg_set("PW_MOUSE_SENS", "3");
-    CHECK(cfg_double("PW_MOUSE_SENS") == 3.0 && cfg_int("PW_MOUSE_SENS") == 3, "a cfg_set value beats the default");
-    CHECK(cfg_bool("PW_FREE_CORES") == 0, "free_cores unset: off");
-    plat_setenv("PW_FREE_CORES", "0");
-    CHECK(cfg_bool("PW_FREE_CORES") == 0, "free_cores 0 gives the same as unset");
-    plat_setenv("PW_FREE_CORES", "1");
-    CHECK(cfg_bool("PW_FREE_CORES") == 1, "free_cores 1: on");
-    plat_setenv("PW_FREE_CORES", "");
+    plat_setenv("MKWMP_PIPE_PREBUILD", "");
+    plat_setenv("MKWMP_MOUSE_SENS", "");
+    plat_setenv("MKWMP_FREE_CORES", "");
+    CHECK(cfg_bool("MKWMP_PIPE_PREBUILD") == 1, "default: unset PIPE_PREBUILD is on");
+    CHECK(EQ(cfg_value("MKWMP_VK_PRESENT"), "mailbox") && cfg_int("MKWMP_SPLIT_DRAWS") == 64, "default: text and integer");
+    plat_setenv("MKWMP_MOUSE_SENS", "2.5");
+    CHECK(cfg_double("MKWMP_MOUSE_SENS") == 2.5, "double: the environment value");
+    plat_setenv("MKWMP_MOUSE_SENS", "fast");
+    CHECK(cfg_double("MKWMP_MOUSE_SENS") == 1.0, "double: a value that does not parse gives the default");
+    plat_setenv("MKWMP_MOUSE_SENS", "");
+    cfg_set("MKWMP_MOUSE_SENS", "3");
+    CHECK(cfg_double("MKWMP_MOUSE_SENS") == 3.0 && cfg_int("MKWMP_MOUSE_SENS") == 3, "a cfg_set value beats the default");
+    CHECK(cfg_bool("MKWMP_FREE_CORES") == 0, "free_cores unset: off");
+    plat_setenv("MKWMP_FREE_CORES", "0");
+    CHECK(cfg_bool("MKWMP_FREE_CORES") == 0, "free_cores 0 gives the same as unset");
+    plat_setenv("MKWMP_FREE_CORES", "1");
+    CHECK(cfg_bool("MKWMP_FREE_CORES") == 1, "free_cores 1: on");
+    plat_setenv("MKWMP_FREE_CORES", "");
     cfg_load("cfg-probe-missing.ini");
     int listed = 0;
     for (int i = 0; cfg_meta_at(i); i++) {
@@ -359,7 +359,7 @@ int probe_cfg(void) {
         if (!*m->def) continue;
         listed++;
         char name[96];
-        snprintf(name, sizeof name, "PW_%s", m->key);
+        snprintf(name, sizeof name, "MKWMP_%s", m->key);
         plat_setenv(name, "");
         CHECK(EQ(cfg_value(name), m->def), "cfg_value returns the table default");
         int ok = 0;

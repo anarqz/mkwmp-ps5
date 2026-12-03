@@ -58,7 +58,7 @@ static int pairs_low_ram(void) {
 }
 
 static void pairs_worker(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     (void)arg;
     gfx_shader_spirv_quiet(1);   // not a draw's use: the SPIR-V may be released after the prewarm
     plat_mutex_lock(&P.lock);
@@ -310,7 +310,7 @@ void pairs_prewarm(void) {
     boot_progress_stage(BOOT_STAGE_COMPILE, nj, pairs_done);   // the boot screen: the longest wait of a first start
     PlatThread *t[64];
     int nt = 0, cpus = (int)plat_cpu_count();
-    const char *pt = cfg_get("PW_PAIRS_THREADS");   // diagnosis: 1 makes the last PW_PIPE_TRACE line a crash's library
+    const char *pt = cfg_get("MKWMP_PAIRS_THREADS");   // diagnosis: 1 makes the last MKWMP_PIPE_TRACE line a crash's library
     if (pt && atoi(pt) > 0) cpus = atoi(pt);
     for (int i = 0; i < cpus && i < 64 && nj; i++)
         if ((t[nt] = plat_thread_new(pairs_worker, NULL, "pairs prewarm"))) nt++;

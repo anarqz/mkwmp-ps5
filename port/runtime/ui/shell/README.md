@@ -1,6 +1,6 @@
 # runtime/ui/shell
 
-(Port World) From anarqz/mkw-recomp's `native-ui` at `1e8bfb49`: the parts of its native UI's shell that the in-game overlay ([ui/overlay](../overlay/README.md)) draws with: the UI registry, a mod's page, the toasts, the look and the input. The start screen's own files (its window, view and Play sequence) are not brought over: the console boots straight into the game. `shell_game.cpp` is PortWorld's own.
+(MKWMP) From anarqz/mkw-recomp's `native-ui` at `1e8bfb49`: the parts of its native UI's shell that the in-game overlay ([ui/overlay](../overlay/README.md)) draws with: the UI registry, a mod's page, the toasts, the look and the input. The start screen's own files (its window, view and Play sequence) are not brought over: the console boots straight into the game. `shell_game.cpp` is MKWMP's own.
 
 | File | What it is |
 |---|---|
@@ -11,4 +11,4 @@
 | `shell_look.h`, `shell_look.cpp` | The look both hosts take from the settings: the theme (`ui_theme`, `ui_contrast`) and the kit's fonts for the menu language (Nunito, the Arabic and Devanagari glyphs, a CJK or Thai menu's glyphs from the system's font) |
 | `shell_feed.h`, `shell_feed.cpp` | What the registry sends up to whichever host draws: `ToastFeed`: the mods' toasts as the kit's cards (one that can be pressed stays registered while its card shows, so the mod can still take it away), the press of one, one notice for a mod that faulted; `AskFeed`: the registry's questions, and an address that could not be opened, as the kit's modal. The start screen's view and the in-game overlay each keep one of each |
 | `shell_input.h`, `shell_input.cpp` | SDL's events and gamepads as one `kit::Input` a frame: every connected controller by the game's layout (`MKW_PAD_LAYOUT`: a pad that labels its east button A confirms with it), the keyboard (arrows, Enter or Space, Esc or Backspace, X, F, Q, E, F1, F2; typed keys for the on-screen keyboard while it is up), the mouse, and one finger as the pointer |
-| `shell_game.cpp` | (Port World) What shell.h asks of a game with no start screen: `shell_native` (`PW_UI`: `native`, the default, or `classic`), and the hand-offs the pages make (`shell_back_used`, `shell_hints`, `shell_mods_changed`, `shell_page_sink`) to the in-game overlay |
+| `shell_game.cpp` | (MKWMP) What shell.h asks of a game with no start screen: `shell_native` (`MKWMP_UI`: `native`, the default, or `classic`), and the hand-offs the pages make (`shell_back_used`, `shell_hints`, `shell_mods_changed`, `shell_page_sink`) to the in-game overlay |

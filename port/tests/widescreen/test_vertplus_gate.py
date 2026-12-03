@@ -31,7 +31,7 @@ int main(int argc, char **argv) {
     version.number = atoi(argv[4]);
     version.aspect_first_lr = version.number == 100 ? 0x460d44 : version.number == 180 ? 0x8a6d8 : 0;   // version.c
     width = atoi(argv[1]); height = atoi(argv[2]);
-    RtPatchSet sets[] = {{"aspect", "PW_ASPECT_PATCH", 0}, {"vertplus", "PW_VERTPLUS_PATCH", 0}};
+    RtPatchSet sets[] = {{"aspect", "MKWMP_ASPECT_PATCH", 0}, {"vertplus", "MKWMP_VERTPLUS_PATCH", 0}};
     uint8_t on[RT_MAX_PATCH_SETS] = {0};
     if (atoi(argv[3]) == 2) sets[0].name = "other";
     RtGame g = {.patch_sets = sets, .npatch_sets = atoi(argv[3]) ? 2 : 1, .patch_on = on};

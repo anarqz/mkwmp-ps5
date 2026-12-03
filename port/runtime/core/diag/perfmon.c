@@ -32,7 +32,7 @@ static int g_ring_n, g_ring_pos;
 #define SLOW_N 4096
 static uint64_t g_slow_at[SLOW_N];   // when each slow frame ended, a ring
 static int g_slow_pos;
-// (Port World, tests only: PW_PERF_OVERLAY_TEST=1 shows it) frames over 16.7 ms, under 60 fps, in the last minute
+// (MKWMP, tests only: MKWMP_PERF_OVERLAY_TEST=1 shows it) frames over 16.7 ms, under 60 fps, in the last minute
 #define S60_NS 16700000ull
 #define S60_N 4096
 static uint64_t g_s60_at[S60_N];

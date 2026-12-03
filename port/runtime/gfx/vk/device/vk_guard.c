@@ -1,4 +1,4 @@
-// PW_GPU_GUARD=1: checks that stop with rt_fatal, naming the object, before something that would fault on the GPU
+// MKWMP_GPU_GUARD=1: checks that stop with rt_fatal, naming the object, before something that would fault on the GPU
 // reaches it (step 00). A GPU page fault resets amdgpu and can take the whole desktop down; a
 // fatal here only ends the run. The faults measured (31/10-08/11/2026) were reads at address 0 (SQC: a descriptor or
 // pointer that is null) and texture reads (TCP) with a permission fault in a VA already unmapped, always from the
@@ -30,9 +30,9 @@
 int vk_guard = -1;
 
 int vk_guard_on_slow(void) {
-    const char *e = cfg_get("PW_GPU_GUARD");
+    const char *e = cfg_get("MKWMP_GPU_GUARD");
     int on = e && *e && strcmp(e, "0");
-    if (on) rt_log("vk: PW_GPU_GUARD: object lifetimes, bind cache and pushed addresses checked before submitting");
+    if (on) rt_log("vk: MKWMP_GPU_GUARD: object lifetimes, bind cache and pushed addresses checked before submitting");
     __atomic_store_n(&vk_guard, on, __ATOMIC_RELEASE);
     return on;
 }
@@ -49,7 +49,7 @@ void vk_guard_gpu_ok(void) {
     *slash = 0;
     snprintf(cmd, sizeof cmd, "%s/../tools/run/gpu_ok.sh", exe);
     if (access(cmd, X_OK)) return;
-    if (system(cmd)) rt_fatal("vk: tools/run/gpu_ok.sh refuses the GPU (PW_GPU_TAINTED_OK=1 overrides)");
+    if (system(cmd)) rt_fatal("vk: tools/run/gpu_ok.sh refuses the GPU (MKWMP_GPU_TAINTED_OK=1 overrides)");
 #endif
 }
 
@@ -65,7 +65,7 @@ static void guard_stack(void) {
 #if defined(__linux__)
     void *frames[24];
     char line[96];
-    int n = snprintf(line, sizeof line, "[host] PW_GPU_GUARD: stack of thread %u:\n", plat_thread_id());
+    int n = snprintf(line, sizeof line, "[host] MKWMP_GPU_GUARD: stack of thread %u:\n", plat_thread_id());
     if (n > 0) (void)!write(2, line, (size_t)n);
     backtrace_symbols_fd(frames, backtrace(frames, 24), 2);
 #endif
@@ -75,18 +75,18 @@ void vk_guard_dead(const char *what, uint64_t handle, uint64_t lo, uint64_t use)
     uint64_t done = vk_sync_part_done();
     if (use <= done) return;
     guard_stack();
-    rt_fatal("vk: PW_GPU_GUARD: %s %#llx (guest %#llx) destroyed while submission part %llu that names it is not done "
+    rt_fatal("vk: MKWMP_GPU_GUARD: %s %#llx (guest %#llx) destroyed while submission part %llu that names it is not done "
              "(GPU at part %llu, timeline %llu done, %llu issued)", what, (unsigned long long)handle,
              (unsigned long long)lo, (unsigned long long)use, (unsigned long long)done,
              (unsigned long long)vk_sync_fence_done(), (unsigned long long)vk_sync_issued());
 }
 
-static _Thread_local VkPipeline pipe_prev[2];   // PW_GPU_GUARD_TEST=bind: the pipeline bound before the current one
+static _Thread_local VkPipeline pipe_prev[2];   // MKWMP_GPU_GUARD_TEST=bind: the pipeline bound before the current one
 
 void vk_guard_tie(const char *what, uint64_t handle, uint64_t lo, uint64_t use, uint64_t tie_part) {
     if (use <= tie_part) return;
     guard_stack();
-    rt_fatal("vk: PW_GPU_GUARD: %s %#llx (guest %#llx) queued for destruction after part %llu, but part %llu names it "
+    rt_fatal("vk: MKWMP_GPU_GUARD: %s %#llx (guest %#llx) queued for destruction after part %llu, but part %llu names it "
              "(%llu parts submitted, GPU at part %llu; timeline %llu done, %llu issued)", what,
              (unsigned long long)handle, (unsigned long long)lo, (unsigned long long)tie_part, (unsigned long long)use,
              (unsigned long long)(vk_sync_part_next() - 1), (unsigned long long)vk_sync_part_done(),
@@ -136,7 +136,7 @@ void vk_guard_cb_begin(VkCommandBuffer cb) {
     memset(g, 0, sizeof *g), g->cb = keep, g->used = ++gclock;
 }
 
-// T8 (PW_FULL_BARRIER, diagnosis, off by default; "ab" in the B blocks of PW_AB): every command buffer of the replay
+// T8 (MKWMP_FULL_BARRIER, diagnosis, off by default; "ab" in the B blocks of MKWMP_AB): every command buffer of the replay
 // and of the upload batch begins with a barrier from all commands' memory writes to all commands' memory reads and
 // writes. Queue submission order makes it cover everything submitted before on the queue, so a missing barrier or
 // cache invalidation in the driver between an upload/copy and the draw that samples it can no longer show. If the
@@ -146,7 +146,7 @@ void vk_diag_full_barrier(VkCommandBuffer cb) {
     static int mode = -1;
     if (mode < 0) {
         int m = rt_knob("FULL_BARRIER", "0");
-        if (m) rt_log("vk: a full memory barrier at the start of every command buffer%s (PW_FULL_BARRIER)",
+        if (m) rt_log("vk: a full memory barrier at the start of every command buffer%s (MKWMP_FULL_BARRIER)",
                       m == 2 ? " in the B blocks" : "");
         mode = m;
     }
@@ -162,7 +162,7 @@ void vk_diag_full_barrier(VkCommandBuffer cb) {
 
 static int guard_unknown(void) {
     uint64_t n = __atomic_add_fetch(&n_unknown, 1, __ATOMIC_RELAXED);
-    if (!(n & (n - 1))) rt_log("vk: PW_GPU_GUARD: %llu skipped binds in a command buffer this thread has no entry for "
+    if (!(n & (n - 1))) rt_log("vk: MKWMP_GPU_GUARD: %llu skipped binds in a command buffer this thread has no entry for "
                                 "(not checked)", (unsigned long long)n);
     return 1;
 }
@@ -190,7 +190,7 @@ void vk_guard_pipe_hit(VkCommandBuffer cb, int k, VkPipeline p) {
     const GuardCb *g = guard_find(cb);
     if (!g && guard_unknown()) return;
     if (g->pipe[k] == p) return;
-    rt_fatal("vk: PW_GPU_GUARD: the replay skips binding %s pipeline %#llx, but command buffer %p holds %#llx: bound "
+    rt_fatal("vk: MKWMP_GPU_GUARD: the replay skips binding %s pipeline %#llx, but command buffer %p holds %#llx: bound "
              "behind the bind cache (B.pipe), or the cache outlived its command buffer", k ? "compute" : "graphics",
              (unsigned long long)(uintptr_t)p, (void *)cb, (unsigned long long)(uintptr_t)(g ? g->pipe[k] : VK_NULL_HANDLE));
 }
@@ -200,26 +200,26 @@ void vk_guard_set_hit(VkCommandBuffer cb, VkPipelineBindPoint bp, uint32_t s, Vk
     const GuardCb *g = guard_find(cb);
     if (!g && guard_unknown()) return;
     if (s >= GUARD_SETS || g->set[bp_index(bp)][s] == want) return;
-    rt_fatal("vk: PW_GPU_GUARD: the replay skips binding set %u (%s %#llx), but command buffer %p holds %#llx: "
+    rt_fatal("vk: MKWMP_GPU_GUARD: the replay skips binding set %u (%s %#llx), but command buffer %p holds %#llx: "
              "something bound behind the bind cache (B.ds_bound)", s, set ? "set" : "push",
              (unsigned long long)(uintptr_t)set, (void *)cb,
              (unsigned long long)(uintptr_t)(g ? g->set[bp_index(bp)][s] : VK_NULL_HANDLE));
 }
 
 void vk_guard_address(const char *what, uint64_t addr) {
-    if (!addr) rt_fatal("vk: PW_GPU_GUARD: %s pushed as a buffer device address of 0", what);
+    if (!addr) rt_fatal("vk: MKWMP_GPU_GUARD: %s pushed as a buffer device address of 0", what);
 }
 
-// PW_GPU_GUARD_TEST (with PW_GPU_GUARD=1): commits one hazard on purpose, to show the guard stops on it before the
+// MKWMP_GPU_GUARD_TEST (with MKWMP_GPU_GUARD=1): commits one hazard on purpose, to show the guard stops on it before the
 // command buffer is submitted. bind: on the 200th bind cache hit, a pipeline bound behind the cache right before the
 // check (tdcs1). free: on the 500th texture lookup while recording, a buffer queued for destruction tied only to the
 // parts already sent but used by the part being recorded (the tie c-ser1 hung the GPU with).
 int vk_guard_test(void) {
     static int mode = -1;
     if (mode < 0) {
-        const char *e = cfg_get("PW_GPU_GUARD_TEST");
+        const char *e = cfg_get("MKWMP_GPU_GUARD_TEST");
         mode = !e ? 0 : !strcmp(e, "bind") ? GUARD_TEST_BIND : !strcmp(e, "free") ? GUARD_TEST_FREE : 0;
-        if (mode) rt_log("vk: PW_GPU_GUARD_TEST=%s: a hazard committed on purpose", e);
+        if (mode) rt_log("vk: MKWMP_GPU_GUARD_TEST=%s: a hazard committed on purpose", e);
     }
     return mode;
 }
@@ -239,7 +239,7 @@ void vk_guard_test_free(uint64_t use) {
     VkBuffer b;
     VmaAllocation a;
     if (vmaCreateBuffer(vk_ctx()->vma, &bi, &ai, &b, &a, NULL) != VK_SUCCESS) return;
-    rt_log("vk: PW_GPU_GUARD_TEST=free: buffer %#llx queued for destruction with part %llu still recording",
+    rt_log("vk: MKWMP_GPU_GUARD_TEST=free: buffer %#llx queued for destruction with part %llu still recording",
            (unsigned long long)(uintptr_t)b, (unsigned long long)use);
     vk_mem_defer_idle(1);
     vk_mem_defer_use(use);

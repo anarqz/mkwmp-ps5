@@ -190,7 +190,7 @@ class TestVerifyCleanRepo(unittest.TestCase):
             stub = b"MZ" + b"\x90" * 126
             payload_offset = len(stub)
             footer = struct.pack("<Q8s", payload_offset, b"PWBLDR01")
-            exe_path = root / "PortWorld-FPKG-Builder.exe"
+            exe_path = root / "MKWMP-FPKG-Builder.exe"
             exe_path.write_bytes(stub + zst_payload + footer)
             with self.assertRaises(SystemExit):
                 vcr.verify_directory_clean(exe_path)

@@ -14,7 +14,7 @@ art of the game) on the start screen's dark tones: the portrait capsule <appid>p
 <appid>.png (920x430), the hero <appid>_hero.png (1920x620), the logo <appid>_logo.png and the icon <appid>_icon.png,
 which "icon" names. With --art, the start screen's own drawing of them in its look (launcher.cpp steam_art_draw:
 the waving chequered flag or the player's splash.png, the logo, the title) instead. An image already there is kept
-unless it is the one this script wrote last (<appid>_portworld.txt): the player's own (SteamGridDB's) stays.
+unless it is the one this script wrote last (<appid>_mkwmp.txt): the player's own (SteamGridDB's) stays.
 
 Prints one line for the start screen: "done <users> <running 0|1>", or "error <code> <detail>" (code: nosteam, io).
 
@@ -146,10 +146,10 @@ SIZES = {"p.png": (600, 900, True), ".png": (920, 430, True), "_hero.png": (1920
 def write_art(grid: Path, appid: int, art: Path | None = None) -> Path:
     """The library images and the icon in grid/ for a shortcut's appid; the icon's path. From art/ (the start screen's
     drawing, in its look) when given, else drawn here (the logo on a gradient). An image is written when absent, or
-    when it is still the one this script wrote last (its sha256 in <appid>_portworld.txt): a newer drawing replaces
+    when it is still the one this script wrote last (its sha256 in <appid>_mkwmp.txt): a newer drawing replaces
     ours, never the player's own (SteamGridDB's, or one set in Steam)."""
     grid.mkdir(parents=True, exist_ok=True)
-    mark = grid / f"{appid}_portworld.txt"
+    mark = grid / f"{appid}_mkwmp.txt"
     ours = (
         dict(line.split(" ", 1)[::-1] for line in mark.read_text().splitlines() if " " in line)
         if mark.is_file()
@@ -197,7 +197,7 @@ def add(vdf: Path, name: str, exe: str, start_dir: str, icon_path: str = "") -> 
         key as "appname"; a shortcut the player made keeps no record and stays."""
         uid = struct.unpack("<I", struct.pack("<i", r.get("appid", 0)))[0] if isinstance(r.get("appid"), int) else 0
         named = r.get("AppName", r.get("appname")) == name
-        return named and (grid / f"{uid}_portworld.txt").is_file()
+        return named and (grid / f"{uid}_mkwmp.txt").is_file()
 
     rows = [r for r in rows if r.get("Exe", r.get("exe")) != quoted and not ours(r)]  # replaced, not doubled
     appid = zlib.crc32((quoted + name).encode()) | 0x80000000

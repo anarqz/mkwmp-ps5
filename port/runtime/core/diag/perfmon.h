@@ -31,11 +31,11 @@ typedef struct {
     // frames over 33.4 ms (two refreshes missed) in the last minute, and CPU milliseconds
     // per frame of the game's main thread and of the render (recorder) thread; -1 where the platform does not give it
     int slow_frames_min;
-    int under60_frames_min;   // (Port World, tests: PW_PERF_OVERLAY_TEST) frames over 16.7 ms in the last minute
+    int under60_frames_min;   // (MKWMP, tests: MKWMP_PERF_OVERLAY_TEST) frames over 16.7 ms in the last minute
     float main_cpu_ms, render_cpu_ms;
 } PerfStats;
 
-// Overlay mode 0 off, 1 fps, 2 full (PW_PERF_OVERLAY), from the present path when the setting changes. Full starts
+// Overlay mode 0 off, 1 fps, 2 full (MKWMP_PERF_OVERLAY), from the present path when the setting changes. Full starts
 // the machine sampling thread (twice a second) and turns on the event counts and GPU timestamps; leaving full stops
 // them. Off: perf_present skips perfmon_frame and nothing samples.
 void perfmon_mode(int mode);

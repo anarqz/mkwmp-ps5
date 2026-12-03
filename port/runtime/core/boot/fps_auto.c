@@ -1,4 +1,4 @@
-// PW_FPS=auto: the present interval (1-4 at 60 Hz: 60, 30, 20, 15 fps; in ticks of FpsAuto.hz otherwise, up to the
+// MKWMP_FPS=auto: the present interval (1-4 at 60 Hz: 60, 30, 20, 15 fps; in ticks of FpsAuto.hz otherwise, up to the
 // same 15 fps: 8 at 120 Hz) from the time the game measured for each frame (its
 // frame object's [+0x128], game.c). The game's own choice stops at 2: below 30 fps the race ran in slow motion
 // (0.75-0.83x on the Radeon 660M at 36 ms a frame). Its rule (acc += measured - interval * 16.7 ms, capped at
@@ -25,7 +25,7 @@
 // frame.
 #define STALL_FACTOR 2.0
 #define STALL_MAX_S 20
-// Trials. #655 (BC-250, RADV, 0.1.15, 1.8.0): with PW_FPS=30 a race held 28.4-29.8 fps for 8 minutes, the big
+// Trials. #655 (BC-250, RADV, 0.1.15, 1.8.0): with MKWMP_FPS=30 a race held 28.4-29.8 fps for 8 minutes, the big
 // submission recorded in 17 ms (median); with auto, a heavy stretch took it to 4 and it stayed at 15 fps for minutes,
 // the same submission recorded in 28.6 ms: the CPU, idle most of each 66.7 ms, ran at a lower clock, so no frame
 // fitted 20 fps to come down. Below 30 fps (interval past 2 at 60 Hz), and only once an interval at least as fast as
@@ -46,7 +46,7 @@
 // Their game time is dropped when the grace ends; the loss that fails the trial counts from there.
 #define TRIAL_GRACE_S 0.5
 // Game time. A faster interval is kept while the game runs at full speed: fa886-169-60-1 (26/11/2026, Windows, 16:9
-// at PW_FPS=60, a 4-race Grand Prix with PW_FRAME_TRACE) went up on bursts of 18-25 ms frames that the pacer catches
+// at MKWMP_FPS=60, a 4-race Grand Prix with MKWMP_FRAME_TRACE) went up on bursts of 18-25 ms frames that the pacer catches
 // up (nvn_api_obj.c pace(): a frame late by under a period keeps its slot chain), so auto would have run at 30 for 30 %
 // of a race whose game time ran at 1.0000x at 60; the race that 60 did not hold ran at 0.970x, its frames mostly
 // fitting 60 and a few a whole period late. So an up needs game time lost (the frames' real time past the game time
@@ -56,7 +56,7 @@
 // for 20 fps). One frame's part is at most LOSS_FRAME_MS: a single hitch (a shader built, a 1 s freeze, which kept
 // the sum past the threshold for 6 s) does not open it alone, two do. A trial (below) holds only if it loses no game
 // time from TRIAL_GRACE_S on and ends at once when it does: a failed one costs the grace and about LOSS_FRAME_MS,
-// not a second of frames that do not fit (45 ms frames at 2: ~550 ms). median_up (game.c, PW_FPS_AUTO_LOSS=0 or its
+// not a second of frames that do not fit (45 ms frames at 2: ~550 ms). median_up (game.c, MKWMP_FPS_AUTO_LOSS=0 or its
 // A blocks) moves up on the median alone, as before, for an A/B inside one run.
 #define LOSS_TAU_S 2.0
 #define LOSS_SHARE 0.02
@@ -74,7 +74,7 @@ static double median(const FpsAuto *a, unsigned count) {
     return n ? v[n / 2] : 0.0;
 }
 
-// The vsync rate the interval counts in (PW_LOGIC_HZ), one tick of it, and the slowest interval: 15 fps at any rate
+// The vsync rate the interval counts in (MKWMP_LOGIC_HZ), one tick of it, and the slowest interval: 15 fps at any rate
 // (120 Hz: 8), not 4 ticks, which at 120 Hz stopped at 30 fps and ran a 19 fps race at 0.65x (lhz120r)
 static int rate(const FpsAuto *a) { return a->hz > 0 ? a->hz : 60; }
 static double period_ms(const FpsAuto *a) { return 1000.0 / rate(a); }

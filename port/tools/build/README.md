@@ -11,7 +11,7 @@ Shortcuts for these flows: [`make help`](../../Makefile) at the repo root.
 | `sysroot.py` | Unpacks the Steam Runtime 3 "sniper" SDK sysroot (glibc 2.31) into `build/sysroot` and adds under its `usr/local`, built with clang against it: zstd 1.5.7 (static), the xxHash 0.8.3 header and SDL 3.4.18 (loads X11, Wayland and the sound servers at run time, so it needs only glibc). `build.py --sysroot build/sysroot` links the release's runtime against it: it starts on Debian 11, SteamOS and newer (built on Arch it needs Arch's glibc) | `uv run tools/build/sysroot.py` (~1.2 GB download the first time, ~3 min) |
 | `release.py` | Packs a release from `build/dist/<target>`, the runtime and `setup/` only: the Linux AppImage (the runtime and SDL3, Opus and libvpx from the sysroot; `AppRun` runs a copy of `mkw` in `~/.local/share/mkw-recomp`, where the setup builds the game) or the Windows zip. Refuses a Linux runtime that needs a glibc newer than 2.31 and any file with the generated code's marker. `.github/workflows/release.yml` runs it on each `v*` tag | `uv run tools/build/release.py --target linux\|windows --version 0.1.0` |
 | `notes.py` | A release's notes: `docs/project/release-template.md` (install, updating, known issues, reporting) filled with the version's section of `CHANGELOG.md` (summary, changes, what was tested). Refuses a section without them or with its tests still pending | `uv run tools/build/notes.py --version 0.1.3 [--out notes.md]` |
-| `build.py` | Writes `build/obj/build.ninja` and builds with Ninja the C of the dump's version (`build/generated`, `build/generated-180`: `build/obj/lib{main,subsdk0[,subsdk1],sdk}.a`) and the runtime, and links `build/mkw`. `--gen` overrides the auto-detected dir; a `layout.json` whose modules do not match `--exefs` fails with the `make generated` command that writes the right one. Writes `build/obj/rt/modules.c` (the game tables of `runtime/core/boot/gamelib.h`: modules, function tables, ExeFS hashes, patch sets) and `defaults.c` (the copy's paths). `--dist`: the player's build in `build/dist/<target>`, the runtime (`mkw`, `mkw.exe`) and separately the game library (`mkwgame.so`, `mkwgame.dll`), which the runtime loads from its folder (objects in `build/obj-dist[-win]`; the library links with `cc`, without libstdc++). Parallel jobs come from a memory budget. The C goes through `ccache` when installed (`PW_CCACHE=0` turns it off): moving folders changes every `-I` of the runtime and a comment in `runtime/cpu` rebuilds the whole game. `--frame-pointers`: runtime with frame pointers for `perf -g` stacks (where each thread blocks: `-e cs -g`). `--target windows`: `build/mkw.exe` with llvm-mingw, cross-built from Linux or on Windows itself (objects in `build/obj-win`; window, input, keyboard and menu through SDL3 as on Linux, `platform/win32.c` instead of `linux.c`). On a Windows host only `--target windows` is accepted; `ninja` comes from `PATH`, or else MSYS2 UCRT64 (`C:/msys64/ucrt64/bin`, or `MSYS2_UCRT64_BIN`); the archive and link commands go through response files (Windows' 32 K command-line limit). `--sysroot DIR`: Linux, compiled and linked against that sysroot (`sysroot.py`) | `uv run tools/build/build.py` (~7 min from scratch; seconds after) |
+| `build.py` | Writes `build/obj/build.ninja` and builds with Ninja the C of the dump's version (`build/generated`, `build/generated-180`: `build/obj/lib{main,subsdk0[,subsdk1],sdk}.a`) and the runtime, and links `build/mkw`. `--gen` overrides the auto-detected dir; a `layout.json` whose modules do not match `--exefs` fails with the `make generated` command that writes the right one. Writes `build/obj/rt/modules.c` (the game tables of `runtime/core/boot/gamelib.h`: modules, function tables, ExeFS hashes, patch sets) and `defaults.c` (the copy's paths). `--dist`: the player's build in `build/dist/<target>`, the runtime (`mkw`, `mkw.exe`) and separately the game library (`mkwgame.so`, `mkwgame.dll`), which the runtime loads from its folder (objects in `build/obj-dist[-win]`; the library links with `cc`, without libstdc++). Parallel jobs come from a memory budget. The C goes through `ccache` when installed (`MKWMP_CCACHE=0` turns it off): moving folders changes every `-I` of the runtime and a comment in `runtime/cpu` rebuilds the whole game. `--frame-pointers`: runtime with frame pointers for `perf -g` stacks (where each thread blocks: `-e cs -g`). `--target windows`: `build/mkw.exe` with llvm-mingw, cross-built from Linux or on Windows itself (objects in `build/obj-win`; window, input, keyboard and menu through SDL3 as on Linux, `platform/win32.c` instead of `linux.c`). On a Windows host only `--target windows` is accepted; `ninja` comes from `PATH`, or else MSYS2 UCRT64 (`C:/msys64/ucrt64/bin`, or `MSYS2_UCRT64_BIN`); the archive and link commands go through response files (Windows' 32 K command-line limit). `--sysroot DIR`: Linux, compiled and linked against that sysroot (`sysroot.py`) | `uv run tools/build/build.py` (~7 min from scratch; seconds after) |
 
 Before: `uv run python recomp/gen.py --exefs game/exefs --jobs 8`
 (generates the C; `--out`/`--patches` default to the dump's version).
@@ -27,8 +27,8 @@ mkdir -p scratchpad/vma && curl -sSfL -o scratchpad/vma/vk_mem_alloc.h \
 
 Run: `build/mkw --boot` (also `--selftest`, `--probe-loader`).
 
-(Port World) Built-in plugins: `--plugin DIR` (repeatable; Linux and PS5) compiles an outside project's native plugin
-into the executable, for the PS5, which loads no libraries. `DIR` holds a `builtin-plugin.json` (`portworld-plugin.json` before MKWMP 1.7.0) (its fields are in
+(MKWMP) Built-in plugins: `--plugin DIR` (repeatable; Linux and PS5) compiles an outside project's native plugin
+into the executable, for the PS5, which loads no libraries. `DIR` holds a `builtin-plugin.json` (`mkwmp-plugin.json` before MKWMP 1.7.0) (its fields are in
 `build.py` above `load_plugin`); its sources become one object in which only its entry point stays global, and
 `build.py` writes the table `runtime/plugin/plugin.c` starts it from (`<out>/rt/builtin_plugins.c`, empty without any).
 Needs `ld.lld` and `llvm-objcopy` beside the target's `llvm-ar` or on `PATH`.
@@ -45,8 +45,8 @@ uv run tools/build/dist.py && uv run tools/build/release.py --version 0.1.0
 ## A packed dump
 
 From a `.nup` or `.nx` file instead of the `exefs/` and `romfs/` folders: `build/mkw --unpack GAME.nup game exefs` (or
-`GAME.nx`) gives `game/exefs` (40 MB), and the RomFS is read in place with `build/mkw --romfs GAME.nup` (`PW_ROMFS`,
-`romfs =` in `portworld.ini`). `tools/shaders/extract.py --romfs GAME.nup` reads a `.nup` too; for a `.nx`, unpack its shader
+`GAME.nx`) gives `game/exefs` (40 MB), and the RomFS is read in place with `build/mkw --romfs GAME.nup` (`MKWMP_ROMFS`,
+`romfs =` in `mkwmp.ini`). `tools/shaders/extract.py --romfs GAME.nup` reads a `.nup` too; for a `.nx`, unpack its shader
 folders first (`build/mkw --unpack GAME.nx DIR romfs/Effect romfs/Layout romfs/Lib`).
 
 ## Windows
@@ -95,7 +95,7 @@ uv run tools/build/release.py --target windows --version 0.1.0
 
 To play on Windows, next to `mkw.exe`: the DLLs of `build/win/deps/bin` (except `libxxhash.dll`), `spirv/`, and the
 game copy in `exefs/` and `romfs/` (or `--exefs`/`--romfs`). It needs a driver with Vulkan 1.3 (without
-`VK_EXT_mesh_shader`, task and mesh shaders run as compute: `PW_MESH_COMPUTE`) and a CPU with AVX2
+`VK_EXT_mesh_shader`, task and mesh shaders run as compute: `MKWMP_MESH_COMPUTE`) and a CPU with AVX2
 (`-march=x86-64-v3`).
 
 ## Linux AArch64

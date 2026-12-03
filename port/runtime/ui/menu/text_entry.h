@@ -33,7 +33,7 @@ int text_entry_up(void);                                   // an entry is waitin
 void text_entry_draw(float width, float height, float scale);
 // 1 in the poll where it went up (menu.cpp drops stale input then)
 int text_entry_opened(void);
-void text_entry_test(uint64_t frame);   // PW_KEYPAD_TEST=<frame>: asks for a code at that frame (each presented frame)
+void text_entry_test(uint64_t frame);   // MKWMP_KEYPAD_TEST=<frame>: asks for a code at that frame (each presented frame)
 
 // ---- for ui/overlay, present path: the native front end
 typedef struct {

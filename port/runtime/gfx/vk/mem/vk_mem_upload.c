@@ -23,15 +23,15 @@ typedef struct {
     VkDeviceSize stg_bytes;   // staging the batch holds (vk_upload_flush_over)
     uint64_t texels;          // ASTC texels its dispatches decode (vk_upload_work)
     uint32_t calls;           // vk_upload_begin calls that recorded into it
-    int ut;                   // PW_UPLOAD_TIME slot, -1: untimed
+    int ut;                   // MKWMP_UPLOAD_TIME slot, -1: untimed
     uint32_t crumb;           // its start mark (diag/vk_crumbs.c), 0 none
-    int max_chunk;            // H-UPORD probe: the highest PW_REPLAY_PAR chunk that recorded into it, -1 none
+    int max_chunk;            // H-UPORD probe: the highest MKWMP_REPLAY_PAR chunk that recorded into it, -1 none
     uint32_t chunk_calls;     // H-UPORD probe: its vk_upload_begin calls made while recording a chunk
 } Batch;
 
 enum { DEAD_IMAGE = 1, DEAD_IMAGE_VMA, DEAD_VIEW, DEAD_BUFFER_VMA, DEAD_CALL };
 // seq: the upload batch, tl: the submission part (vk_sync_part_done) and fence: the submission (timeline value) that may
-// still use it; vma: NULL = the runtime's; use: PW_GPU_GUARD, the newest part that named it (vk_mem_defer_use)
+// still use it; vma: NULL = the runtime's; use: MKWMP_GPU_GUARD, the newest part that named it (vk_mem_defer_use)
 typedef struct { int kind; uint64_t handle; VmaAllocation alloc; uint64_t seq, tl, fence; VmaAllocator vma; uint64_t use; } Dead;
 
 static PlatRMutex cmd_lock;
@@ -94,7 +94,7 @@ static void destroy_dead_item(VkCtx *c, const Dead *d) {
     }
 }
 
-// (Port World) V9 (PW_DEFER_THREAD, default 0; 1 on, "ab" in B blocks): offload completed image/view/buffer destruction
+// (MKWMP) V9 (MKWMP_DEFER_THREAD, default 0; 1 on, "ab" in B blocks): offload completed image/view/buffer destruction
 // to a dedicated background thread so vk_upload_flush (replay thread), vk_sync (completion thread) and system_pressure
 // (present thread) do not stall holding cmd_lock while VMA/RADV frees hundreds of images. Lock order: cmd_lock -> bg_lock
 // (the background thread never acquires cmd_lock; bg_drain is only called without cmd_lock).
@@ -110,7 +110,7 @@ static int defer_thread_mode(void) {
     static int mode = -1;
     if (mode < 0) {
         mode = rt_knob("DEFER_THREAD", "0");
-        if (mode) rt_log("vk: deferred image/buffer destruction on background thread%s (PW_DEFER_THREAD)",
+        if (mode) rt_log("vk: deferred image/buffer destruction on background thread%s (MKWMP_DEFER_THREAD)",
                          mode == 2 ? " in the B blocks" : "");
     }
     return mode;
@@ -249,7 +249,7 @@ static void collect_locked(VkCtx *c, int async) {
     }
 }
 
-// H-UPORD probe (23/11/2026, full audit S4): the PW_REPLAY_PAR chunk this thread is recording, -1 none. A split
+// H-UPORD probe (23/11/2026, full audit S4): the MKWMP_REPLAY_PAR chunk this thread is recording, -1 none. A split
 // sends the open batch before its part (vk_sync_split_with), and chunks after that part may already have added to it:
 // vk_upload_open_max_chunk tells the split, which counts it (vk_exec_par.c send_ready). Measurement only.
 static _Thread_local int up_chunk = -1;
@@ -432,7 +432,7 @@ static void *staging(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc, int
 
 void *vk_staging(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc) { return staging(size, buf, alloc, 1); }
 
-// (Kart World, mkw-recomp #899 / 8381e246) A staging buffer or NULL, never a trim or a wait: the texture cache's
+// (MKWMP, mkw-recomp #899 / 8381e246) A staging buffer or NULL, never a trim or a wait: the texture cache's
 // write-back (vk_texpre.c) goes without its copy rather than evict textures or stall the replay for it.
 void *vk_staging_try(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc) {
     VkCtx *c = vk_ctx();
@@ -460,7 +460,7 @@ void vk_mem_relieve(uint64_t bytes, const char *what) {
     uint64_t t0 = plat_now_ns();
     int urgent = what && strcmp(what, "an image") != 0 && strcmp(what, "ctl trim") != 0;
     int pend = dead_pending();
-    // (Port World) p199: a non-urgent empty trim backoff must never block urgent allocations (render targets, staging,
+    // (MKWMP) p199: a non-urgent empty trim backoff must never block urgent allocations (render targets, staging,
     // transient buffers, physical pool chunks) from running their >= 2-submission emergency eviction.
     if (!urgent && !pend && t0 < __atomic_load_n(&empty_until_ns, __ATOMIC_RELAXED)) return;
     int got = vk_texture_trim_ex(bytes, urgent);
@@ -502,7 +502,7 @@ VkCommandBuffer vk_upload_begin_staging(VkDeviceSize size, VkBuffer *buf, void *
 // `limit` bytes of staging, UPLOAD_TEXELS ASTC texels to decode or UPLOAD_CALLS recordings: the batch is only sent with
 // the next submission, and the title capture's 8 155 writes in one batch ran the staging out of memory (wt1). The other
 // two bound its GPU time under amdgpu's 2 s job timeout, which the race capture's load passed (xb-*, hang1): its
-// batches took 170-430 ms per ~67 M texels, and 752-1 112 ms with 642 textures (PW_UPLOAD_TIME up1, up2; each a full
+// batches took 170-430 ms per ~67 M texels, and 752-1 112 ms with 642 textures (MKWMP_UPLOAD_TIME up1, up2; each a full
 // barrier, the GPU-only ones a clear of the whole image). Not inside a vk_upload_begin.
 #define UPLOAD_TEXELS (64ull << 20)
 #define UPLOAD_CALLS 128
@@ -585,7 +585,7 @@ uint64_t vk_mem_defer_fence(uint64_t fence) {
 static void defer(int kind, uint64_t handle, VmaAllocation alloc) {
     plat_once(&cmd_once, cmd_init, NULL);
     plat_rmutex_lock(&cmd_lock);
-    // PW_GPU_GUARD: tied to the submission being recorded, every part of it is covered; otherwise only the parts sent.
+    // MKWMP_GPU_GUARD: tied to the submission being recorded, every part of it is covered; otherwise only the parts sent.
     uint64_t fence = defer_fence ? defer_fence : idle_defer ? 0 : rec_fence;
     if (defer_use && !fence)
         vk_guard_tie(kind == DEAD_VIEW ? "image view" : kind == DEAD_BUFFER_VMA ? "buffer" : "image", handle, 0,

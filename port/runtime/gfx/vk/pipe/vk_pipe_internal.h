@@ -19,14 +19,14 @@ typedef struct {
     VkDevice device;
     VkPipelineCache cache;
     uint32_t max_push;
-    int draw_cache;                    // PW_DRAW_CACHE: no push sets, uniform buffers dynamic (vk_exec_dcache.c)
-    uint32_t smem_limit;               // workgroup memory for spirv_clamp_shared (PW_VK_SHARED_LIMIT lowers it)
+    int draw_cache;                    // MKWMP_DRAW_CACHE: no push sets, uniform buffers dynamic (vk_exec_dcache.c)
+    uint32_t smem_limit;               // workgroup memory for spirv_clamp_shared (MKWMP_VK_SHARED_LIMIT lowers it)
     uint32_t max_dyn_ubo;              // maxDescriptorSetUniformBuffersDynamic
     int indep;                         // stage-independent layouts (vk_caps.gpl): vertex set 0, fragment set 1
     int push_stage;                    // GFX_STAGE_* whose set is pushed with independent layouts
     int gpl;                           // draws whose pipeline is building get a fast-linked one (vk_caps.gpl)
     struct { uint64_t links, wlinks, dlinks, requeued, link_fail, defer, lib_n[4], lib_fail, swaps, slow; double link_ms, link_max, lib_ms[4], lib_max[4], dlink_ms, dlink_max; } g;
-    int vs_outs_all;                   // PW_VS_OUTS: 0 union of paired fragment inputs, 1 (all) all 32 output locations
+    int vs_outs_all;                   // MKWMP_VS_OUTS: 0 union of paired fragment inputs, 1 (all) all 32 output locations
     int dyn_vi, dyn_clamp, dyn_poly, dyn_blend_en, dyn_blend_eq, dyn_wmask, dyn_a2c;
     int f_logic_op, f_depth_clamp, f_fill_non_solid, f_dual_src;
     int pv_last;                       // provokingVertexLast enabled: NVN's default is the last vertex
@@ -144,7 +144,7 @@ typedef struct {
     LibJob *head, *tail;
     int idle;                          // workers asleep on work_cv
     int running;                       // jobs workers are building
-    int on;                            // PW_PIPE_WAIT: 1 workers (default), 0 the drawing thread builds them (draw);
+    int on;                            // MKWMP_PIPE_WAIT: 1 workers (default), 0 the drawing thread builds them (draw);
                                        // set by vk_pipeline_async_enable, before the replay runs
     int helpers;                       // lib_wait's helper threads still building
     uint64_t waits, queued, by_worker, stolen, timeouts;
@@ -206,7 +206,7 @@ extern KeyFile K;
 
 uint64_t pipe_fnv(uint64_t h, const void *p, size_t n);
 uint64_t key_hash(const void *k, size_t n);
-void pipe_test_stall(const GfxShader *vs, const GfxShader *fs);   // PW_PIPE_STALL (vk_pipeline.c)
+void pipe_test_stall(const GfxShader *vs, const GfxShader *fs);   // MKWMP_PIPE_STALL (vk_pipeline.c)
 int ensure_init(void);
 void pin_subgroup32(VkPipelineShaderStageCreateInfo *st, VkPipelineShaderStageRequiredSubgroupSizeCreateInfo *rq,
                            const uint32_t *w, uint64_t words);
@@ -224,7 +224,7 @@ int mesh_pipe(const VkPipeState *s);
 void gkey_fill(const VkPipeState *s, GKey *k);
 void mesh_offsets(const VkPipeState *s, uint32_t *mesh_off, uint32_t *fs_off);
 VkPipeline create_graphics(const VkPipeState *s, const GKey *k, const Layout *l, uint32_t fs_off);
-void log_stats(VkPipeline pipe, const VkPipeState *s);   // PW_SPEC_STATS=1 (and PW_SPEC_ISA), vk_pipeline.c
+void log_stats(VkPipeline pipe, const VkPipeState *s);   // MKWMP_SPEC_STATS=1 (and MKWMP_SPEC_ISA), vk_pipeline.c
 typedef struct {
     uint32_t n_attr, n_bind;
     VkVertexInputAttributeDescription2EXT a[32];

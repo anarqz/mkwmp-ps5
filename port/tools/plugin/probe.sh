@@ -8,4 +8,4 @@ out=build/mods/plugin-probe/plugin
 mkdir -p "$out"
 cc -std=c11 -O2 -Wall -Wextra -Werror -shared -fPIC -fvisibility=hidden -I runtime/plugin \
   tools/plugin/probe_plugin.c -o "$out/probe_plugin.so"
-PW_MODS=plugin-probe build/mkw --probe-plugin
+MKWMP_MODS=plugin-probe build/mkw --probe-plugin

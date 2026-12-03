@@ -20,7 +20,7 @@
 // on their next use), that nothing looked up in the last EVICT_IDLE submissions and the GPU did not write, go oldest
 // use first. By the draw bindings' check alone (checked), a texture the replay used only as a copy source
 // (vk_texture_get) looked idle while a part being recorded could name it: the likely cause of a view destroyed with
-// that part not yet sent (PW_GPU_GUARD, tsvp1 frame 1 477 and tsvp2, 08/11/2026, both after evictions). The race's downscaled render targets (bloom, the final composite's inputs) found the heap full of decoded
+// that part not yet sent (MKWMP_GPU_GUARD, tsvp1 frame 1 477 and tsvp2, 08/11/2026, both after evictions). The race's downscaled render targets (bloom, the final composite's inputs) found the heap full of decoded
 // ASTC textures and got no image: a black race (run-race4, 31/10/2026).
 #define EVICT_IDLE 64
 #define EVICT_GPU_IDLE 240u    // ~60 frames (~1 s): a GPU render target/texture unused this long is from a finished scene/race
@@ -84,9 +84,9 @@ VkResult evict_idle(VkCtx *c, const VkImageCreateInfo *ci, const VmaAllocationCr
 // rule), worth at least bytes, when the texture lock is free or this thread's (a thread holding it may wait for the
 // upload lock the caller holds). 1 if any went. tt4 (09/11/2026) died on a staging buffer with 1 249 released entries
 // holding 946 MiB: the idle ones alone were looked at.
-// (Port World) PW_TRIM_GUARD (default 0; 1 on, see trim_guard), after Fritchii v6.2's FRITCHII_TC_THRASH_GUARD (GPL-3: the idea only).
+// (MKWMP) MKWMP_TRIM_GUARD (default 0; 1 on, see trim_guard), after Fritchii v6.2's FRITCHII_TC_THRASH_GUARD (GPL-3: the idea only).
 // On the PS5 the room for textures shrinks through a session (the game's memory grows), and from the second race the
-// memory-pressure trims (vk_mem_log.c, every 30 frames under PW_SYS_FREE_MIN_MIB) take textures the game wants back
+// memory-pressure trims (vk_mem_log.c, every 30 frames under MKWMP_SYS_FREE_MIN_MIB) take textures the game wants back
 // within frames: p137, the same course in the second Grand Prix, 215 textures made per 60 frames (45 in the first) and
 // the hitches x50; p145 (more room) halved that. The trimmed ones are remembered by their key (8 192 slots); when 8 or
 // more a second come back, the trims leave alone the textures used within 1.25 x the 90th percentile of how long the
@@ -105,7 +105,7 @@ static int trim_guard(void) {
     static int on = -1;
     // default off (p146, 20/11: with ~0.5-1 GiB free it kept so much that a 53 MB staging buffer found no block of that
     // size at 780 s and the title ended; it waits for more room, docs/CANDIDATES.md P12-P13, P17-P18); 1 turns it on
-    if (on < 0) on = cfg_get("PW_TRIM_GUARD") && atoi(cfg_get("PW_TRIM_GUARD")) != 0;
+    if (on < 0) on = cfg_get("MKWMP_TRIM_GUARD") && atoi(cfg_get("MKWMP_TRIM_GUARD")) != 0;
     return on;
 }
 static uint64_t tex_key_hash(const TexKey *k) {
@@ -118,7 +118,7 @@ static int by_u32(const void *a, const void *b) {
     uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
     return (x > y) - (x < y);
 }
-// PW_FLK F4 (vk_tex_slots.c): the keys the trims took and the frame, whatever PW_TRIM_GUARD says (tex_lock held)
+// MKWMP_FLK F4 (vk_tex_slots.c): the keys the trims took and the frame, whatever MKWMP_TRIM_GUARD says (tex_lock held)
 // kind 1: a memory-pressure trim took it, 2: another drop (idle, released, overwritten); vk_tex_flk_gone_gap returns the
 // frames since, plus 1 << 40 for kind 2, -1 when its key was not dropped
 static struct { uint64_t h, frame; int kind; } fg_gone[TG_SLOTS];
@@ -161,7 +161,7 @@ void vk_texture_trim_returned(const TexKey *k) {   // entry_of made a texture (t
 void vk_texture_trim_guard_stats(uint64_t *returns, uint32_t *floor, uint64_t *kept) {
     *returns = tg_returns, *floor = tg_floor, *kept = tg_kept;
 }
-static uint64_t n_trim_oldest;    // PW_TRIM_OLDEST: textures the trims took oldest use first
+static uint64_t n_trim_oldest;    // MKWMP_TRIM_OLDEST: textures the trims took oldest use first
 static uint32_t trim_epoch;       // submit_epoch while a trim sorts (tex_lock held)
 static int by_seen(const void *a, const void *b) {   // the longest unused first: the larger submit_epoch - seen
     uint32_t x = trim_epoch - (*(Tex *const *)a)->seen, y = trim_epoch - (*(Tex *const *)b)->seen;
@@ -176,7 +176,7 @@ static int trim_keep_gpu(void) {
     static int mode = -1;
     if (mode < 0) {
         mode = rt_knob("TRIM_KEEP_GPU", "0");
-        if (mode) rt_log("vk: memory-pressure trims keep live GPU-written released textures%s (PW_TRIM_KEEP_GPU)",
+        if (mode) rt_log("vk: memory-pressure trims keep live GPU-written released textures%s (MKWMP_TRIM_KEEP_GPU)",
                          mode == 2 ? " in the B blocks" : "");
     }
     return RT_KNOB_ON(mode);
@@ -191,7 +191,7 @@ int vk_texture_trim_ex(uint64_t bytes, int urgent) {
     int dropped = 0;
     int keep_gpu = trim_keep_gpu();
     if (keep_gpu) {
-        // (Port World) T10b (PW_TRIM_KEEP_GPU): match sweep_released()'s safety rule in memory-pressure trims:
+        // (MKWMP) T10b (MKWMP_TRIM_KEEP_GPU): match sweep_released()'s safety rule in memory-pressure trims:
         // drop recreatable (CPU-mirrored, not GPU-written) released entries first, then GPU-written ones already
         // overwritten by a later GPU write, preserving live GPU-written released targets the game may take back.
         for (Tex *e = rel_head, *next; e && freed < bytes; e = next) {
@@ -216,19 +216,19 @@ int vk_texture_trim_ex(uint64_t bytes, int urgent) {
             destroy_idle(rel_head);
         }
     }
-    // (Port World) Never evict live unfinalized gpu_owned/gpu_dirty textures mid-race: persistent GPU-rendered
+    // (MKWMP) Never evict live unfinalized gpu_owned/gpu_dirty textures mid-race: persistent GPU-rendered
     // textures (kart contact shadows, baked decals, LUTs) have no CPU mirror and come back empty if evicted.
     // Large (>= 2 MiB) dead render targets from finished races are cleaned only between races in vk_texture_scene_clean().
-    // (Port World) The idle mirrored textures go oldest use first (PW_TRIM_OLDEST, default 1; 0: the table's order, as
-    // before). On the PS5 the system memory sits under PW_SYS_FREE_MIN_MIB from the second race on and this runs every
+    // (MKWMP) The idle mirrored textures go oldest use first (MKWMP_TRIM_OLDEST, default 1; 0: the table's order, as
+    // before). On the PS5 the system memory sits under MKWMP_SYS_FREE_MIN_MIB from the second race on and this runs every
     // 30 frames (p137: 1 024 times, 303 GB asked); EVICT_IDLE is 64 submissions, about 16 frames at 4 a frame, and in the
     // table's order the textures went whatever their last use, among them the ones just out of view, which came back and
     // were made and uploaded again a few frames later on the replay thread (p137: uploads 3 300 -> 15-22 000 every 2
     // min, the replay thread's time a frame doubled, the hitches grew race by race). Same rule for what may go
     // (destroy_idle's), only the order changes: the longest unused first, and only as many as the bytes asked.
     static int oldest = -1;
-    if (oldest < 0) oldest = !cfg_get("PW_TRIM_OLDEST") || atoi(cfg_get("PW_TRIM_OLDEST")) != 0;
-    // (Port World) p198/p210: tiered idle floor for periodic trims so active course & rear-view camera (X) textures
+    if (oldest < 0) oldest = !cfg_get("MKWMP_TRIM_OLDEST") || atoi(cfg_get("MKWMP_TRIM_OLDEST")) != 0;
+    // (MKWMP) p198/p210: tiered idle floor for periodic trims so active course & rear-view camera (X) textures
     // stay resident while free RAM is healthy, while freeing genuinely old previous-track textures:
     // >= 640 MiB -> 2400 subs (~10 s), >= 448 MiB -> 480 subs (~2 s), else 64 subs.
     uint32_t idle = vk_trim_free_mib >= 640.f ? 2400u : vk_trim_free_mib >= 448.f ? 480u : EVICT_IDLE;
@@ -270,7 +270,7 @@ int vk_texture_trim_ex(uint64_t bytes, int urgent) {
         destroy_idle(e);
         i--;   // the table shifted an entry into this slot
     }
-    // (Port World) p194/p197/p199/p200: hard OOM ONLY (vk_mem_relieve, vk_trim_free_mib < 0) when textures older than
+    // (MKWMP) p194/p197/p199/p200: hard OOM ONLY (vk_mem_relieve, vk_trim_free_mib < 0) when textures older than
     // EVICT_IDLE (64) were not enough: for urgent callers (render targets, staging, transient buffers, physical pool
     // chunks) try >= 2 submissions first and, only if still short, >= 1 submission (previous submit, never current
     // submit_epoch) so a main render target never fails mid-load; for normal texture allocations prefer > 16
@@ -350,7 +350,7 @@ int vk_texture_trim_ex(uint64_t bytes, int urgent) {
     return freed > 0 || dropped;
 }
 
-// (Port World) Between-races / map-load cleanup (2026-11-22): when a race ends or the map/loading transition
+// (MKWMP) Between-races / map-load cleanup (2026-11-22): when a race ends or the map/loading transition
 // begins (3D race scene is not active), purge all released textures, all idle recreatable course textures (> 16
 // submissions), and all overlapped or old (> 32 submissions) gpu_owned render targets (< 64 MiB) from the finished
 // race at once so direct memory coalesces before the next course allocates its textures and targets.
@@ -399,7 +399,7 @@ void vk_texture_scene_clean(void) {
                freed / 1048576.0, n_tex, n_gpu, ow / 1048576.0);
 }
 
-// (Port World, phase 1 p234; memory roadmap, phase 1 step 1) PW_TARGET_REAP=1: render targets with their own
+// (MKWMP, phase 1 p234; memory roadmap, phase 1 step 1) MKWMP_TARGET_REAP=1: render targets with their own
 // memory whose storage shares bytes with a target the GPU wrote later (larger wr_fence) are dead on the console (their
 // bytes were overwritten), and once they have also gone unused for more than 600 submissions they are destroyed
 // (destroy_idle: after the submissions that used them). Never one seen in the submission being recorded, a sparse one,
@@ -414,9 +414,9 @@ void vk_texture_reap_stats(uint64_t *n, uint64_t *bytes) { *n = reaped_n, *bytes
 void vk_texture_reap_overlapped(void) {
     static int on = -1;
     if (on < 0) {
-        on = cfg_get("PW_TARGET_REAP") ? atoi(cfg_get("PW_TARGET_REAP")) : 0;
+        on = cfg_get("MKWMP_TARGET_REAP") ? atoi(cfg_get("MKWMP_TARGET_REAP")) : 0;
         if (on > 0)
-            rt_log("vk: target reap %d: overlapped render targets unused for 600 submissions go%s (PW_TARGET_REAP)", on,
+            rt_log("vk: target reap %d: overlapped render targets unused for 600 submissions go%s (MKWMP_TARGET_REAP)", on,
                    on >= 2 ? ", and those whose storage a texture made after their last use took" : "");
     }
     VkCtx *c = vk_ctx();
@@ -536,7 +536,7 @@ void destroy_tex(Tex *e) {
             if (p->next_at == e) { p->next_at = e->next_at; break; }
     }
     if (e->released) nreleased--, rel_unlink(e);
-    vk_mem_defer_use(e->use);   // PW_GPU_GUARD: the image and its views
+    vk_mem_defer_use(e->use);   // MKWMP_GPU_GUARD: the image and its views
     vk_exec_image_gone(e->pub.image);
     // A sparse image also waits for its binds: they are queue operations the parts sent do not cover (vk_sparse.c).
     uint64_t binds = e->sparse ? vk_sparse_destroy(e->pub.image) : 0, prev = 0;
@@ -552,7 +552,7 @@ void destroy_tex(Tex *e) {
 // they go once the parts already sent are done (vk_mem_defer_idle).
 // Not when the submission being recorded looked it up (seen): a released entry replaced at a new descriptor of its
 // address (entry_of) was still named by the part being recorded, and its view went with the parts already sent only
-// (PW_GPU_GUARD stack, gstack1 08/11/2026). Then it waits for that submission (the replay records one at a time).
+// (MKWMP_GPU_GUARD stack, gstack1 08/11/2026). Then it waits for that submission (the replay records one at a time).
 void destroy_idle(Tex *e) {
     if (vk_tex_flk_on()) fg_note(e, 2);
     if (e->seen == submit_epoch) {
@@ -574,22 +574,22 @@ void destroy_idle(Tex *e) {
 // The count alone let them hold 1 603 MiB on an 8 GB RTX 4070 Laptop (2 032 entries, at the character select after the
 // title's menus, 12/11/2026): with the rest, 7 333 MiB against the driver's 7 180 MiB budget, so Windows moved memory
 // out of the GPU and the game ran at 0.24x (the GPU 80-444 ms a frame at 33 W); the ctl "trim" of them brought it back
-// to 1.00x at once, under the budget. Their memory is bounded too: PW_TEX_RELEASED_MIB (default a twelfth of the
+// to 1.00x at once, under the budget. Their memory is bounded too: MKWMP_TEX_RELEASED_MIB (default a twelfth of the
 // device-local budget at start, 256 MiB to 2 GiB: ~600 MiB on 8 GB, 2 GiB from 24 GB), the oldest recreatable ones
 // going first.
 #define RELEASED_MAX 2048
 static uint64_t released_cap(void) {
     static uint64_t cap;
     if (cap) return cap;
-    const char *e = cfg_get("PW_TEX_RELEASED_MIB");
+    const char *e = cfg_get("MKWMP_TEX_RELEASED_MIB");
     uint64_t used, budget;
     int exact;
     if (e && *e) cap = (uint64_t)atoll(e) << 20;
     else if (vk_mem_vram(&used, &budget, &exact) && budget) cap = budget / 12;
     else cap = 512ull << 20;
     if (!(e && *e)) cap = cap < (256ull << 20) ? 256ull << 20 : cap > (2048ull << 20) ? 2048ull << 20 : cap;
-    if (!cap) cap = 1;   // PW_TEX_RELEASED_MIB=0: none kept
-    rt_log("vk: released textures keep at most %d entries and %llu MiB (PW_TEX_RELEASED_MIB)", RELEASED_MAX,
+    if (!cap) cap = 1;   // MKWMP_TEX_RELEASED_MIB=0: none kept
+    rt_log("vk: released textures keep at most %d entries and %llu MiB (MKWMP_TEX_RELEASED_MIB)", RELEASED_MAX,
            (unsigned long long)(cap >> 20));
     return cap;
 }
@@ -664,7 +664,7 @@ void sweep_released(void) {
     }
     // The search walks every entry: only once the kept ones grew 64 MiB since the last one (a release at a time
     // otherwise, on the replay thread).
-    // PW_TEX_OVERWRITTEN=0 (a measurement): kept as before, for comparing a run with and without.
+    // MKWMP_TEX_OVERWRITTEN=0 (a measurement): kept as before, for comparing a run with and without.
     static uint64_t searched_at;
     static int on = -1;
     if (on < 0) on = rt_knob("TEX_OVERWRITTEN", "1") != 0;

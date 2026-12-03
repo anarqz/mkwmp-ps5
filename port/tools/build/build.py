@@ -16,7 +16,7 @@ Objects go to build/obj-win. The window, input, keyboard and menu are SDL3 on bo
 platform/linux.c.
 
 --target ps5 (MKW PS5 port) compiles the runtime and the generated C for the PS5 inside the toolchain container
-(ps5/toolchain/run.sh; PW_PS5_TC, default /tc): the compiler is PS5_Vulkan's wrapper (ps5/toolchain/build_deps.sh writes
+(ps5/toolchain/run.sh; MKWMP_PS5_TC, default /tc): the compiler is PS5_Vulkan's wrapper (ps5/toolchain/build_deps.sh writes
 it and builds zstd, Opus, libvpx and xxHash), the CPU Zen 2. It stops at the objects: build/obj-ps5/objects.txt lists them
 for ps5/toolchain/link_title.sh, which links the title. The files that need SDL3 stay out until their PS5 versions exist
 (PS5_LATER).
@@ -45,7 +45,7 @@ import catalog  # noqa: E402  (tools/i18n: the text catalogs from i18n/ui/*.po)
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "runtime"
-GAME = Path(os.environ.get("PW_GAME", ROOT / "game"))
+GAME = Path(os.environ.get("MKWMP_GAME", ROOT / "game"))
 WIN = ROOT / "build/win"  # tools/build/windeps.py
 # The CPU the game and runtime are built for. x86-64: AVX2 (x86-64-v3). AArch64: ARMv8.2 with the extensions of every
 # Cortex-A76-class core or newer (Snapdragon 8cx/8 Gen 1+, Raspberry Pi 5, Apple M): LSE atomics, FP16, RCpc, dot
@@ -56,9 +56,9 @@ GEN_ARCH_FLAGS = {"x86_64": [], "aarch64": ["-ffixed-x18"]}
 HOST_ARCH = {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(),
                                                                           platform.machine().lower())  # fmt: skip
 ARCH = HOST_ARCH if HOST_ARCH in ARCH_FLAGS else "x86_64"
-# (Port World) PW_GEN_OPT: the game code's optimisation level (default -O1), for an -O2 A/B on the PS5
+# (MKWMP) MKWMP_GEN_OPT: the game code's optimisation level (default -O1), for an -O2 A/B on the PS5
 # (auditar.md §14 stage D); build it into its own --out directory so the -O1 objects stay.
-GEN_FLAGS = [os.environ.get("PW_GEN_OPT", "-O1"), "-fno-strict-aliasing", "-Wno-return-type", "-Wno-unused-label", "-fvisibility=hidden",
+GEN_FLAGS = [os.environ.get("MKWMP_GEN_OPT", "-O1"), "-fno-strict-aliasing", "-Wno-return-type", "-Wno-unused-label", "-fvisibility=hidden",
              *ARCH_FLAGS[ARCH], *GEN_ARCH_FLAGS[ARCH]]  # fmt: skip
 RT_FLAGS = ["-O2", "-g", "-Wall", "-fno-strict-aliasing", *ARCH_FLAGS[ARCH]]
 sys.path.insert(0, str(ROOT / "recomp"))
@@ -84,7 +84,7 @@ def check_gen(gen: Path, exefs: Path) -> None:
         sys.exit(f"{gen} has {', '.join(sorted(gen_mods))} but {exefs} is {v.name}"
                  f" ({', '.join(sorted(exefs_mods))}): run `make generated EXEFS={exefs}`"
                  + (f" (writes {want})" if gen != want else ""))
-    # (Kart World) 1.8.0 and 1.9.0 have the same modules, so the check above passes 1.8.0's C with a 1.9.0 exefs (and
+    # (MKWMP) 1.8.0 and 1.9.0 have the same modules, so the check above passes 1.8.0's C with a 1.9.0 exefs (and
     # the reverse), which would bake the dump's RtGame.version into another version's code: another version's own
     # generated dir is refused by name.
     others = {versions.gen_dir_for(x).resolve(): x for x in versions.VERSIONS if x.number != v.number}
@@ -142,7 +142,7 @@ WINDOWS = Target(
 
 
 # (ps5) MKW PS5 port: the toolchain container's tree (ps5/toolchain/setup.sh, build_deps.sh)
-PS5_TC = Path(os.environ.get("PW_PS5_TC", "/tc"))
+PS5_TC = Path(os.environ.get("MKWMP_PS5_TC", "/tc"))
 PS5 = Target(
     str(PS5_TC / "mkw/bin/ps5cc"), str(PS5_TC / "mkw/bin/ps5cxx"), str(PS5_TC / "deps/ps5-payload-sdk/bin/llvm-ar"),
     ROOT / "build/ps5/mkw.elf",
@@ -206,11 +206,11 @@ def c_string(s: str) -> str:
     return json.dumps(s)
 
 
-# (Port World) Built-in plugins: an outside project's native plugin (runtime/plugin/mkw_plugin.h) compiled into the
+# (MKWMP) Built-in plugins: an outside project's native plugin (runtime/plugin/mkw_plugin.h) compiled into the
 # executable, for a system that loads no libraries (the PS5). --plugin DIR names a folder with a builtin-plugin.json:
-#   {"name": "mkwmp",                      the mod's name (mods/<name>, PW_MODS); letters, digits, '-', '_'
-#    "init": "mkw_plugin_init",            its entry point, renamed pw_plugin_<name>_init in the executable
-#    "ui_init": "mkw_ui_init",            optional: its "ui" extension's entry (mkw_ui.h), pw_plugin_<name>_ui_init
+#   {"name": "mkwmp",                      the mod's name (mods/<name>, MKWMP_MODS); letters, digits, '-', '_'
+#    "init": "mkw_plugin_init",            its entry point, renamed mkwmp_plugin_<name>_init in the executable
+#    "ui_init": "mkw_ui_init",            optional: its "ui" extension's entry (mkw_ui.h), mkwmp_plugin_<name>_ui_init
 #    "sources": ["src/*.c"],               globs under DIR (C only), "exclude" the same
 #    "include": ["src"], "defines": ["X=1"], "cflags": [],
 #    "targets": {"ps5": {"sources": [], "exclude": [], "include": [], "defines": [], "cflags": []}}}
@@ -229,8 +229,8 @@ class Plugin:
 def load_plugin(root: Path, target_name: str) -> Plugin:
     """The plugin in root (its builtin-plugin.json) for target_name; exits with the reason when it does not fit."""
     path = root / "builtin-plugin.json"
-    if not path.is_file() and (root / "portworld-plugin.json").is_file():
-        path = root / "portworld-plugin.json"   # the name MKWMP used before 1.7.0 (its build_portworld.py)
+    if not path.is_file() and (root / "mkwmp-plugin.json").is_file():
+        path = root / "mkwmp-plugin.json"   # the name MKWMP used before 1.7.0 (its build_mkwmp.py)
     try:
         m = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -260,11 +260,11 @@ def load_plugin(root: Path, target_name: str) -> Plugin:
     if not srcs:
         sys.exit(f"--plugin {root}: no C source for {target_name}")
     ident = re.sub(r"\W", "_", name)
-    ui = f"pw_plugin_{ident}_ui_init" if m.get("ui_init") else ""
-    flags = ["-fvisibility=hidden", f"-D{m['init']}=pw_plugin_{ident}_init", *([f"-D{m['ui_init']}={ui}"] if ui else []),
+    ui = f"mkwmp_plugin_{ident}_ui_init" if m.get("ui_init") else ""
+    flags = ["-fvisibility=hidden", f"-D{m['init']}=mkwmp_plugin_{ident}_init", *([f"-D{m['ui_init']}={ui}"] if ui else []),
              *(f"-I{(root / d).resolve()}" for d in merged("include")), *(f"-D{d}" for d in merged("defines")),
              *merged("cflags")]  # fmt: skip
-    return Plugin(name, root.resolve(), f"pw_plugin_{ident}_init", ui, srcs, flags)
+    return Plugin(name, root.resolve(), f"mkwmp_plugin_{ident}_init", ui, srcs, flags)
 
 
 def builtin_plugins_glue(plugins: list[Plugin]) -> str:
@@ -274,7 +274,7 @@ def builtin_plugins_glue(plugins: list[Plugin]) -> str:
                     for p in plugins)
     rows = "".join(f"    {{{c_string(p.name)}, {p.init}, {f'(void *){p.ui_init}' if p.ui_init else '0'}}},\n" for p in plugins)
     return ("// Generated by tools/build/build.py (--plugin): the built-in plugins (runtime/plugin/plugin.h).\n"
-            f'#include "plugin.h"\n{decls}const PwBuiltinPlugin pw_builtin_plugins[] = {{\n{rows}    {{0}},\n}};\n')
+            f'#include "plugin.h"\n{decls}const PwBuiltinPlugin mkwmp_builtin_plugins[] = {{\n{rows}    {{0}},\n}};\n')
 
 
 def plugin_tools(target: Target) -> tuple[str, str]:
@@ -340,7 +340,10 @@ def module_glue(gen: Path, exefs: Path, library: bool) -> str:
 
 def port_version() -> str:
     """The release tag without its v (0.1.0) or, between tags, git describe's tag-commits-hash; the commit alone in a
-    clone without tags, "dev" outside git (the source tarball of a release says nothing)."""
+    clone without tags, "dev" outside git (the source tarball of a release says nothing). MKWMP_BUILD_VERSION, when
+    set, is taken as it is: ps5/build/build.sh builds a copy of the tree without .git and names the version itself."""
+    if os.environ.get("MKWMP_BUILD_VERSION"):
+        return os.environ["MKWMP_BUILD_VERSION"].removeprefix("v")
     r = subprocess.run(["git", "-C", str(ROOT), "describe", "--tags", "--always", "--dirty"],
                        capture_output=True, text=True, check=False)  # fmt: skip
     return r.stdout.strip().removeprefix("v") if r.returncode == 0 and r.stdout.strip() else "dev"
@@ -381,10 +384,10 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
         (out / "mkw.def").write_text("EXPORTS\n" + "".join(f"    {s}\n" for s in RT_EXPORTS))
         # GUI subsystem: started from Explorer or a shortcut, no console window opens (main() stays the entry)
         link_flags += [str(out / "mkw.def"), f"-Wl,--out-implib,{out / 'libmkw.dll.a'}", "-Wl,--subsystem,windows"]
-    # ccache before the C compilers (PW_CCACHE=0 leaves it out): a folder move changes every runtime command's -I list
+    # ccache before the C compilers (MKWMP_CCACHE=0 leaves it out): a folder move changes every runtime command's -I list
     # and a comment in runtime/cpu recompiles all the game code; ninja rebuilds both, ccache hands back the objects
     # (07/11/2026: ~12 min per step of a bisection). Not for C++: menu_look.cpp #embeds a file ccache may not track.
-    cc = f"ccache {target.cc}" if os.environ.get("PW_CCACHE", "1") != "0" and shutil.which("ccache") else target.cc
+    cc = f"ccache {target.cc}" if os.environ.get("MKWMP_CCACHE", "1") != "0" and shutil.which("ccache") else target.cc
     lines = [
         f"builddir = {out}",
         f"genflags = {' '.join(GEN_FLAGS + pic + (sys_flags or []))} -I{RUNTIME / 'cpu'}",
@@ -448,7 +451,7 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
         obj = out / "rt" / rel.with_suffix(".o")
         rt_objs.append(str(obj))
         lines.append(f"build {obj}: {'rtcxx' if src.suffix == '.cpp' else 'rtcc'} {src}")
-    if plugins:  # (Port World) each built-in plugin: its objects, then one object with only its entry point global
+    if plugins:  # (MKWMP) each built-in plugin: its objects, then one object with only its entry point global
         ld, objcopy = plugin_tools(target)
         lines.append(f"rule plugcc\n  command = {cc} -std=gnu11 {' '.join(RT_FLAGS + target.rt_flags + rt_extra)}"
                      " $plugflags -MD -MF $out.d -c $in -o $out\n  depfile = $out.d\n  deps = gcc"
@@ -550,7 +553,7 @@ def main() -> None:
     )  # fmt: skip
     ap.add_argument(
         "--plugin", type=Path, action="append", default=[],
-        help="(Port World) an outside native plugin built into the executable: a folder with builtin-plugin.json"
+        help="(MKWMP) an outside native plugin built into the executable: a folder with builtin-plugin.json"
              "(repeatable; Linux and PS5)",
     )  # fmt: skip
     ap.add_argument("--dry-run", action="store_true", help="write build.ninja and show what would run")

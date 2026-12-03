@@ -30,7 +30,7 @@ Windows itself by @Elenedeath. Thanks to @AngeloAscheri, @FIocker, @VictorMerk, 
   unchanged.
 - **The upscale pass gets its constants: sharp, uncropped picture** (#423 by @AngeloAscheri): the calls with which the
   game hands constants to the driver's bank c24 were dropped, so five programs read zeros. The fullscreen upscale pass
-  sampled a cropped region, and every docked-mode frame on 1.8.0 was enlarged and blurred; `PW_PUSH_CONST=0` brings
+  sampled a cropped region, and every docked-mode frame on 1.8.0 was enlarged and blurred; `MKWMP_PUSH_CONST=0` brings
   the zeros back for comparing.
 - **Automatic frame rate picks 60 or 30 frame by frame again** (#442, #446, #436, #448, #427, discussion 432): 0.1.12
   held one whole interval, so a PC at 40-55 fps sat at 30 and came back to 60 only after two seconds under 14.2 ms,
@@ -49,9 +49,9 @@ Windows itself by @Elenedeath. Thanks to @AngeloAscheri, @FIocker, @VictorMerk, 
 - **Split screen: each view draws with its own culling** (#430): both players' culling blocks, which share buffers,
   ran before the first view, so every view used the last one's: a parked player 1 lost the crowd and grass the far
   player 2 no longer saw. The two queues' work is ordered by their event waits by default (on a GTX 1050 Ti, 14.8
-  against 13.8 fps; `PW_QUEUE_WAITS=0` turns it off, +3.1 ms a frame on a Radeon 660M without it).
+  against 13.8 fps; `MKWMP_QUEUE_WAITS=0` turns it off, +3.1 ms a frame on a Radeon 660M without it).
 - **Race frames are recorded in parallel by default, split screen included** (#449): with 6 or more physical cores
-  (`PW_REPLAY_PAR`; `=0` turns it off, `=1` forces it) the replay records the frame's big submit in chunks on several
+  (`MKWMP_REPLAY_PAR`; `=0` turns it off, `=1` forces it) the replay records the frame's big submit in chunks on several
   threads. The replay thread records the first 256 draws itself while the chunks are cut, so the GPU starts 1.5-2.4 ms
   after the game's last submit, as without chunks, instead of 5.4-6.3 ms (+0.28 ms a frame left in one player on an
   i5-8400 with a GTX 1050 Ti, within noise). Where the recording holds the frame it is about a quarter shorter, and
@@ -80,7 +80,7 @@ Windows itself by @Elenedeath. Thanks to @AngeloAscheri, @FIocker, @VictorMerk, 
 - **Classic VS** (#452 by @andreknieriem): Settings > Hacks, off. Every VS race laps on one course, as Classic Grand
   Prix does for cups.
 - **LAN play over a VPN** (#345 by @Gael50): a VPN such as Tailscale carries no broadcast, so the LAN lobby never
-  found the other PCs. `PW_LAN_PEERS` in `portworld.ini` lists them (addresses or names): the lobby's broadcasts also go to
+  found the other PCs. `MKWMP_LAN_PEERS` in `mkwmp.ini` lists them (addresses or names): the lobby's broadcasts also go to
   each one, the LAN address is the one on the route to the first, and Tailscale's /32 gets its whole 100.64.0.0/10
   range as the mask. Still local network addresses only. Tested by NoxiousGit: 3 races over Tailscale on two PCs.
 - **The replay thread pins itself to a fast core on hybrid CPUs** (#480 by @AngeloAscheri): the thread that records the
@@ -102,7 +102,7 @@ Windows itself by @Elenedeath. Thanks to @AngeloAscheri, @FIocker, @VictorMerk, 
 - **CI actions at their latest majors, Dependabot grouped** (#444 by @SavageCore, #453 by @app/dependabot): fewer PRs,
   merged once every CI job is green.
 - **Spanish (Latin America) corrected by a native speaker** (#421 by @AngeloAscheri).
-- **Smaller**: `ASTC_BC7`, `ASTC_BC1` and `QUEUE_WAITS` are no longer logged as unknown keys of `portworld.ini` (they worked);
+- **Smaller**: `ASTC_BC7`, `ASTC_BC1` and `QUEUE_WAITS` are no longer logged as unknown keys of `mkwmp.ini` (they worked);
   a link to the project's GitHub page on the start screen (#420); `vkCreateInstance failed (-9)` is a
   known error with its wiki section (#426); the setup's warm-up writes `logs/warm.log`; frame captures work on Windows.
 
@@ -168,7 +168,7 @@ Thanks to @ViniciusStanula, @andreknieriem, @Elenedeath, @fraustiz, @SavageCore,
   menu kept Wireless Play (the console's radio, which a PC does not have) and picking it ended in 2203-0022, the game
   never asking for a local network. The set is ported, and with LAN play on the menu opens with LAN Play chosen, as
   on 1.0.0.
-- **Classic Grand Prix** (#402 by @andreknieriem): a new switch in Settings > Hacks (`PW_CLASSIC_GP`, off). With it
+- **Classic Grand Prix** (#402 by @andreknieriem): a new switch in Settings > Hacks (`MKWMP_CLASSIC_GP`, off). With it
   on, every race of a Grand Prix cup is laps on one course: the intermissions, one lap on the road to the next
   course, become that course for its laps (Mushroom Cup: Mario Bros. Circuit, then Crown City for 3 laps, and so on).
   Knockout Tour is left as it is. Turned on during play, it applies to races started after its scan (a few seconds).
@@ -185,7 +185,7 @@ Thanks to @ViniciusStanula, @andreknieriem, @Elenedeath, @fraustiz, @SavageCore,
   resets a GPU job after 5 s (SteamOS's `amdgpu.lockup_timeout`), as soon as the report of #297 was due, so three hangs
   ended with no line in `mkw.log`. On amdgpu the report now comes after two fifths of that timeout (2 s on the Deck);
   an unset or unavailable kernel timeout uses 1 s (the documented default has been as short as 2 s), elsewhere it stays
-  at 5 s, and `PW_GPU_HANG_MS` sets it. Each stuck episode reports once, not only the first, and one the GPU finishes
+  at 5 s, and `MKWMP_GPU_HANG_MS` sets it. Each stuck episode reports once, not only the first, and one the GPU finishes
   after all says so ("it was slow, not hung").
 - **"Straight to" a Grand Prix** (#348 by @andreknieriem): Settings > Hacks > Straight to gains Grand Prix (24 karts,
   through the menus by phase, skipping the course's flyover), beside time trial and free roam.
@@ -194,7 +194,7 @@ Thanks to @ViniciusStanula, @andreknieriem, @Elenedeath, @fraustiz, @SavageCore,
 - **The Steam Deck renders the race at 720 lines** (#317 by @andreknieriem): the Deck's picture is 1280x720 on its
   screen, but the 3D scene still rendered at the console's docked 2560x1440. @andreknieriem measured it on a Deck: those
   passes took 16 of the GPU's 42 ms a frame. The Deck's profile now sets Resolution to 720, and races went from about
-  36 to 24 ms a frame. The menu or `portworld.ini` still pick another one (a Deck on a TV, for instance).
+  36 to 24 ms a frame. The menu or `mkwmp.ini` still pick another one (a Deck on a TV, for instance).
 - **The start screen says how the last game ended**: when it stopped with a known problem, it names the issue that
   follows it (no need to report it again) or the release that fixes it; an unknown error gets a button to the bug
   form, asking for `logs/mkw.log`.
@@ -237,7 +237,7 @@ Thanks to @ViniciusStanula, @andreknieriem, @Elenedeath, @fraustiz, @SavageCore,
   one that leads nowhere, such as a VirtualBox host-only adapter (192.168.56.1) or one without a DHCP server
   (169.254.x.x), and two PCs on the same network never saw each other. The address on the network with the default
   route now comes first, then other local networks, then 169.254.x.x, and VPN /32 addresses last. The log lists the
-  candidates (`nifm: LAN candidate`); `lan_ip` in `portworld.ini` still picks one by hand.
+  candidates (`nifm: LAN candidate`); `lan_ip` in `mkwmp.ini` still picks one by hand.
 - **"Choose game folder" in every menu language**: its four texts came in English only in 0.1.11.
 - **Photo mode no longer crashes on game version 1.8.0** (#305): pressing Minus in free roam at 1440 lines closed the
   game (`main+0xa66e0`): 1.8.0's photo mode, with its stickers, needs render targets the game's buffer pool has no room
@@ -262,7 +262,7 @@ Thanks to @ViniciusStanula, @andreknieriem, @Elenedeath, @fraustiz, @SavageCore,
 - **The minimap without garbage on AMD** (#365, diagnosed by @elenotrindade): AMD lays out some depth buffers larger
   than the Switch 2 does (the minimap's 676x676 one takes 0x2e0170 bytes for 0x204000), and bound at the game's address
   its extra bytes overwrote the minimap's colour target right after it. A depth or stencil buffer that does not fit its
-  space now gets its own memory (`PW_POOL_SPILL=1` restores the old binding). Same picture on the race and title
+  space now gets its own memory (`MKWMP_POOL_SPILL=1` restores the old binding). Same picture on the race and title
   captures on a Radeon 660M, where 7 depth buffers did not fit.
 - **A processor without AVX2 gets a message instead of nothing** (#262): the game is still built for AVX2 (a build
   without it is planned in discussion 82), and on an AMD FX or an Intel Core older than the 4th generation `mkw.exe`
@@ -284,7 +284,7 @@ From these packages, before publishing:
 ### Known issues
 
 - NVIDIA "instruction pointer invalid" (#22): the second fix is checked on the captures (same images), not on an
-  NVIDIA card yet; `skip_programs = 1c7a765b` in `portworld.ini` still avoids the Shell Cup's crash if it comes back.
+  NVIDIA card yet; `skip_programs = 1c7a765b` in `mkwmp.ini` still avoids the Shell Cup's crash if it comes back.
 - Some AMD cards on Linux still hang later on, in a race or a menu, with the compute path (#50).
 - Black ground on Intel Arc and AMD Polaris (#319, #314): the terrain's texture tiles past the 768 MiB budget stay
   empty there.
@@ -303,7 +303,7 @@ updates; handheld resolution by @titooo7; and a faster start on AMD cards on Lin
   launcher (on Linux `~/.local/share/mkw-recomp`), and a folder moved elsewhere was set up again in the old place.
   @innateessence added "Choose game folder" to the files page: the game files, saves, mods, logs and shader caches go
   to the folder you pick (a new one is set up there; an existing installation is used as it is), the launcher's own
-  `portworld.ini` only remembers which folder, and `PW_GAME_DIR` overrides it. With no folder picked everything stays
+  `mkwmp.ini` only remembers which folder, and `MKWMP_GAME_DIR` overrides it. With no folder picked everything stays
   where it was.
 - **Frame hitches in free roam from a pass rendered one layer at a time** (#296 by @guillo1990): a draw whose
   pipeline is still being built is skipped when its target was rendered recently, and the frame waits for it when it
@@ -327,7 +327,7 @@ updates; handheld resolution by @titooo7; and a faster start on AMD cards on Lin
 - **About 6 fps at the title on Intel Meteor Lake** (#283, #289): the Intel driver there (Mesa 25.3 and 26.0) has no
   memory that is both cached and coherent, so the copies of game memory the GPU reads, kept in sync every frame, went
   into uncached memory and the CPU read them at about 0.25 GB/s. They now use the cached memory and write it out and
-  read it back explicitly (`PW_SHADOW_CACHED=0` restores the old choice). Not yet confirmed on that hardware.
+  read it back explicitly (`MKWMP_SHADOW_CACHED=0` restores the old choice). Not yet confirmed on that hardware.
 - **Profiles in the launcher** (discussion #288): the name the game showed was always "Local". The start screen now
   has a Profiles page, opened from the "Profile: name" row under Play: each profile has its own name (up to 10
   characters, as on the console; also what LAN players see) and its own save, and the one marked Playing is the one
@@ -397,7 +397,7 @@ updates; handheld resolution by @titooo7; and a faster start on AMD cards on Lin
 - **The picture fills the window when the driver's surface is larger** (#140, ROG Ally with Windows at 1280x720): the
   driver gave a 1920x1080 surface for the 1280x720 window, the picture was fitted to 1920x1080 and Windows showed its
   top-left part, off-centre and cut. The picture now goes in the part the window shows.
-- **The HDR setting is kept** (#168): Settings > Screen > HDR was written to `portworld.ini` but dropped at the next start
+- **The HDR setting is kept** (#168): Settings > Screen > HDR was written to `mkwmp.ini` but dropped at the next start
   ("unknown key 'HDR'" in the log).
 - **A faster start, and a smoother loading screen, on AMD cards on Linux**: the terrain's sparse textures were bound to
   their memory one 64 KiB block at a time, 11 471 driver calls in one frame of the logo (a hitch of 1.5 s) and about
@@ -481,9 +481,9 @@ controllers over Bluetooth, AMD cards on Linux past the title, Intel GPUs past t
 - NVIDIA's shader tools are downloaded again when they arrive cut or damaged (#207), and if they keep arriving damaged
   the setup says so (an antivirus, proxy, VPN or unstable connection) instead of only showing two checksums.
 - AMD GPUs on Linux (RADV) no longer lose the device at the title as soon as the game draws its first task and mesh
-  programs (#4, #43, #50, #225): they are drawn as compute passes there by default, as `mesh_compute = 1` in `portworld.ini`
+  programs (#4, #43, #50, #225): they are drawn as compute passes there by default, as `mesh_compute = 1` in `mkwmp.ini`
   did (`mesh_compute = 0` goes back to the mesh shaders). A later hang some of these cards still have is in #50.
-- For NVIDIA's "instruction pointer invalid" (#22): `skip_programs = <key>[,<key>...]` in `portworld.ini` leaves out the
+- For NVIDIA's "instruction pointer invalid" (#22): `skip_programs = <key>[,<key>...]` in `mkwmp.ini` leaves out the
   draws of the programs whose key starts with those hex digits (the `vs`/`fs` keys of the breadcrumb lines), so a
   reporter can tell whether the program named at the fault is the one that faults. A diagnosis: those draws are missing.
 
@@ -559,7 +559,7 @@ Galician and Basque, 5.1 sound, and fixes for crashes and freezes reported since
   @titooo7): this release has its own AppImage, `mkw-recomp-0.1.9-aarch64.AppImage` (ARMv8.2, Snapdragon 8 Gen 1 and
   newer).
 - Diagnostics: a log line when the game waits too long for its frame, saying what the submission was doing (#138), and
-  GPU breadcrumbs on more commands (#43); `PW_RTSTATS` and `PW_DUMP_DRAWS` for rendering bugs that log no error (#80,
+  GPU breadcrumbs on more commands (#43); `MKWMP_RTSTATS` and `MKWMP_DUMP_DRAWS` for rendering bugs that log no error (#80,
   by @guillo1990).
 
 ### Tested
@@ -630,7 +630,7 @@ The game starts on AMD graphics cards under Windows, where the window did not op
   entry point; AMD's compiler took minutes on those (with AMD's own offline compiler, 50 of 81 did not finish in 30 s;
   now none, 84 s for the 81). The translation now takes the switch's own cases. After updating, the setup's shader
   step runs again. Also: a shader the driver does not return holds the game at most 30 s, once, and the start no
-  longer waits minutes for the whole prewarm. `GPL=0` in `portworld.ini` is not needed: remove it.
+  longer waits minutes for the whole prewarm. `GPL=0` in `mkwmp.ini` is not needed: remove it.
 - The window opens black at once instead of after the first image (#36, #20).
 - A crash in a race, `no function at guest pc main+0x35bdf8` (#40): the recompiler took an address loaded into a
   register that was overwritten in between, and split a game function in 67 pieces.
@@ -639,7 +639,7 @@ The game starts on AMD graphics cards under Windows, where the window did not op
 - 2160p in Graphics > Resolution (#55).
 - A 64-bit integer compare in 6 shaders was done on 32 bits.
 - Diagnostics for graphics-card crashes: the log names the clear, copy or blit after the frame's last pass (#43), and
-  `GPU_CRUMBS_DRAW=1` in `portworld.ini` names the shader of each draw (#37, #40, NVIDIA's "instruction pointer invalid").
+  `GPU_CRUMBS_DRAW=1` in `mkwmp.ini` names the shader of each draw (#37, #40, NVIDIA's "instruction pointer invalid").
 
 ### Tested
 
@@ -657,11 +657,11 @@ Graphics cards with more video memory now get more of it for the course's textur
 - On a graphics card with lots of video memory the course's ground came out flat and some textures plain (#31): the
   memory for the large tiled textures was capped at 768 MiB on every PC, the figure of the integrated GPU we develop
   on. It now comes from the card: a quarter of its video memory, from 768 MiB to 3 GiB (an 8 GB card gets 1792 MiB;
-  uncapped, the title screen took 1472 MiB in our tests). Integrated GPUs keep 768 MiB. `SPARSE_MIB` in `portworld.ini` still sets it by hand.
-- `GPU_MEM_LIMIT` in `portworld.ini` on a dedicated graphics card capped the video memory at a small share of it (#28: 6400
+  uncapped, the title screen took 1472 MiB in our tests). Integrated GPUs keep 768 MiB. `SPARSE_MIB` in `mkwmp.ini` still sets it by hand.
+- `GPU_MEM_LIMIT` in `mkwmp.ini` on a dedicated graphics card capped the video memory at a small share of it (#28: 6400
   left an 8 GB card 1040 MiB), since it was split with the system memory: it now caps the video memory alone. Without
   it, an integrated GPU on a PC with more than 16 GB of RAM may use a quarter of it instead of 4 GiB.
-- `GPU_MEM_LIMIT`, `SPARSE_MIB` and `VRAM_MARGIN` in `portworld.ini` no longer log "unknown key".
+- `GPU_MEM_LIMIT`, `SPARSE_MIB` and `VRAM_MARGIN` in `mkwmp.ini` no longer log "unknown key".
 
 ### Tested
 

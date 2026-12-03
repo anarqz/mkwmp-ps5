@@ -4,7 +4,7 @@
            address == at;
  }
  
-+/* (Port World) An unbound range is left reserved, with nothing mapped, unless RADV_PS5_SPARSE_ZEROFILL=1: the console
++/* (MKWMP) An unbound range is left reserved, with nothing mapped, unless RADV_PS5_SPARSE_ZEROFILL=1: the console
 + * caps the direct memory a process may map near 32 GiB, and the zero fill of Mario Kart World's sparse images took
 + * 25.6 GB of it, so the game could map no more past ~3 GB of its own (PS5 console runs 16-34, 2026-11-18: a fresh
 + * 256 MiB map failed with ENOMEM while 5.6 GB were free and a 64 KiB one passed). An access to an unbound page then

@@ -17,7 +17,7 @@ typedef struct {
     int step;                 // UPDATE_PREPARING: prepare.py's step (setup_step_index), -1 none yet
 } UpdateState;
 
-// at start: nothing unless PW_UPDATE_CHECK and a packaged install; a release already downloaded is set up again
+// at start: nothing unless MKWMP_UPDATE_CHECK and a packaged install; a release already downloaded is set up again
 // beside (prepare.py --next resumes, or finds it done)
 void update_check_start(const char *exe_dir);
 void update_fetch_start(const char *exe_dir);   // the offered release, once UPDATE_OFFER (or again after its failure)

@@ -1,4 +1,4 @@
-// Whether the game is in a race (game.c: PW_FPS's 20 and 15 apply only there; menus, movies and loads go at 30 at
+// Whether the game is in a race (game.c: MKWMP_FPS's 20 and 15 apply only there; menus, movies and loads go at 30 at
 // most, as on the console). Adrià's decision of 15/11/2026, after the cup's opening movie (KinokoOp) was not skipped
 // when the interval was 4 as it opened (the opening itself now goes at 1: game.c, core/hacks/skip.c).
 //

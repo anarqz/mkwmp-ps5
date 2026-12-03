@@ -1,6 +1,6 @@
 # tests/ui
 
-(Port World) The native UI's tests, from anarqz/mkw-recomp's `native-ui` at `1e8bfb49`, for the parts brought over
+(MKWMP) The native UI's tests, from anarqz/mkw-recomp's `native-ui` at `1e8bfb49`, for the parts brought over
 so far: the widget kit (`runtime/ui/kit`). No window, GPU or back end: a rasteriser of ImGui's draw lists draws each
 page, and the result is compared with golden images.
 

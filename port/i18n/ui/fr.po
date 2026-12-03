@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: portworld\nLanguage: fr\nMIME-Version: 1.0\nContent-Type: text/plain; "
+"Project-Id-Version: mkwmp\nLanguage: fr\nMIME-Version: 1.0\nContent-Type: text/plain; "
 "charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
 
 #. The software keyboard's starting text: at most 9 UTF-16 units, no '@' '%' '\'.
@@ -366,12 +366,12 @@ msgctxt "UI_MENU_RESOLUTION_ORIGINAL"
 msgid "Original"
 msgstr "Originale"
 
-#. (Port World, PS5) beside 720p in the resolution row: the Switch 2's own handheld resolution
+#. (MKWMP, PS5) beside 720p in the resolution row: the Switch 2's own handheld resolution
 msgctxt "UI_MENU_RESOLUTION_HANDHELD_NOTE"
 msgid "Switch 2 handheld mode"
 msgstr "Mode portable Switch 2"
 
-#. (Port World, PS5) beside 1440p in the resolution row: the Switch 2's own docked resolution
+#. (MKWMP, PS5) beside 1440p in the resolution row: the Switch 2's own docked resolution
 msgctxt "UI_MENU_RESOLUTION_DOCKED_NOTE"
 msgid "Switch 2 docked mode"
 msgstr "Mode TV Switch 2"
@@ -840,11 +840,11 @@ msgstr "Mouvement depuis un serveur DSU"
 msgctxt "UI_MENU_DSU_DESC"
 msgid ""
 "The gyro of a controller that gives none to the game, such as one in XInput mode, read from a "
-"Cemuhook / DSU server (DS4Windows, BetterJoy...) at 127.0.0.1:26760 (dsu_server in portworld.ini)."
+"Cemuhook / DSU server (DS4Windows, BetterJoy...) at 127.0.0.1:26760 (dsu_server in mkwmp.ini)."
 msgstr ""
 "Le gyroscope d'une manette qui ne le transmet pas au jeu, comme une manette en mode XInput, lu "
 "depuis un serveur Cemuhook / DSU (DS4Windows, BetterJoy...) à 127.0.0.1:26760 (dsu_server dans "
-"portworld.ini)."
+"mkwmp.ini)."
 
 msgctxt "UI_MENU_STICK_DEADZONE"
 msgid "Stick dead zone"
@@ -2563,7 +2563,7 @@ msgctxt "UI_LAUNCH_INFO_VERSION"
 msgid "Game version"
 msgstr "Version du jeu"
 
-#. What a setup installed: label; the value is Port World and its version.
+#. What a setup installed: label; the value is MKWMP and its version.
 msgctxt "UI_LAUNCH_INFO_PORT"
 msgid "Set up by"
 msgstr "Préparé par"

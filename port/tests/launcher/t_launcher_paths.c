@@ -10,8 +10,8 @@ static void show(int result) {
     char path[PLAT_PATH_MAX * 2];
     romfs_root(path, sizeof path);
     printf("romfs=%s\ncfg=%s\nheld=%s\nvolume=%s\nmods=%s\nversion=%u\ngeneration=%u\nresult=%d\n.\n",
-           path, cfg_get("PW_ROMFS") ? cfg_get("PW_ROMFS") : "", held ? held : "",
-           cfg_value("PW_VOLUME"), cfg_get("PW_MODS") ? cfg_get("PW_MODS") : "",
+           path, cfg_get("MKWMP_ROMFS") ? cfg_get("MKWMP_ROMFS") : "", held ? held : "",
+           cfg_value("MKWMP_VOLUME"), cfg_get("MKWMP_MODS") ? cfg_get("MKWMP_MODS") : "",
            cfg_version(), g_state.generation, result);
     fflush(stdout);
 }
@@ -19,7 +19,7 @@ static void show(int result) {
 static int run(int argc, char **argv) {
     exe = argv[0];
     boot_paths(argc, argv);
-    held = cfg_get("PW_ROMFS");
+    held = cfg_get("MKWMP_ROMFS");
     show(0);
     char line[PLAT_PATH_MAX * 3];
     while (fgets(line, sizeof line, stdin)) {
@@ -33,10 +33,10 @@ static int run(int argc, char **argv) {
             g_state.finished = atoi(arg);
             setup_paths_finished(&g_state);
         } else if (!strcmp(line, "poll")) setup_paths_finished(&g_state);
-        else if (!strcmp(line, "reload")) result = cfg_reload_key("PW_ROMFS");
+        else if (!strcmp(line, "reload")) result = cfg_reload_key("MKWMP_ROMFS");
         else if (!strcmp(line, "save")) result = cfg_save();
-        else if (!strcmp(line, "volume") && arg) cfg_set("PW_VOLUME", arg);
-        else if (!strcmp(line, "mods") && arg) cfg_set("PW_MODS", arg);
+        else if (!strcmp(line, "volume") && arg) cfg_set("MKWMP_VOLUME", arg);
+        else if (!strcmp(line, "mods") && arg) cfg_set("MKWMP_MODS", arg);
         else if (strcmp(line, "show")) return 2;
         show(result);
     }

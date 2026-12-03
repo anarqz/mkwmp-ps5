@@ -91,7 +91,7 @@ rm -rf "$app" && mkdir -p "$app/sce_sys" "$app/sce_module"
 cp "$out/eboot.bin" "$app/eboot.bin"
 cp "$param" "$app/sce_sys/param.json"
 cp /work/ps5/sce_sys/icon0.png "$app/sce_sys/icon0.png"   # our own 512x512 (logo), as the titles ShadowMountPlus mounts carry
-cp /work/ps5/sce_sys/pic0.png "$app/sce_sys/pic0.png"     # (Kart World) 1920x1080: the home screen's background, MKWMP's art
+cp /work/ps5/sce_sys/pic0.png "$app/sce_sys/pic0.png"     # (MKWMP) 1920x1080: the home screen's background, MKWMP's art
 (cd "$vulkan/runtime" && sha256sum --check --strict --quiet libc.prx.sha256)
 cp "$vulkan/runtime/libc.prx" "$app/sce_module/libc.prx"
 echo "title: $app ($(du -sm "$app" | cut -f1) MB: eboot.bin, sce_sys/param.json, sce_module/libc.prx)"

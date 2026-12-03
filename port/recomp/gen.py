@@ -54,7 +54,7 @@ from module import Module  # noqa: E402
 from versions import default_gen, detect  # noqa: E402  (the dump's version: --out and --patches defaults)
 
 # Written into every generated file: a commit check can refuse anything carrying it (game-derived code).
-GENERATED_MARKER = 'PW_RECOMP_' + 'GENERATED_FROM_GAME_CODE'
+GENERATED_MARKER = 'MKWMP_RECOMP_' + 'GENERATED_FROM_GAME_CODE'
 
 TERMINATORS = ('b', 'br', 'ret', 'trap')
 MUSTTAIL = '__attribute__((musttail)) return'

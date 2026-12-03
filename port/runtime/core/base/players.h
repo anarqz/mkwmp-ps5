@@ -7,8 +7,8 @@
 //                                player's progress, and a wrong click must not lose it)
 //   <folder>/nickname.txt        the player's name, UTF-8; missing: PLAYER_DEFAULT_NAME
 //
-// base is the profile folder of main.c (PW_PROFILE_DIR, profile/ in the selected installation, or --profile).
-// portworld.ini's PW_PLAYER names the player the next start plays: n, or empty for the first one.
+// base is the profile folder of main.c (MKWMP_PROFILE_DIR, profile/ in the selected installation, or --profile).
+// mkwmp.ini's MKWMP_PLAYER names the player the next start plays: n, or empty for the first one.
 #pragma once
 #include <stddef.h>
 
@@ -42,8 +42,8 @@ int player_create(const char *base, const char *name, char *id_out, size_t cap);
 int player_rename(const char *base, const char *id, const char *name);
 // Moves player id's folder into players/deleted/; never the first one. 1 when moved.
 int player_remove(const char *base, const char *id);
-// The folder of the player portworld.ini's PW_PLAYER names; base when it is empty or its folder is missing (a player
-// removed, or a --profile / PW_PROFILE_DIR of a test run without players).
+// The folder of the player mkwmp.ini's MKWMP_PLAYER names; base when it is empty or its folder is missing (a player
+// removed, or a --profile / MKWMP_PROFILE_DIR of a test run without players).
 void player_active_dir(const char *base, char *out, size_t cap);
 
 #ifdef __cplusplus

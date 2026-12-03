@@ -1,0 +1,3 @@
+[submodule "mkwmp"]
+	path = mkwmp
+	url = https://github.com/anarqz/mkwmp.git

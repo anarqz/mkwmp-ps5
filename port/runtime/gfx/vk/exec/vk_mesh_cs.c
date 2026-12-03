@@ -32,7 +32,7 @@ typedef struct {
 static PlatMutex lock = PLAT_MUTEX_INIT;   // spare[]
 static MeshChunk spare[MESH_SPARE];
 static int nspare;
-// The chunks of the submission being recorded, per recording thread (PW_REPLAY_PAR records chunks on several).
+// The chunks of the submission being recorded, per recording thread (MKWMP_REPLAY_PAR records chunks on several).
 static _Thread_local MeshHeld *cur;
 static _Thread_local uint64_t cur_fence;
 
@@ -101,23 +101,23 @@ int vk_mesh_cs_alloc(uint64_t fence, VkDeviceSize size, VkBuffer *buf, VkDeviceS
     return 1;
 }
 
-// Task/mesh draws go through the compute passes on a device without VK_EXT_mesh_shader, and with PW_MESH_COMPUTE=1
-// on one with it (to compare both forms of the same frame); PW_MESH_COMPUTE=0 leaves them undrawn there.
+// Task/mesh draws go through the compute passes on a device without VK_EXT_mesh_shader, and with MKWMP_MESH_COMPUTE=1
+// on one with it (to compare both forms of the same frame); MKWMP_MESH_COMPUTE=0 leaves them undrawn there.
 // AMD's own driver also takes the compute passes by default: on Windows 26.10.x (RX 7600 to 9070 XT, issues #88 #91
 // #67 #76 #83) the device is lost ~5 s into the title, Radeon GPU Detective showing a DispatchMesh that never launched
-// its workgroups and no page fault; PW_MESH_COMPUTE=1 runs past it (#88, 11/11/2026). RADV too: the 8 logs with the
+// its workgroups and no page fault; MKWMP_MESH_COMPUTE=1 runs past it (#88, 11/11/2026). RADV too: the 8 logs with the
 // mesh shaders native (#4 RX 7900 GRE, #43 RX 6650 XT, #50 890M, #225 RX 9070; Mesa 25.2.8 to 26.2.6) lose the device
 // at the title ~70 log lines after the first task/mesh pipeline, the kernel naming a read fault of the command
-// processor (CPG) in RADV's 32-bit window after a barrier; with PW_MESH_COMPUTE=1 they all run past it (13/11/2026).
+// processor (CPG) in RADV's 32-bit window after a barrier; with MKWMP_MESH_COMPUTE=1 they all run past it (13/11/2026).
 int vk_mesh_cs_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_MESH_COMPUTE");
+        const char *e = cfg_get("MKWMP_MESH_COMPUTE");
         on = e && *e ? atoi(e) != 0
                      : !vk_ctx()->has_mesh || vk_caps.driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||
                            vk_caps.driver_id == VK_DRIVER_ID_MESA_RADV;
         on = on && vk_ctx()->has_buffer_device_address;
-        rt_log("vk: task/mesh draws %s", on ? "as compute passes and an indexed draw (PW_MESH_COMPUTE)"
+        rt_log("vk: task/mesh draws %s", on ? "as compute passes and an indexed draw (MKWMP_MESH_COMPUTE)"
                                              : vk_ctx()->has_mesh ? "as mesh shaders" : "not drawn (no mesh shaders, no buffer addresses)");
     }
     return on;

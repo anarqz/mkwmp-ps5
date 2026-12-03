@@ -1,24 +1,24 @@
-// PW_CTL=<fifo>: commands to a running game, one per line, so a screen is inspected where it is instead of a new run
+// MKWMP_CTL=<fifo>: commands to a running game, one per line, so a screen is inspected where it is instead of a new run
 // replaying the boot and the menus to reach its frame again (60-90 s each). The FIFO is made if missing; answers are
 // "ctl:" lines in the log. tools/run/ctl.sh writes a command and waits for its answer.
 //   shot PATH            the next presented frame, full size, as PNG (save_shot)
 //   screen PATH          the next swapchain image as PNG: what the player sees, with the menu, notices and overlays
 //                        (sRGB at paper white on an HDR display; gfx_present.c save_capture)
-//   dump DIR [ubo|lut|log N]   the next frame as PW_DUMP writes it (vk_dump_rearm; ubo: PW_DUMP_UBO; lut: only 3D
-//                        volumes; log N: the N frames before it logged to passes.txt too, as PW_DUMP_LOG)
-//   flight               a flight dump around now (PW_FLIGHT=1), as F8
+//   dump DIR [ubo|lut|log N]   the next frame as MKWMP_DUMP writes it (vk_dump_rearm; ubo: MKWMP_DUMP_UBO; lut: only 3D
+//                        volumes; log N: the N frames before it logged to passes.txt too, as MKWMP_DUMP_LOG)
+//   flight               a flight dump around now (MKWMP_FLIGHT=1), as F8
 //   press <ticks> <button> [hold]  /  press <ticks> LSTICK|RSTICK x y [hold]   input, <ticks> 60 Hz ticks from now
 //   tex ADDR             textures whose storage or pool-bound Vulkan image covers ADDR (0: every image larger than its storage)
 //   mem ADDR SIZE PATH   SIZE bytes of guest memory at ADDR to PATH (what a CPU-written texture holds)
 //   frame                the present count
 //   trim [MiB]           frees that much (1024) as an allocation failure would: released textures, idle mirrored ones
 //                        (vk_mem_relieve), with the vram line before and after
-//   vram                 the "mem: vram" line now: what holds device-local memory (vk_mem_log.c, PW_VRAM_LOG)
+//   vram                 the "mem: vram" line now: what holds device-local memory (vk_mem_log.c, MKWMP_VRAM_LOG)
 //   focus 0|1            the window lost (0) or took (1) the focus, as the window system reports it
-//   seq                  the game's active sequence nodes (PW_SEQ_WATCH, seqwatch.c)
-//   capture DIR [N]      the next N presented frames (2) as a capture for mkw --replay (runtime/gfx/cap; PW_CAPTURE=1)
+//   seq                  the game's active sequence nodes (MKWMP_SEQ_WATCH, seqwatch.c)
+//   capture DIR [N]      the next N presented frames (2) as a capture for mkw --replay (runtime/gfx/cap; MKWMP_CAPTURE=1)
 //   pause | step [N] | resume   the game stops on its next frame, goes N frames on (1) and stops, runs again (freeze.c)
-//   set KEY VALUE        a live setting as the menu sets it (cfg_set, PW_ prefixed), not saved to portworld.ini
+//   set KEY VALUE        a live setting as the menu sets it (cfg_set, MKWMP_ prefixed), not saved to mkwmp.ini
 //   drawstacks [N]       the draws of the next N frames (1) counted by guest call stack and depth target (nvn_dstk.c)
 #include <errno.h>
 #include <stdio.h>
@@ -46,7 +46,7 @@ void ctl_run(char *line) {
     if (!strcmp(cmd, "shot") && *arg) {
         rt_shot_request(arg);
         rt_log("ctl: shot %s queued at frame %llu", arg, (unsigned long long)frame);
-    } else if (!strcmp(cmd, "set") && *arg) {   // a live setting, as the menu sets it (not saved to portworld.ini)
+    } else if (!strcmp(cmd, "set") && *arg) {   // a live setting, as the menu sets it (not saved to mkwmp.ini)
         char *sp = strchr(arg, ' ');
         if (sp) *sp = 0;
         cfg_set(arg, sp ? sp + 1 : "");
@@ -64,7 +64,7 @@ void ctl_run(char *line) {
         rt_log(vk_dump_rearm(d, ubo, luts, logn) ? "ctl: dump %s queued at frame %llu" : "ctl: dump %s refused: one is pending (frame %llu)",
                d, (unsigned long long)frame);
     } else if (!strcmp(cmd, "flight")) {
-        if (!flight_on) rt_log("ctl: flight refused: PW_FLIGHT is off");
+        if (!flight_on) rt_log("ctl: flight refused: MKWMP_FLIGHT is off");
         else flight_request(), rt_log("ctl: flight queued at frame %llu", (unsigned long long)frame);
     } else if (!strcmp(cmd, "press")) {
         rt_log(input_script_inject(arg) ? "ctl: press %s queued at frame %llu" : "ctl: press %s: bad line (frame %llu)", arg,
@@ -87,7 +87,7 @@ void ctl_run(char *line) {
         char dir[400];
         int frames = 2;
         if (sscanf(arg, "%399s %d", dir, &frames) < 1) frames = 2;
-        if (!cap_request(dir, frames)) rt_log("ctl: capture refused: the run needs PW_CAPTURE=1");
+        if (!cap_request(dir, frames)) rt_log("ctl: capture refused: the run needs MKWMP_CAPTURE=1");
         else rt_log("ctl: capture %s (%d frames) queued at frame %llu", dir, frames, (unsigned long long)frame);
     } else if (!strcmp(cmd, "drawstacks")) {
         nvn_dstk_request(*arg ? atoi(arg) : 1);
@@ -98,7 +98,7 @@ void ctl_run(char *line) {
     } else if (!strcmp(cmd, "step")) {
         freeze_set(1, *arg ? atoll(arg) : 1);
     } else if (!strcmp(cmd, "vram")) {
-        vram_log_now();   // vk_mem_log.c: what holds device-local memory, as PW_VRAM_LOG's periodic line
+        vram_log_now();   // vk_mem_log.c: what holds device-local memory, as MKWMP_VRAM_LOG's periodic line
         rt_log("ctl: vram at frame %llu", (unsigned long long)frame);
     } else if (!strcmp(cmd, "trim")) {
         // vk_mem_relieve, as when an allocation fails: released textures, then idle mirrored ones, then the GPU waited
@@ -122,7 +122,7 @@ void ctl_run(char *line) {
 #include <sys/stat.h>
 
 #ifdef __PROSPERO__
-// (ps5) PW_CTL=<port> (ctl = <port> in portworld.ini): one command per UDP datagram (lines in it run in order), from the
+// (ps5) MKWMP_CTL=<port> (ctl = <port> in mkwmp.ini): one command per UDP datagram (lines in it run in order), from the
 // local network (a Mac's tools/run/ctl-style script: `echo "screen /mnt/ext1/.../menu.png" | nc -u -w1 <console> <port>`);
 // answers are the log's "ctl:" lines, mirrored over UDP like the rest. A development channel: off unless set, and on
 // the release's list of what goes (docs/PHASE5_TEST.md §8).
@@ -166,9 +166,9 @@ static void ctl_main(void *arg) {
 }
 
 void ctl_init(void) {
-    const char *path = cfg_get("PW_CTL");
+    const char *path = cfg_get("MKWMP_CTL");
     if (!path || !*path) return;
-#ifdef __PROSPERO__   // (ps5) a title cannot make a FIFO: PW_CTL=<port> takes the commands as UDP datagrams instead
+#ifdef __PROSPERO__   // (ps5) a title cannot make a FIFO: MKWMP_CTL=<port> takes the commands as UDP datagrams instead
     ctl_udp_init(atoi(path));
     return;
 #endif
@@ -209,7 +209,7 @@ static void ctl_main(void *arg) {
 }
 
 void ctl_init(void) {
-    const char *v = cfg_get("PW_CTL");
+    const char *v = cfg_get("MKWMP_CTL");
     if (!v || !*v) return;
     static char path[300];
     const char *b = strrchr(v, '\\'), *b2 = strrchr(v, '/');

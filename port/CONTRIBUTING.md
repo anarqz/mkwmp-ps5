@@ -16,7 +16,7 @@
   Gamesync, friends, matchmaking, leaderboards, Pia relays), redirects their hostnames or replaces the game's TLS roots,
   and servers, relays or room systems for playing over the internet, are not accepted here: they belong in a separate
   repository, such as [MKWMP](https://github.com/anarqz/mkwmp). Pull requests that add them are closed. What stays
-  here is what the game already does offline: local play and its LAN mode (`PW_LAN`, also over a VPN), and generic,
+  here is what the game already does offline: local play and its LAN mode (`MKWMP_LAN`, also over a VPN), and generic,
   documented hooks that such projects can build on: the native plugin API of
   [runtime/plugin/mkw_plugin.h](runtime/plugin/mkw_plugin.h), loaded from a mod the player enables.
 - **Licenses.** Code may be taken from MIT-compatible projects only, naming the source and commit in the code and in
@@ -31,12 +31,12 @@
 
 ## Measuring and testing
 
-- **Performance** changes are measured before and after with an A/B inside the same run: a switch `PW_<X>=ab` acts
-  only in the B blocks of `PW_AB=<seconds>`, and [tools/run/ab.py](tools/run/ab.py) compares them. Two runs of the
+- **Performance** changes are measured before and after with an A/B inside the same run: a switch `MKWMP_<X>=ab` acts
+  only in the B blocks of `MKWMP_AB=<seconds>`, and [tools/run/ab.py](tools/run/ab.py) compares them. Two runs of the
   same build differ by up to 12 ms per frame, so two separate runs prove nothing. Diagnostics that add work to the
   measured path have their own switch.
 - **Back end** changes (replay, translator, textures, memory) are checked in seconds on frame captures:
-  `PW_CAPTURE` records a few frames once, and [tools/test/replay.sh](tools/test/replay.sh) replays them against the
+  `MKWMP_CAPTURE` records a few frames once, and [tools/test/replay.sh](tools/test/replay.sh) replays them against the
   game's own image. A game run is for what never reaches the back end (CPU, loading).
 - **Rendering** fixes are judged on the final screen image against the console's (`tools/image/vsref.py`), never on
   an intermediate pass.

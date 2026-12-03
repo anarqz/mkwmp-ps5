@@ -43,7 +43,7 @@ LAUNCHER = """**What happened:**
 - Started from RecompLauncher 0.90.0-beta.36
 - Closed with code 70 after 79 s
 
-From C:\\Users\\x\\AppData\\Roaming\\com.recomplauncher.app\\game-output\\portworld.log:
+From C:\\Users\\x\\AppData\\Roaming\\com.recomplauncher.app\\game-output\\mkwmp.log:
 ```
 [host]   f3fcb854 d1fcc5cd
 [host]   663ecddc de465b9e
@@ -140,16 +140,16 @@ def test_replies_that_settle():
 
 
 def test_modified_build_from_the_log_line():
-    log = "[host] cfg: read portworld.ini\n[host] log: C:/mkw/logs/mkw.log (MKW Recomp 0.1.8-3-gabc1234-dirty)\n"
+    log = "[host] cfg: read mkwmp.ini\n[host] log: C:/mkw/logs/mkw.log (MKW Recomp 0.1.8-3-gabc1234-dirty)\n"
     assert classify.modified_build(log) == "0.1.8-3-gabc1234-dirty"
     assert classify.modified_build(log.replace("-dirty", "")) is None
     assert classify.modified_build("[host] log: C:/mkw/logs/mkw.log\n") is None   # up to 0.1.8: no version
 
 
 def test_mods_from_the_log_line():
-    log = "[host] cfg: read portworld.ini\n[host] mods: enabled ClassicGP, 30 FPS Lock\n[host] vk: gpu 0\n"
+    log = "[host] cfg: read mkwmp.ini\n[host] mods: enabled ClassicGP, 30 FPS Lock\n[host] vk: gpu 0\n"
     assert classify.mods_enabled(log) == "ClassicGP, 30 FPS Lock"
-    assert classify.mods_enabled("[host] cfg: read portworld.ini\n") is None
+    assert classify.mods_enabled("[host] cfg: read mkwmp.ini\n") is None
 
 
 def test_behind_the_newest_two():
@@ -164,7 +164,7 @@ def test_behind_the_newest_two():
 
 
 def test_newest_log_and_the_setup_warm_up():
-    warm = "[host] host save storage: D:\\portworld\\setup-work\\warm-profile/save/f755\n"
+    warm = "[host] host save storage: D:\\mkwmp\\setup-work\\warm-profile/save/f755\n"
     ipi = "vk: device fault: instruction pointer invalid\n"
     # #425: the newest run is clean, an older mkw.N.log has #22's error: that error is not the report's
     newest, older = classify.split_logs([("mkw.log", "race ok\n"), ("mkw.4.log", ipi)], setup=False)

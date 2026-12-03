@@ -35,21 +35,21 @@ void flag_names(uint32_t f, char *buf, size_t n) {
 
 // One line per (kind, flags) group of the live pools, then the bytes the replay bound or copied per frame by pool
 // class since the previous census (the first one: since frame 1200). Logged at frame 1800 (in the world from the
-// run-game saves), at frame 600, and with PW_TRACE=perf every 1800 frames.
+// run-game saves), at frame 600, and with MKWMP_TRACE=perf every 1800 frames.
 
 
 
-// PW_VRAM_LOG=<frames> (diagnosis, off by default): the "mem: vram" line every that many presented frames, without
-// the rest of PW_TRACE=perf (its GPU timestamps change the frame being measured). For a session whose frame rate falls
+// MKWMP_VRAM_LOG=<frames> (diagnosis, off by default): the "mem: vram" line every that many presented frames, without
+// the rest of MKWMP_TRACE=perf (its GPU timestamps change the frame being measured). For a session whose frame rate falls
 // after some courses on an 8 GB GPU (7.5 of 8 GB in use, the menu drawn in 80 ms, 12/11/2026): what grows from course
 // to course, and whether it is ever given back. The ctl command "vram" logs one now.
 static uint64_t vram_every(void) {
     static int64_t n = -1;
     if (n < 0) {
-        const char *e = cfg_get("PW_VRAM_LOG");
+        const char *e = cfg_get("MKWMP_VRAM_LOG");
         n = e && *e ? atoll(e) : 0;
         if (n < 0) n = 0;
-        if (n) rt_log("mem: the vram line every %lld frames (PW_VRAM_LOG)", (long long)n);
+        if (n) rt_log("mem: the vram line every %lld frames (MKWMP_VRAM_LOG)", (long long)n);
     }
     return (uint64_t)n;
 }
@@ -61,7 +61,7 @@ void vk_mem_replay_log(uint64_t frames) {
     shadow_log(frames);
 }
 
-// PW_SYS_FREE_MIN_MIB=<MiB> (1024 on PS5, 0 = off elsewhere): every 30 frames, with less system memory free than that,
+// MKWMP_SYS_FREE_MIN_MIB=<MiB> (1024 on PS5, 0 = off elsewhere): every 30 frames, with less system memory free than that,
 // released and idle mirrored textures go (vk_texture_trim's rule: uploaded again from their storage on next use), up
 // to half as much again as the shortfall. On the PS5 the game's memory and the GPU's share 12 GB: the game grew to
 // 6.3 GB in 8 minutes while VMA stayed far below its own cap (gpu_mem_limit), so no texture ever went and the game's
@@ -71,9 +71,9 @@ static void relieve(uint64_t bytes) {   // rt_relieve_memory: another part of th
     vk_mem_collect();
 }
 
-// (Port World) The free memory, read by a thread of its own every 500 ms: plat_mem_info on the PS5 (heap and shared
+// (MKWMP) The free memory, read by a thread of its own every 500 ms: plat_mem_info on the PS5 (heap and shared
 // memory statistics and the system's query) took 20-50 ms on the present path, one frame in 30 at 14-26 fps
-// (run p94, 2026-11-19: PW_FLIGHT, every slow frame at frame % 30 == 1, no other work in it).
+// (run p94, 2026-11-19: MKWMP_FLIGHT, every slow frame at frame % 30 == 1, no other work in it).
 // g_total_mib: the total of the same read; g_read_ns: when that read began (P21: a trim waits for a read begun after it).
 static volatile float g_free_mib = -1, g_total_mib = -1;
 static volatile uint64_t g_read_ns;
@@ -89,20 +89,20 @@ static void mem_watch(void *arg) {
 #ifdef __PROSPERO__
         { void ps5_spare_tick(void); ps5_spare_tick(); }   // P28: the spare run taken, or taken again (ps5_mem.c)
 #endif
-        // P25 (PW_MEM_WATCH_SLOW, diagnosis, 0 by default; "ab": in the B blocks of PW_AB): a read every 2 s instead of
+        // P25 (MKWMP_MEM_WATCH_SLOW, diagnosis, 0 by default; "ab": in the B blocks of MKWMP_AB): a read every 2 s instead of
         // 500 ms. p150/p152 kept one frame over 50 ms in nearly every 60-frame window of the second half of the
         // session, with no read on the present path left: if the mem watch's read (30-55 ms, growing with the session)
         // stalls the other threads, the B blocks have a quarter of those reads and fewer slow windows.
         static int slow = -1;
         if (slow < 0) {
             slow = rt_knob("MEM_WATCH_SLOW", "0");
-            if (slow) rt_log("mem: the mem watch reads every 2 s%s (PW_MEM_WATCH_SLOW)", slow == 2 ? " in the B blocks" : "");
+            if (slow) rt_log("mem: the mem watch reads every 2 s%s (MKWMP_MEM_WATCH_SLOW)", slow == 2 ? " in the B blocks" : "");
         }
         plat_sleep_ms(RT_KNOB_ON(slow) ? 2000 : 500);
     }
 }
 
-// P21 (PW_PRESSURE_SYNC, 0 by default; 1 = as before, "ab" = as before in the B blocks of PW_AB): plat_mem_info takes
+// P21 (MKWMP_PRESSURE_SYNC, 0 by default; 1 = as before, "ab" = as before in the B blocks of MKWMP_AB): plat_mem_info takes
 // 30-55 ms on the PS5 (P7, run p137), and under the line this check used to call it twice on the present path (before
 // the trim and after it, the second only for a log written once in 64), every 30 frames: from the second race on the
 // PS5 lives under the line, so 60-110 ms about twice a second (auditar.md §13.1.1). Now it trims from the mem watch's
@@ -119,19 +119,19 @@ static void system_pressure(uint64_t frame) {
     static uint64_t trims, trimmed_mib, spent_ns, spent_max_ns, trim_end_ns, empty_until_ns, empty_skips;
     static int64_t empty_ms = -1;
     if (min_mib < 0) {
-        const char *e = cfg_get("PW_SYS_FREE_MIN_MIB");
+        const char *e = cfg_get("MKWMP_SYS_FREE_MIN_MIB");
 #ifdef __PROSPERO__
         min_mib = e && *e ? atoll(e) : 1024;
 #else
         min_mib = e && *e ? atoll(e) : 0;
 #endif
         if (min_mib < 0) min_mib = 0;
-        const char *em = cfg_get("PW_TRIM_EMPTY_MS");
+        const char *em = cfg_get("MKWMP_TRIM_EMPTY_MS");
         empty_ms = em && *em ? atoll(em) : 3000;
         if (empty_ms < 0) empty_ms = 0;
         sync_mode = rt_knob("PRESSURE_SYNC", "0");
-        if (min_mib) rt_log("mem: textures trimmed below %lld MiB of free system memory (PW_SYS_FREE_MIN_MIB); "
-                            "memory read %s (PW_PRESSURE_SYNC); empty-trim backoff %lld ms (PW_TRIM_EMPTY_MS)",
+        if (min_mib) rt_log("mem: textures trimmed below %lld MiB of free system memory (MKWMP_SYS_FREE_MIN_MIB); "
+                            "memory read %s (MKWMP_PRESSURE_SYNC); empty-trim backoff %lld ms (MKWMP_TRIM_EMPTY_MS)",
                             (long long)min_mib,
                             sync_mode == 2 ? "on the present path in the B blocks" : sync_mode ? "on the present path"
                                                                                                  : "by the mem watch only",
@@ -154,12 +154,12 @@ static void system_pressure(uint64_t frame) {
     float pool_mib = (float)vk_tex_pool_free_bytes() / 1048576.f;
     if (free_mib >= 384.f) free_mib += pool_mib;
     else pool_mib = 0;
-    // (Port World) p201/p203: separate heap1 anti-spill guard. Never inflate trim size above trim_cap_mib when real
+    // (MKWMP) p201/p203: separate heap1 anti-spill guard. Never inflate trim size above trim_cap_mib when real
     // system RAM (real_free) is healthy (>= 384 MiB). Subtract pool_mib from heap1 blockBytes so free holes inside
     // P22 blocks do not trigger redundant trimming.
     static int64_t h1_lim_mib = -1;
     if (h1_lim_mib < 0) {
-        const char *h1 = cfg_get("PW_GPU_MEM_LIMIT_HEAP1");
+        const char *h1 = cfg_get("MKWMP_GPU_MEM_LIMIT_HEAP1");
         h1_lim_mib = h1 && *h1 ? atoll(h1) : 0;
         if (h1_lim_mib < 0) h1_lim_mib = 0;
     }
@@ -188,7 +188,7 @@ static void system_pressure(uint64_t frame) {
     } else if (sys_low && !h1_low && __atomic_load_n(&g_read_ns, __ATOMIC_ACQUIRE) <= trim_end_ns) {
         return;   // the mem watch has not read since the last trim ended
     }
-    // (Port World) p210: only lower vk_trim_free_mib to h1_hr when heap1 is truly about to spill (< 128 MiB);
+    // (MKWMP) p210: only lower vk_trim_free_mib to h1_hr when heap1 is truly about to spill (< 128 MiB);
     // otherwise keep real_free so mild heap1 trims only evict old textures (>= 2400 subs / ~10 s) and never
     // collapse into 64-submission F4 thrashing while gigabytes of system RAM are free.
     float eff_free = (h1_low && h1_hr < 128.f && (real_free < 0.f || h1_hr < real_free)) ? h1_hr : real_free;
@@ -199,21 +199,21 @@ static void system_pressure(uint64_t frame) {
     float short_mib = sys_low ? (float)min_mib - free_mib : (256.f - h1_hr);
     if (short_mib < 0.f) short_mib = 0.f;
     uint64_t want = (uint64_t)(short_mib * 1.5f + 64.f) << 20;
-    // (Port World) P23 (PW_TRIM_CAP_MIB, default 0 = uncapped): cap each memory-pressure trim to at most this many
+    // (MKWMP) P23 (MKWMP_TRIM_CAP_MIB, default 0 = uncapped): cap each memory-pressure trim to at most this many
     // MiB while real system free memory stays at or above 384 MiB (below 384 MiB, allow up to 256 MiB per check).
     static int64_t trim_cap_mib = -1;
     if (trim_cap_mib < 0) {
-        const char *ec = cfg_get("PW_TRIM_CAP_MIB");
+        const char *ec = cfg_get("MKWMP_TRIM_CAP_MIB");
         trim_cap_mib = ec && *ec ? atoll(ec) : 0;
         if (trim_cap_mib > 0)
-            rt_log("mem: memory-pressure trims capped to %lld MiB per check above 384 MiB free (PW_TRIM_CAP_MIB)",
+            rt_log("mem: memory-pressure trims capped to %lld MiB per check above 384 MiB free (MKWMP_TRIM_CAP_MIB)",
                    (long long)trim_cap_mib);
     }
     if (trim_cap_mib > 0 && real_free >= 384.f && want > (uint64_t)trim_cap_mib << 20)
         want = (uint64_t)trim_cap_mib << 20;
     else if (want > (256ull << 20))
-        want = 256ull << 20;   // (Port World) p197/p201: smooth recovery below 384 MiB free without 1 GiB nukes
-    vk_trim_free_mib = eff_free;   // PW_TRIM_GUARD / p201/p203: tier idle floor by min(real_free, h1_hr when < 384)
+        want = 256ull << 20;   // (MKWMP) p197/p201: smooth recovery below 384 MiB free without 1 GiB nukes
+    vk_trim_free_mib = eff_free;   // MKWMP_TRIM_GUARD / p201/p203: tier idle floor by min(real_free, h1_hr when < 384)
     int went = vk_texture_trim(want);
     vk_trim_free_mib = -1;
     vk_mem_collect_async();
@@ -246,14 +246,14 @@ static void system_pressure(uint64_t frame) {
                spent_ns / 1e6, spent_max_ns / 1e6, pool_mib);
 }
 
-// (Port World, memory roadmap, phase 0a) PW_LEDGER=<frames> (default 600; 0 off): one line with what holds GPU
-// memory, whatever PW_TRACE and PW_VRAM_LOG say; work/tools/ledger.py reads it with the PS5 layer's reclaim line.
+// (MKWMP, memory roadmap, phase 0a) MKWMP_LEDGER=<frames> (default 600; 0 off): one line with what holds GPU
+// memory, whatever MKWMP_TRACE and MKWMP_VRAM_LOG say; work/tools/ledger.py reads it with the PS5 layer's reclaim line.
 // driver: what the heaps hold beyond VMA's blocks (the driver's own buffers).
 void ps5_radv_mem_stats(uint64_t n[6], uint64_t bytes[6], uint64_t peak[6], uint64_t *fail) __attribute__((weak));
 static void ledger_log(uint64_t frame) {
     static int every = -1;
     if (every < 0) {
-        const char *e = cfg_get("PW_LEDGER");
+        const char *e = cfg_get("MKWMP_LEDGER");
         every = e && *e ? atoi(e) : 600;
     }
     if (!every || frame % (uint64_t)every) return;
@@ -264,7 +264,7 @@ static void ledger_log(uint64_t frame) {
     uint64_t blocks = 0, allocs = 0, usage = 0;
     for (uint32_t h = 0; h < c->mem_props.memoryHeapCount && h < VK_MAX_MEMORY_HEAPS; h++)
         blocks += vb[h].statistics.blockBytes, allocs += vb[h].statistics.allocationBytes, usage += vb[h].usage;
-    vk_texture_reap_overlapped();   // (phase 1) PW_TARGET_REAP
+    vk_texture_reap_overlapped();   // (phase 1) MKWMP_TARGET_REAP
     VkTexCensus t;
     vk_texture_census(&t);
     const double M = 1048576.0;
@@ -324,7 +324,7 @@ void vk_mem_census(uint64_t frame) {
         extern void gfx_shader_spirv_trim(void) __attribute__((weak));
         if (gfx_shader_spirv_trim) gfx_shader_spirv_trim();
     }
-    mem_early_log(frame);   // PW_EARLY_READ
+    mem_early_log(frame);   // MKWMP_EARLY_READ
     uint64_t every = vram_every();
     if (((rt_trace & RT_TRACE_PERF) && frame % 150 == 0) || (every && frame % every == 0)) vram_log(frame);
     if (vk_dirty_census && !vk_mirror_on) dirty_frame(frame);
@@ -379,7 +379,7 @@ void vk_mem_census(uint64_t frame) {
 
 static int g_discrete;   // vk_mem_class_log: the device class is discrete
 
-// PW_VRAM_USED (default: vma on a discrete GPU, driver otherwise; "ab"): what counts as VRAM in use against the
+// MKWMP_VRAM_USED (default: vma on a discrete GPU, driver otherwise; "ab"): what counts as VRAM in use against the
 // driver's budget. The driver's heap usage on NVIDIA's Windows driver includes the host memory the runtime imports
 // (VK_EXT_external_memory_host): in a race on a GTX 1050 Ti it said 7 657 MiB of device-local memory in use for a
 // 3 437 MiB budget, while Windows counted 3 517 MiB of dedicated memory and VMA held 3 335 (wrace4, wcnt3,
@@ -388,9 +388,9 @@ static int g_discrete;   // vk_mem_class_log: the device class is discrete
 static int vram_used_vma(void) {
     static int mode = -1;
     if (mode < 0) {
-        const char *e = cfg_get("PW_VRAM_USED");
+        const char *e = cfg_get("MKWMP_VRAM_USED");
         mode = e && !strcmp(e, "driver") ? 0 : e && !strcmp(e, "vma") ? 1 : e && !strcmp(e, "ab") ? 2 : g_discrete;
-        rt_log("mem: VRAM in use counted from %s (PW_VRAM_USED)",
+        rt_log("mem: VRAM in use counted from %s (MKWMP_VRAM_USED)",
                mode == 2 ? "VMA in the B blocks, the driver in the A blocks" : mode ? "VMA's device-local blocks" : "the driver's heap usage");
     }
     return RT_KNOB_ON(mode);
@@ -431,7 +431,7 @@ int vk_mem_vram(uint64_t *used, uint64_t *budget, int *exact) {
     return *budget != 0;
 }
 
-// With PW_TRACE=perf every 600 frames: what holds device-local memory, to see what grows over a long session.
+// With MKWMP_TRACE=perf every 600 frames: what holds device-local memory, to see what grows over a long session.
 // VMA's blocks and allocations on the device-local heaps, texture entries with their own memory, the VRAM mirrors and
 // the objects waiting for their last submission to retire.
 void vram_log_now(void) { vram_log(0); }
@@ -495,55 +495,55 @@ void vram_log(uint64_t frame) {
 #endif
 }
 
-// PW_MEMORY and the knobs of every part of the memory layer, once the device class is known.
+// MKWMP_MEMORY and the knobs of every part of the memory layer, once the device class is known.
 static void mirror_mode(int discrete) {
-    const char *e = cfg_value("PW_MEMORY");
+    const char *e = cfg_value("MKWMP_MEMORY");
     int mode = discrete ? 1 : 0;   // 0 import, 1 mirror, 2 verify
     const char *why = discrete ? "auto, discrete gpu" : "auto, uma";
     if (strcmp(e, "auto")) {
-        if (!strcmp(e, "import")) mode = 0, why = "PW_MEMORY=import";
-        else if (!strcmp(e, "mirror")) mode = 1, why = "PW_MEMORY=mirror";
-        else if (!strcmp(e, "verify")) mode = 2, why = "PW_MEMORY=verify";
-        else rt_log("mem: PW_MEMORY=%s is not import, mirror, verify or auto: auto", e);
+        if (!strcmp(e, "import")) mode = 0, why = "MKWMP_MEMORY=import";
+        else if (!strcmp(e, "mirror")) mode = 1, why = "MKWMP_MEMORY=mirror";
+        else if (!strcmp(e, "verify")) mode = 2, why = "MKWMP_MEMORY=verify";
+        else rt_log("mem: MKWMP_MEMORY=%s is not import, mirror, verify or auto: auto", e);
     }
     vk_mirror_on = mode > 0;
     mirror_verify = mode == 2;
-    const char *g = cfg_get("PW_MIRROR_GAP");
+    const char *g = cfg_get("MKWMP_MIRROR_GAP");
     mirror_gap = g && *g ? atoi(g) : 2;
     if (mirror_gap < 0) mirror_gap = 0;
     mirror_cpu_gen = rt_knob("MIRROR_CPU_GEN", "1");
     shadow_cpu_gen = rt_knob("SHADOW_CPU_GEN", "1");
     // Submissions a region stays unwritten before it is frozen. 60 rather than 300: in a fight 100 of the 257 MiB
     // queried a frame lay in regions idle for 30-299 submissions, and a thaw by a write costs about 60 us.
-    // p290: on PS5 with soft write-watch (PW_PS5_WRITE_WATCH=1), plat_mem_written is a user-space byte scan (~0.04 ms/f,
+    // p290: on PS5 with soft write-watch (MKWMP_PS5_WRITE_WATCH=1), plat_mem_written is a user-space byte scan (~0.04 ms/f,
     // zero syscalls), whereas mem_freeze calls plat_mem_protect(PLAT_PROT_READ), waking every parked/packed/swapped/zero
     // unit in the 2 MiB region and setting PS_READ so ps5_reclaim can never park or compact cold texture pools.
-    const char *fi = cfg_get("PW_FREEZE_IDLE");
+    const char *fi = cfg_get("MKWMP_FREEZE_IDLE");
 #ifdef __PROSPERO__
-    const char *pww = cfg_get("PW_PS5_WRITE_WATCH");
+    const char *pww = cfg_get("MKWMP_PS5_WRITE_WATCH");
     int soft_ww = !pww || !*pww || atoi(pww) != 0;
     freeze_idle = fi && *fi ? atoi(fi) : (soft_ww ? 0 : 60);
     if (freeze_idle < 0) freeze_idle = 0;
-    rt_log("mem: freeze_idle %d%s (PW_FREEZE_IDLE)", freeze_idle,
+    rt_log("mem: freeze_idle %d%s (MKWMP_FREEZE_IDLE)", freeze_idle,
            (!fi || !*fi) && soft_ww ? " (PS5 soft write-watch: guest pages stay PS_RW for reclaim)" : "");
 #else
     freeze_idle = fi && *fi ? atoi(fi) : 60;
     if (freeze_idle < 0) freeze_idle = 0;
 #endif
-    const char *sh = cfg_get("PW_SHADOW");
+    const char *sh = cfg_get("MKWMP_SHADOW");
 #ifdef _WIN32
     shadow_on = sh && *sh && strcmp(sh, "0");
 #else
     shadow_on = !sh || !*sh || strcmp(sh, "0");
 #endif
     if (shadow_on) rt_log("mem: shadow storage: CPU-visible pools are host-visible copies of guest memory, not imports%s",
-                          sh && *sh ? " (PW_SHADOW)" : "");
-    const char *dc = cfg_get("PW_DIRTY_CENSUS");
+                          sh && *sh ? " (MKWMP_SHADOW)" : "");
+    const char *dc = cfg_get("MKWMP_DIRTY_CENSUS");
     vk_dirty_census = (rt_trace & RT_TRACE_PERF) && dc && *dc && strcmp(dc, "0");
-    const char *rt = cfg_get("PW_READ_TRAPS");
+    const char *rt = cfg_get("MKWMP_READ_TRAPS");
     read_traps = !rt || !*rt || strcmp(rt, "0");
     wb_defer = rt_knob("SHADOW_WB_DEFER", "1");
-    if (shadow_on) rt_log("mem: fence write-backs %s shadow_lock (PW_SHADOW_WB_DEFER)",
+    if (shadow_on) rt_log("mem: fence write-backs %s shadow_lock (MKWMP_SHADOW_WB_DEFER)",
                           wb_defer == 2 ? "queued while another thread holds it in the B blocks; else wait for" :
                           wb_defer ? "queued while another thread holds" : "wait for");
     rt_log("mem: mode %s (%s): %s", mode == 2 ? "verify" : mode ? "mirror" : "import", why,

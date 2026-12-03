@@ -1,10 +1,10 @@
 # runtime/ui/kit
 
-(Port World) Taken whole from anarqz/mkw-recomp, branch `native-ui` at `1e8bfb49` (MIT), so the console gets the same
-UI as that fork's native launcher and in-game overlay. One change, marked `(Port World)`: `kit_fonts_data.cpp` falls
+(MKWMP) Taken whole from anarqz/mkw-recomp, branch `native-ui` at `1e8bfb49` (MIT), so the console gets the same
+UI as that fork's native launcher and in-game overlay. One change, marked `(MKWMP)`: `kit_fonts_data.cpp` falls
 back to `nunito_*_ttf.inc`, which `tools/build/build.py` writes for the PS5 (its clang 18 has no `#embed`), as
 `ui/menu/menu_look.cpp` does for Roboto. Nothing draws with the kit yet here: the overlay comes next. Its tests came with
-it (`tests/ui/kit/`, the harness and the `kit_*` goldens): PortWorld's kit, with PortWorld's ImGui, draws every
+it (`tests/ui/kit/`, the harness and the `kit_*` goldens): MKWMP's kit, with MKWMP's ImGui, draws every
 gallery page as the fork's goldens have it.
 
 The native UI's widget kit: the MKWMP launcher's look (tokens, Nunito, line icons, focus ring, rows, tiles, dock,

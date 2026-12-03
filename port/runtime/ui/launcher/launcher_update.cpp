@@ -70,7 +70,7 @@ static bool installable(const char *exe_dir, char *dest, size_t cap) {
     snprintf(dest, cap, "%s", app);
     char *cut = strrchr(dest, '/');
     if (!cut) return false;
-    snprintf(cut, cap - (size_t)(cut - dest), "/.portworld-update");
+    snprintf(cut, cap - (size_t)(cut - dest), "/.mkwmp-update");
     return true;
 #endif
 }
@@ -224,7 +224,7 @@ static bool spawn(const char *const *args, bool preparing) {
 void update_check_start(const char *exe_dir) {
     if (!g_lock) g_lock = SDL_CreateMutex();
     char python[1200], script[1200];
-    if (g_proc || !cfg_bool("PW_UPDATE_CHECK") || !installable(exe_dir, g_dest, sizeof g_dest) ||
+    if (g_proc || !cfg_bool("MKWMP_UPDATE_CHECK") || !installable(exe_dir, g_dest, sizeof g_dest) ||
         !find_tools(exe_dir, python, script, sizeof python))
         return;
     snprintf(g_game, sizeof g_game, "%s", cfg_game_dir() ? cfg_game_dir() : "");

@@ -9,16 +9,16 @@ hands it to the back end again in seconds.
 | `cap.h` | Record format and the functions of the three parts |
 | `cap_io.c` | The zstd-compressed stream (multithreaded write, record-by-record read) |
 | `cap_mem.c` | Game memory: snapshot of the populated pages and, before each record, the ones that changed (hash per page on several threads) |
-| `cap_record.c` | `PW_CAPTURE=1`: wraps the back end from boot; the capture starts at `PW_CAPTURE_AT` or with `ctl capture DIR [N]` |
-| `cap_replay.c` | `--replay DIR [--out DIR] [--tag NAME]`: serial replay or with `PW_REPLAY_PAR`, a PNG of each present; with `PW_TRACE=perf`, the GPU busy time of each frame |
+| `cap_record.c` | `MKWMP_CAPTURE=1`: wraps the back end from boot; the capture starts at `MKWMP_CAPTURE_AT` or with `ctl capture DIR [N]` |
+| `cap_replay.c` | `--replay DIR [--out DIR] [--tag NAME]`: serial replay or with `MKWMP_REPLAY_PAR`, a PNG of each present; with `MKWMP_TRACE=perf`, the GPU busy time of each frame |
 
-Variables: `PW_CAPTURE=1` (wrap; without it nothing changes), `PW_CAPTURE_AT=<present>`, `PW_CAPTURE_DIR`
-(`build/cap/capture`), `PW_CAPTURE_FRAMES` (2), `PW_CAPTURE_EXIT=0` (keep playing after capturing).
+Variables: `MKWMP_CAPTURE=1` (wrap; without it nothing changes), `MKWMP_CAPTURE_AT=<present>`, `MKWMP_CAPTURE_DIR`
+(`build/cap/capture`), `MKWMP_CAPTURE_FRAMES` (2), `MKWMP_CAPTURE_EXIT=0` (keep playing after capturing).
 The populated pages come from `PAGEMAP_SCAN` on Linux and the committed runs (`VirtualQuery`) on Windows, where guest
 memory is committed when first touched (`plat_mem_populated`). What only the GPU holds goes
 too: texture images written by the GPU (`vk_texture_gpu_content`) and chunks of physical pools (`vk/vk_mem_cap.c`).
 An ASTC texture whose image holds decoded texels (RGBA8, BC7 or BC1) goes as that image's own bytes
 (`vk_texture_decoded`), since no ASTC blocks can be read back from it; a replay whose image has another format (another
-`PW_ASTC_*` setting or GPU) leaves it out and says so.
+`MKWMP_ASTC_*` setting or GPU) leaves it out and says so.
 `--replay` applies the game's depth mode and shows no window. Frame diagnostics count the replay's own presents:
-`PW_DUMP=3` is a 3-frame capture's last frame, whatever present number its PNG carries.
+`MKWMP_DUMP=3` is a 3-frame capture's last frame, whatever present number its PNG carries.

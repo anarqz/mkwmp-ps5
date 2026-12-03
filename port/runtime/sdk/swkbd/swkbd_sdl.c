@@ -1,10 +1,10 @@
 // The software keyboard's front end for SDL windows (swkbd.h): the overlay's text entry (ui/menu/text_entry.h), which
 // a controller, the mouse or the keyboard works. A request for a number or a code (numeric mode, or only download-code
 // characters in at most 12 units) opens a number pad: the UI kit's in the native overlay (ui/overlay), the menu's own
-// keypad with PW_UI=classic. Any other request opens the kit's keyboard in the native overlay, starting from the
+// keypad with MKWMP_UI=classic. Any other request opens the kit's keyboard in the native overlay, starting from the
 // game's initial text, else the default name from the catalog. With the classic UI, which has no keyboard, and for a
-// request no overlay picks up (no window: probes), the starting text is taken at once, as PW_SWKBD_ANSWER=<initial>
-// does. PW_SWKBD_TEST=cancel stands for Cancel pressed.
+// request no overlay picks up (no window: probes), the starting text is taken at once, as MKWMP_SWKBD_ANSWER=<initial>
+// does. MKWMP_SWKBD_TEST=cancel stands for Cancel pressed.
 #include <string.h>
 
 #include "cfg.h"
@@ -19,7 +19,7 @@ static int wants_keypad(const SwkbdRequest *req) {
 }
 
 int text_entry_run(const SwkbdRequest *req, uint16_t *out, size_t cap, size_t *n) {
-    const char *test = cfg_get("PW_SWKBD_TEST");
+    const char *test = cfg_get("MKWMP_SWKBD_TEST");
     if (test && !strcmp(test, "cancel")) { *n = 0; return 0; }
     int keypad = wants_keypad(req);
     if (keypad || text_entry_has_keyboard()) {

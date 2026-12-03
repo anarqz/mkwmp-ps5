@@ -7,20 +7,20 @@ Written 2026-12-02 from a read of upstream (adriadam10/mkw-recomp, `v0.1.13..v0.
 e24822e6, d38118c3, da785cd, the audio rate match 271501c7 / fff0e7db / 01511e6c); the closest match is upstream
 `main` of about 17 Nov, before 0.1.14. Each "absent" below was checked by grepping `port/runtime`.
 
-**Not in this range:** any change to timed waits, clocks or ticks, and `frame_jit.c` (`PW_LOW_LATENCY`) is unchanged.
+**Not in this range:** any change to timed waits, clocks or ticks, and `frame_jit.c` (`MKWMP_LOW_LATENCY`) is unchanged.
 Upstream does not explain the online stalls (0.5–1.5 s): that cause is on the PS5 side (followed separately).
 No `recomp/` translator change either: nothing below needs the game's C generated again.
 
 ## The plan, in order
 
-Each step: one change, built, an A/B on the console where it can be switched (`PW_AB`), the log compared, then
+Each step: one change, built, an A/B on the console where it can be switched (`MKWMP_AB`), the log compared, then
 committed. Measured on the console: 1% low ~29 fps, 33–100 ms hitches, ASTC decoded on the GPU at every launch.
 
 ### 0. No code: settings to try first
 
 | What | How | Why |
 |---|---|---|
-| Queue order only when needed | `PW_QUEUE_WAITS=ab` with `PW_AB`, 1-player race | +1.84 ms/frame on a 4-core Deck in single-player races (a7673814 measured it) |
+| Queue order only when needed | `MKWMP_QUEUE_WAITS=ab` with `MKWMP_AB`, 1-player race | +1.84 ms/frame on a 4-core Deck in single-player races (a7673814 measured it) |
 | The fast clock is on | the log's `ps5: clock` line; `ps5_tsc = 1` | the code default is 0: ~20 µs per `clock_gettime` without it (`ps5_sync.c`) |
 | Split-screen hold | `queue_hold_ms = 50` | f8fb6b4c: 3 ms let held submissions go out of order |
 
@@ -38,7 +38,7 @@ committed. Measured on the console: 1% low ~29 fps, 33–100 ms hitches, ASTC de
 | Commits | What | Benefit | Effort | Notes |
 |---|---|---|---|---|
 | 8d0df871 → 8ca3cf09 → 86a6e6e8 (+ `probes/fps_probe.c`) | `fps = auto` fixed: steps up only when game time is really lost, a grace on trials, a faster interval tried under 30 | 1% lows, high | M | the PS5 pins `fps = 60` because auto jumped 60/30/15; feed it the 60 Hz ticks `game.c` has (no LOGIC_HZ) |
-| a2b01e00, fdca7413, 5754657b | uniform snapshot on the texture workers and in two batches, the first after 16 draws | GPU starts ~1.7 ms sooner per big submission | M | `PW_UBO_SNAPSHOT` + `memory = import` copy every range here |
+| a2b01e00, fdca7413, 5754657b | uniform snapshot on the texture workers and in two batches, the first after 16 draws | GPU starts ~1.7 ms sooner per big submission | M | `MKWMP_UBO_SNAPSHOT` + `memory = import` copy every range here |
 | ea206233 → e5625908 → 6c9d3e38 | texture write-back and upload flush wait for the GPU without `tex_lock` / `cmd_lock` | chunk threads slept 228 ms/s on `tex_lock` | M | 6c9d3e38 meets the port's own edits in `vk_mem_upload.c` |
 | 57151073 | recording copies without control memory are released (a leak) | memory | M | count them first (`n_noctl`): upstream saw it at 1440 lines, none at 1080 |
 
@@ -76,7 +76,7 @@ committed. Measured on the console: 1% low ~29 fps, 33–100 ms hitches, ASTC de
   thread runs at a lowered priority); 3402b462 (#1042: only if the PS5 counts cores as Linux does).
 - Plugin API 7 (`game_clock`, `MKW_HACK_CODE_MODS`): draft PR adriadam10/mkw-recomp#1050, not merged; port it when its
   final diff comes. `rt_game_code_mods()` goes in `core/base/host.h`, never `core/boot/gamelib.h`: build.py hashes
-  gamelib.h into the game id, and a line there rebuilds every game code library. It also forces `PW_FPS=auto` while
+  gamelib.h into the game id, and a line there rebuilds every game code library. It also forces `MKWMP_FPS=auto` while
   hacks_lock is held (game.c `fps_setting()`, the menu's row greyed with `UI_MENU_FPS_LOCKED`): that needs the fps=auto
   port above in place first.
 
@@ -104,12 +104,12 @@ is build-ready only (no 1.9.0 dump on the development PC), and nothing below has
 
 | Commits | What | Files here (`port/`) | Notes |
 |---|---|---|---|
-| 080a9b9a (#1073) | Mario Kart World 1.9.0 | `recomp/versions.py` (1.9.0 row: build id `f5d2aabbe31e639e`, 206 332 RomFS files, `patches-mkw-190.txt`), `recomp/patches-mkw-190.txt`, `runtime/core/boot/version.c` (the 1.9.0 row, `number = 190`), `version.h`, `runtime/sdk/fs/fs_space.c` (`nn::fs::GetSaveDataSize`, `GetFreeSpaceSize`), `tools/prepare/finddumps.py` (a `.nup`'s version from its `exefs/main` build id), `prepare.py`, `tools/build/build.py` (messages), `runtime/plugin/mkw_plugin.h` (comment), tests `tests/launcher/test_finddumps.py`, `test_setup.py`, READMEs | The patch table is upstream's with this tree's format (original words as `sha256:` prefixes, `PW_*` switches) and this tree's sets: no `display`, `logichz` or `motionbatch` set and no `host_pane_matrix` sites, as in `patches-mkw-180.txt`. The 1.9.0 row has no `display_*` / `pane_matrix_fn` fields (not in this tree's `RtVersion`). The seed set's new inline `sead::Random` (main+0x81ad40) is in. `fs_space.c` registers itself (`HOST_OVERRIDE`, linked into the title like every runtime file); 1.0.0 and 1.8.0 never import those functions, so nothing changes for them |
-| (here, with 080a9b9a) | PS5 heap walks on 1.8.0 only | `runtime/platform/ps5_mem.c` | `PW_PS5_HEAP_CENSUS` and `PW_PS5_HEAPFREE` read 1.8.0's main addresses (heap roots main+0x37be5f0, ExpHeap vtable); they now run only when `rt_version()->number == 180`. The texture-pool walks were already 1.8.0-only (`nvn_api_core.c` `agl_tex_pool_note`) |
+| 080a9b9a (#1073) | Mario Kart World 1.9.0 | `recomp/versions.py` (1.9.0 row: build id `f5d2aabbe31e639e`, 206 332 RomFS files, `patches-mkw-190.txt`), `recomp/patches-mkw-190.txt`, `runtime/core/boot/version.c` (the 1.9.0 row, `number = 190`), `version.h`, `runtime/sdk/fs/fs_space.c` (`nn::fs::GetSaveDataSize`, `GetFreeSpaceSize`), `tools/prepare/finddumps.py` (a `.nup`'s version from its `exefs/main` build id), `prepare.py`, `tools/build/build.py` (messages), `runtime/plugin/mkw_plugin.h` (comment), tests `tests/launcher/test_finddumps.py`, `test_setup.py`, READMEs | The patch table is upstream's with this tree's format (original words as `sha256:` prefixes, `MKWMP_*` switches) and this tree's sets: no `display`, `logichz` or `motionbatch` set and no `host_pane_matrix` sites, as in `patches-mkw-180.txt`. The 1.9.0 row has no `display_*` / `pane_matrix_fn` fields (not in this tree's `RtVersion`). The seed set's new inline `sead::Random` (main+0x81ad40) is in. `fs_space.c` registers itself (`HOST_OVERRIDE`, linked into the title like every runtime file); 1.0.0 and 1.8.0 never import those functions, so nothing changes for them |
+| (here, with 080a9b9a) | PS5 heap walks on 1.8.0 only | `runtime/platform/ps5_mem.c` | `MKWMP_PS5_HEAP_CENSUS` and `MKWMP_PS5_HEAPFREE` read 1.8.0's main addresses (heap roots main+0x37be5f0, ExpHeap vtable); they now run only when `rt_version()->number == 180`. The texture-pool walks were already 1.8.0-only (`nvn_api_core.c` `agl_tex_pool_note`) |
 | 8442c4d9 (#986) | Three more append lists reset by their first invocation alone (trees, bushes and grass that appear and vanish) | `sm86/translate/glsl/first_store.py`, `tests/translator/test_first_store.py` | Changes SPIR-V: the build's translate step reruns |
 | 8b764d74 (#1065) | The first-invocation split for indirect dispatches too (scenery list resets) | `sm86/translate/glsl/core.py`, `first_store.py`, `runtime/gfx/nvn/host/gfx.h`, `gfx_shader.c`, `gfx_shader_internal.h`, `gfx_shader_refl.c`, `runtime/gfx/vk/exec/vk_exec_ops.c` (`dispatch_first_store`), `vk_pipe_pairs.c` | Older translated sets keep the direct-only split (`first_store_indirect` in the reflection) |
 | 3ae8d80e (#1064) | Mesh compute fallback: scratch, vertex records and the indirect draw sized from the mesh program's declarations, per-primitive attributes kept | `sm86/translate/glsl/core.py`, `head.py`, `runtime/gfx/nvn/host/*`, `runtime/gfx/vk/exec/vk_exec_ops.c`, `vk_exec_draw.c`, `vk_pipeline.c`, `runtime/shaders/mesh/mesh_compact.comp`, `runtime/gfx/vk/spv/mesh_compact_spv.h`, `tools/shaders/extract.py`, `translate.py`, `tests/translator/test_mesh_output.py` | The PS5 draws task/mesh as compute (`vk_mesh_cs.c`). The per-primitive header (`.gsph`) comes from `extract.py`; a set extracted before (the build keeps `build/shaders`) falls back to reading it from the `.code` file, and to the old layout when it is not there |
-| 4764d50c (#590) | `PW_AB` splits a race without `PW_SEQ_UNTIL` | `runtime/core/boot/game.c` (`frame_ab_clock_us`), `runtime/core/base/host.h`, `runtime/core/diag/perf.c` | The console's A/B runs set no `PW_SEQ_UNTIL`: before this every frame was A. No `frames.c` / speed line here, so only `rt_ab` follows the new clock |
+| 4764d50c (#590) | `MKWMP_AB` splits a race without `MKWMP_SEQ_UNTIL` | `runtime/core/boot/game.c` (`frame_ab_clock_us`), `runtime/core/base/host.h`, `runtime/core/diag/perf.c` | The console's A/B runs set no `MKWMP_SEQ_UNTIL`: before this every frame was A. No `frames.c` / speed line here, so only `rt_ab` follows the new clock |
 
 ### Left out
 
@@ -139,7 +139,7 @@ is build-ready only (no 1.9.0 dump on the development PC), and nothing below has
 - 4a38936c + c6d34431 (`tools/analysis/bin/port_check.py`): checks a port of the patch table and `version.c` to a new
   version off the game (and lists the SDK imports the runtime does not replace, the check that found `fs_space.c`).
   Worth taking when a 1.9.0 dump is on the PC, with this tree's `sha256:` word format.
-- 5ac5e1ce (probes of GPU access to frozen imported pages): only if `PW_FREEZE_IDLE` is used on the console.
+- 5ac5e1ce (probes of GPU access to frozen imported pages): only if `MKWMP_FREEZE_IDLE` is used on the console.
 
 ### 1.9.0 on the PS5: what the build needs
 

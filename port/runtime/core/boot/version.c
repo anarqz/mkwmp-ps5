@@ -109,7 +109,7 @@ static const RtVersion versions[] = {
         .inits = {{"main", 2960}, {"subsdk0", 0}, {"subsdk1", 4}, {"sdk", 88}},
     },
     {
-        // 1.9.0 (02/12/2026; Kart World: from mkw-recomp 080a9b9a, without its display_* and pane_matrix_fn fields,
+        // 1.9.0 (02/12/2026; MKWMP: from mkw-recomp 080a9b9a, without its display_* and pane_matrix_fn fields,
         // which this tree has not): only main differs from 1.8.0 (sdk, subsdk0 and subsdk1 are byte-identical, so the
         // sdk rows are 1.8.0's). Each main address is the 1.8.0 one's twin, matched by the code around it (the functions
         // moved, their code is the same; recomp/patches-mkw-190.txt says how) and checked by the same features as

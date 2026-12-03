@@ -1,6 +1,6 @@
 # runtime/ui/pages
 
-(Port World) From anarqz/mkw-recomp's `native-ui` at `1e8bfb49`: the native UI's Settings page, which the in-game overlay ([ui/overlay](../overlay/README.md)) shows with PortWorld's own settings, replayed from the menu's (`ui/menu/settings_tabs.cpp`'s recorder), and what it shares with the other pages. The start screen's other pages are not brought over.
+(MKWMP) From anarqz/mkw-recomp's `native-ui` at `1e8bfb49`: the native UI's Settings page, which the in-game overlay ([ui/overlay](../overlay/README.md)) shows with MKWMP's own settings, replayed from the menu's (`ui/menu/settings_tabs.cpp`'s recorder), and what it shares with the other pages. The start screen's other pages are not brought over.
 
 | File | What it is |
 |---|---|

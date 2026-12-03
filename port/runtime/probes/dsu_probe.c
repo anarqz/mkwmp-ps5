@@ -3,8 +3,8 @@
 // slot 0 a controller lying flat and turning right at 90 deg/s, 250 samples a second, and checks that the client hands
 // the sample over in the Switch frame (acceleration z = -1 G, rate z = -pi/2 rad/s), that the fusion then reads a
 // quarter turn a second, that a packet with a bad CRC is ignored, that the samples come back when the server quits and
-// starts again, and that PW_DSU=0 stops it. With PW_DSU_SERVER set it asks that server instead (a real one:
-// DS4Windows, BetterJoy...) and prints what slot PW_DSU_SLOT sends for 5 s.
+// starts again, and that MKWMP_DSU=0 stops it. With MKWMP_DSU_SERVER set it asks that server instead (a real one:
+// DS4Windows, BetterJoy...) and prints what slot MKWMP_DSU_SLOT sends for 5 s.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -46,10 +46,10 @@ static int failures;
 
 static int close_to(double a, double b) { return fabs(a - b) < 1e-3; }
 
-// A real server: what slot PW_DSU_SLOT sends, every half second for 5 s.
+// A real server: what slot MKWMP_DSU_SLOT sends, every half second for 5 s.
 static int real_server(void) {
-    int slot = cfg_int("PW_DSU_SLOT"), got = 0;
-    printf("     dsu: asking %s, slot %d\n", cfg_value("PW_DSU_SERVER"), slot);
+    int slot = cfg_int("MKWMP_DSU_SLOT"), got = 0;
+    printf("     dsu: asking %s, slot %d\n", cfg_value("MKWMP_DSU_SERVER"), slot);
     for (int i = 0; i < 10; i++) {
         plat_sleep_ms(500);
         double acc[3], gyro[3];
@@ -111,8 +111,8 @@ int probe_dsu(void) {
     dsu_axes(flat, roll_right, acc, gyro);
     CHECK(close_to(gyro[1], M_PI / 6), "axes: roll right 30 deg/s -> rate y %.3f rad/s", gyro[1]);
 
-    if (cfg_get("PW_DSU_SERVER")) {
-        cfg_set("PW_DSU", "1");
+    if (cfg_get("MKWMP_DSU_SERVER")) {
+        cfg_set("MKWMP_DSU", "1");
         dsu_start();
         return real_server();
     }
@@ -134,9 +134,9 @@ int probe_dsu(void) {
         CHECK(0, "cannot start the fake server");
         return 1;
     }
-    cfg_set("PW_DSU_SERVER", server);
-    cfg_set("PW_DSU_SLOT", "0");
-    cfg_set("PW_DSU", "1");
+    cfg_set("MKWMP_DSU_SERVER", server);
+    cfg_set("MKWMP_DSU_SLOT", "0");
+    cfg_set("MKWMP_DSU", "1");
     dsu_start();
     uint64_t t0 = plat_now_ms();
     int got = 0;
@@ -182,9 +182,9 @@ int probe_dsu(void) {
     while (!(got = dsu_motion(0, acc, gyro)) && plat_now_ms() - t0 < 3000) plat_sleep_ms(10);
     CHECK(got, "server back on the same port: samples again after %llu ms", (unsigned long long)(plat_now_ms() - t0));
 
-    cfg_set("PW_DSU", "0");
+    cfg_set("MKWMP_DSU", "0");
     plat_sleep_ms(600);
-    CHECK(!dsu_motion(0, acc, gyro), "PW_DSU=0 (live): no sample");
+    CHECK(!dsu_motion(0, acc, gyro), "MKWMP_DSU=0 (live): no sample");
     again.stop = 1;
     plat_sleep_ms(50);
     printf("dsu: %s (%d failures)\n", failures ? "FAILED" : "passed", failures);

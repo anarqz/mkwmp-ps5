@@ -16,7 +16,7 @@ void ui_ext_game_start(const char *player_dir);
 const void *ui_ext_api(const char *mod, const char *mod_dir, const char *file, const char *name, uint32_t version);
 // After its mkw_plugin_init returned 0: its mkw_ui_init, when lib exports one.
 void ui_ext_game_init(void *lib, const char *mod, const char *mod_dir, const char *file);
-// (Port World) the same for a built-in plugin: its mkw_ui_init itself (MkwUiInit), NULL when it has none.
+// (MKWMP) the same for a built-in plugin: its mkw_ui_init itself (MkwUiInit), NULL when it has none.
 void ui_ext_game_init_fn(void *init, const char *mod, const char *mod_dir, const char *file);
 // Its mkw_plugin_init declined: what it registered meanwhile goes.
 void ui_ext_drop(const char *mod, const char *file);

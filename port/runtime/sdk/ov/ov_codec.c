@@ -164,7 +164,7 @@ static void wake(void) {
 }
 
 // A decoded picture as NV12 (w * h luma, then interleaved CbCr), made outside the lock: 5.5 MB a 2560x1440 frame, which
-// ReadDecoderOutputImageNv12 on the player's thread would otherwise wait for (PW_HOST_TIME, live34).
+// ReadDecoderOutputImageNv12 on the player's thread would otherwise wait for (MKWMP_HOST_TIME, live34).
 static uint8_t *nv12_of(const vpx_image_t *img) {
     uint32_t w = img->d_w, h = img->d_h, cw = (w + 1) / 2, ch = (h + 1) / 2;
     uint8_t *out = malloc((size_t)w * h + (size_t)cw * 2 * ch);
@@ -233,7 +233,7 @@ static void queue_drop(Dec *d) {   // lock held
 
 // The decoder thread: one packet at a time, libvpx outside the lock (only this thread touches d->vpx while busy).
 static void dec_main(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     Dec *d = arg;
     plat_mutex_lock(&lock);
     for (;;) {
@@ -419,7 +419,7 @@ static void ov_vp9_fini(Cpu *c) {
     memset(o + 8, 0, 8);
     rt_log("codec: VP9 decoder %u finalized", d->id);
     free(d);
-    skip_movie_closed();   // core/hacks/skip.c: PW_SKIP_MOVIES stops pressing
+    skip_movie_closed();   // core/hacks/skip.c: MKWMP_SKIP_MOVIES stops pressing
     ret_x(c, 0);
 }
 

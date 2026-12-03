@@ -1,7 +1,7 @@
-"""Catalogue of the run's settings: every PW_* name the runtime reads, where, and the comment next to it.
+"""Catalogue of the run's settings: every MKWMP_* name the runtime reads, where, and the comment next to it.
 
 Why: about 200 variables, read through cfg_get (runtime/core/base/cfg.h) or rt_knob all over runtime/, and some of the most
-used (PW_FLIGHT_AT, PW_FLIGHT_SPIKE_MS) are in no README. Generated from the code each time, so it cannot go stale.
+used (MKWMP_FLIGHT_AT, MKWMP_FLIGHT_SPIKE_MS) are in no README. Generated from the code each time, so it cannot go stale.
 
 Usage: uv run tools/run/envs.py [REGEX]   e.g. envs.py FLIGHT, envs.py 'SEQ|CTL'
 """
@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = re.compile(r'"(PW_[A-Z0-9_]+)"')
-KNOB = re.compile(r'rt_knob\("([A-Z0-9_]+)"')  # rt_knob prefixes PW_ itself (runtime/core/diag/perf.c)
+NAME = re.compile(r'"(MKWMP_[A-Z0-9_]+)"')
+KNOB = re.compile(r'rt_knob\("([A-Z0-9_]+)"')  # rt_knob prefixes MKWMP_ itself (runtime/core/diag/perf.c)
 
 
 def comment(lines: list[str], i: int) -> str:
@@ -48,7 +48,7 @@ def catalogue() -> dict[str, tuple[str, str]]:
             continue
         lines = path.read_text(errors="replace").splitlines()
         for i, line in enumerate(lines):
-            for name in NAME.findall(line) + [f"PW_{k}" for k in KNOB.findall(line)]:
+            for name in NAME.findall(line) + [f"MKWMP_{k}" for k in KNOB.findall(line)]:
                 where = f"{path.relative_to(ROOT)}:{i + 1}"
                 text = comment(lines, i) or doc_mention(lines, name)
                 if name not in found or (text and not found[name][1]):

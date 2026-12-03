@@ -18,7 +18,7 @@ typedef enum {
     UI_MENU_AFTER_RESTART,    // note on a setting that is read at start
     UI_MENU_SET_BY_ENV,       // note on a setting an environment variable fixes
     UI_MENU_SAVE_FAILED,
-    UI_MENU_VERSION,          // "Port World %s, game %s": the port version and the game update, beside the title
+    UI_MENU_VERSION,          // "MKWMP %s, game %s": the port version and the game update, beside the title
 
     // Screen
     UI_MENU_FULLSCREEN, UI_MENU_FULLSCREEN_DESC,
@@ -265,15 +265,15 @@ typedef enum {
     // the setup's copies found in the usual places (launcher.cpp found_copies): the list's title, the line while it
     // looks, and the kind of a loose copy
     UI_LAUNCH_FOUND, UI_LAUNCH_FOUND_SEARCHING, UI_LAUNCH_FOUND_FOLDER,
-    // (Port World) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
+    // (MKWMP) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
     // native-ui at 1e8bfb49 with their translations
     UI_PAGE_ABOUT, UI_HOME_GET_MODS, UI_SHELL_MOD_FAULT, UI_MODS_FILTER_NONE, UI_OVERLAY_GAME,
     UI_OVERLAY_BACK_TO_GAME, UI_OVERLAY_IN_GAME, UI_OVERLAY_QUIT_BODY, UI_OVERLAY_MODS_NOTE, UI_OVERLAY_CLOSE_GAME,
     UI_OVERLAY_QUIT_APP, UI_SHELL_URL_TITLE, UI_SHELL_URL_COPY,
-    // (Port World) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
+    // (MKWMP) the native UI's texts (ui/shell, ui/overlay, ui/pages, plugin/ui_ext.c), from anarqz/mkw-recomp's
     // native-ui at 1e8bfb49 with their translations
     UI_MENU_HACKS_LOCKED,
-    // (Port World) the boot screen while the game waits for its shaders and pipelines (ui/overlay/overlay_boot.cpp,
+    // (MKWMP) the boot screen while the game waits for its shaders and pipelines (ui/overlay/overlay_boot.cpp,
     // core/boot/boot_progress.h): the title, the four stages, "Step %d of %d" and the note
     UI_BOOT_TITLE, UI_BOOT_START, UI_BOOT_LOAD, UI_BOOT_COMPILE, UI_BOOT_BUILD, UI_BOOT_STEP, UI_BOOT_NOTE,
     UI_MENU_FPS_LOCKED,   // the Frame rate row greyed out while a mod locks the hacks (game.c fps_setting; mkw-recomp 579ce8e4)
@@ -291,7 +291,7 @@ int ui_text_defined(const char *lang, UiTextId id);
 // The catalog language for a Switch language code ("en-GB" -> "en", "zh-CN" -> "zh-Hans", ...).
 const char *ui_text_lang(const char *switch_code);
 
-// Menu text: ui_text_in(menu_lang(), id). The menu language is PW_MENU_LANG (a catalog language); unset, the system
+// Menu text: ui_text_in(menu_lang(), id). The menu language is MKWMP_MENU_LANG (a catalog language); unset, the system
 // UI language when the catalog has it, else English. Follows a live change of the setting.
 const char *menu_text(UiTextId id);
 const char *menu_lang(void);

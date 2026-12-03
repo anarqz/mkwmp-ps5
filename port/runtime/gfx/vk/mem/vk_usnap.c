@@ -14,7 +14,7 @@
 // - The arena goes back to a free list once the submission's fence is done (completion thread).
 // The design follows an earlier uniform-buffer snapshot (MIT, Copyright (c) 2026 jhaizhou); the code is ours.
 // The copy is taken where vk_exec_record starts: at the submit call when the replay runs on the submitting thread, later
-// with PW_REPLAY_ASYNC. PW_UBO_SNAPSHOT=0 binds live memory as before; =ab alternates (PW_AB).
+// with MKWMP_REPLAY_ASYNC. MKWMP_UBO_SNAPSHOT=0 binds live memory as before; =ab alternates (MKWMP_AB).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +29,7 @@
 
 #define ARENA_MIN (4u << 20)
 
-int vk_usnap_host_wanted;   // a reader of the host copy besides PW_SPEC: ubo_ptr, PW_IND_CHECK_SETS
+int vk_usnap_host_wanted;   // a reader of the host copy besides MKWMP_SPEC: ubo_ptr, MKWMP_IND_CHECK_SETS
 
 typedef struct Arena {
     struct Arena *next;
@@ -40,7 +40,7 @@ typedef struct Arena {
 } Arena;
 
 // drop_at: the replay position (vk_exec_op_pos) of the first GPU write into the region in this submission, UINT64_MAX
-// none: a binding at a later position takes guest memory. Positions, not a flag: PW_REPLAY_PAR records a submission's
+// none: a binding at a later position takes guest memory. Positions, not a flag: MKWMP_REPLAY_PAR records a submission's
 // chunks out of order, and a chunk that records first must still bind the copy where the serial replay would have.
 typedef struct { uint64_t lo, hi, off, drop_at; } Reg;
 typedef struct { uint64_t lo, hi, fence; } Wrote;
@@ -50,7 +50,7 @@ static struct {
     int on;                     // this submission has a snapshot
     uint64_t fence, gen;
     Arena *arena;
-    uint8_t *host;              // the same bytes in cached host memory (vk_usnap_peek), with PW_SPEC or PW_CB_CENSUS
+    uint8_t *host;              // the same bytes in cached host memory (vk_usnap_peek), with MKWMP_SPEC or MKWMP_CB_CENSUS
     uint64_t chost;
     int host_on;                // this submission filled host
     RngVec col;                 // collected ranges
@@ -62,7 +62,7 @@ static struct {
     uint64_t subs, regions, bytes, copy_ns, hits, drops, inflight, refused, off_subs, from_take;
     uint64_t walk_ns;           // of copy_ns, collecting, sorting and merging the ranges (the rest: the bytes)
 } U;
-static _Thread_local VkUsnapLog *ulog;   // PW_REPLAY_PAR: this thread's snapshot hits and drops (vk_usnap_log)
+static _Thread_local VkUsnapLog *ulog;   // MKWMP_REPLAY_PAR: this thread's snapshot hits and drops (vk_usnap_log)
 static void log_add(int **a, int *n, int *cap, int v);
 
 static Arena *free_arenas;
@@ -153,7 +153,7 @@ static int wr_by_lo(const void *a, const void *b) {
 // passes of 11 bits; qsort is left for a span that does not fit in 33 bits (2 TiB).
 #define RADIX_BITS 11
 void usnap_sort(RngVec *v) {
-    static _Thread_local Rng *tmp;   // the replay thread and, with PW_USNAP_AT_SUBMIT, the submitting one
+    static _Thread_local Rng *tmp;   // the replay thread and, with MKWMP_USNAP_AT_SUBMIT, the submitting one
     static _Thread_local int ctmp;
     int n = v->n;
     if (n < 2) return;
@@ -221,7 +221,7 @@ static void summary(int force) {
     rt_log("vk_usnap: %llu submissions with a snapshot, %llu without; per submission %.0f ranges, %.1f KiB copied in "
            "%.3f ms (%.3f of it collecting and merging the ranges), %.0f uniform bindings from the copy, %.1f dropped "
            "by GPU writes, %.1f left out (GPU writes in flight), %.1f refused (not an imported pool), %.1f regions "
-           "from the submit's copy (PW_USNAP_AT_SUBMIT)",
+           "from the submit's copy (MKWMP_USNAP_AT_SUBMIT)",
            (unsigned long long)U.subs, (unsigned long long)U.off_subs, U.regions / s, U.bytes / s / 1024.0,
            U.copy_ns / s / 1e6, U.walk_ns / s / 1e6, U.hits / s, U.drops / s, U.inflight / s, U.refused / s,
            U.from_take / s);
@@ -229,7 +229,7 @@ static void summary(int force) {
         U.from_take = 0;
 }
 
-// PW_USNAP_AT_SUBMIT=3: per frame, the ranges whose bytes the game rewrote between its submit and the recording, with
+// MKWMP_USNAP_AT_SUBMIT=3: per frame, the ranges whose bytes the game rewrote between its submit and the recording, with
 // the first few; logged at the next frame's first range.
 static struct { uint64_t frame; uint32_t ranges, changed; uint64_t bytes; char first[200]; int k; } C;
 
@@ -298,7 +298,7 @@ static void copy_slice(void *ctx, uint32_t k) {   // ctx: the arena's map; the s
 
 // Slices of U.col (sorted): cut only before a range that starts above every earlier range's end.
 static int slice_cut(void) {
-    static int par = -1;   // PW_USNAP_PAR (default 1; 0: on the replay thread alone, as before, to measure)
+    static int par = -1;   // MKWMP_USNAP_PAR (default 1; 0: on the replay thread alone, as before, to measure)
     if (par < 0) par = rt_knob("USNAP_PAR", "1");
     int n = U.col.n, want = RT_KNOB_ON(par) ? tex_par_threads() * 2 : 1;
     if (want > SLICES) want = SLICES;
@@ -314,7 +314,7 @@ static int slice_cut(void) {
     return ns;
 }
 
-// ---- two batches (PW_USNAP_SPLIT, default 1; 0: the whole snapshot before anything is recorded, to measure)
+// ---- two batches (MKWMP_USNAP_SPLIT, default 1; 0: the whole snapshot before anything is recorded, to measure)
 // The GPU gets nothing of a submission until the snapshot is made (1.1 ms of a big 2-player race submission after the
 // split merge above, ab-first): first the ranges of its first HEAD_DRAWS draws (the serial head records ~270 before
 // the chunks, vk_exec_par.c) into an arena of their own, so the head and its first part go at once; the whole
@@ -393,7 +393,7 @@ static void p2_join(void) {   // replay thread
     for (int i = 0; i < npend; i++) drop_apply(pend[i].addr, pend[i].n, pend[i].pos);
     npend = 0;
     plat_mutex_unlock(&drop_lock);
-    simtrace("u4", U.fence, (uint64_t)U.nreg, 0);   // PW_SIMTRACE: the whole snapshot joined
+    simtrace("u4", U.fence, (uint64_t)U.nreg, 0);   // MKWMP_SIMTRACE: the whole snapshot joined
 }
 
 // The first batch (H): the ranges of the first HEAD_DRAWS draws. 0: the submission ends before them (no split).
@@ -429,7 +429,7 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
     if (!U.mode) U.mode = rt_knob("UBO_SNAPSHOT", "1") + 1;   // stored +1: 0 is "not read yet"
     U.on = 0, U.fence = fence, U.gen++;
     summary(0);
-    UsnapTake *take = usnap_take_pop(handles, n);   // PW_USNAP_AT_SUBMIT: the bytes as the submit found them
+    UsnapTake *take = usnap_take_pop(handles, n);   // MKWMP_USNAP_AT_SUBMIT: the bytes as the submit found them
     if (!RT_KNOB_ON(U.mode - 1)) {
         usnap_take_free(take);
         U.off_subs++;
@@ -445,7 +445,7 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
             P2.started = 1;
         }
         U.nreg = 0, split_now = 1, U.on = 1, U.host_on = 0;
-        simtrace("ub", fence, 1, 0);   // PW_SIMTRACE: the first batch is made (b 1)
+        simtrace("ub", fence, 1, 0);   // MKWMP_SIMTRACE: the first batch is made (b 1)
         plat_mutex_lock(&P2.lock);
         P2.handles = handles, P2.n = n, P2.fence = fence, P2.state = 1;
         plat_cond_broadcast(&P2.cv);
@@ -461,7 +461,7 @@ static int snap_full(const uint64_t *handles, int n, uint64_t fence, UsnapTake *
     U.col.n = 0;
     for (int i = 0; i < n; i++)
         if (handles[i]) usnap_collect(&U.col, nvn_op_first(handles[i]), 0);
-    simtrace("u1", fence, (uint64_t)U.col.n, 0);   // PW_SIMTRACE: the submission's uniform ranges collected
+    simtrace("u1", fence, (uint64_t)U.col.n, 0);   // MKWMP_SIMTRACE: the submission's uniform ranges collected
     usnap_sort(&U.col);
     wr_prune();
     simtrace("u2", fence, 0, 0);   // sorted
@@ -488,7 +488,7 @@ static int snap_full(const uint64_t *handles, int n, uint64_t fence, UsnapTake *
     // draw for the constant words vk_spec.c looks at (01/11/2026, race at 95 ms a frame). The readers get a cached copy.
     if (ubo_ptr_snap < 0) {
         ubo_ptr_snap = rt_knob("UBO_PTR_SNAP", "1");
-        rt_log("vk_usnap: storage addresses in uniform blocks from the snapshot %s (PW_UBO_PTR_SNAP)",
+        rt_log("vk_usnap: storage addresses in uniform blocks from the snapshot %s (MKWMP_UBO_PTR_SNAP)",
                ubo_ptr_snap == 2 ? "in the B blocks" : ubo_ptr_snap ? "on" : "off");
     }
     U.host_on = vk_spec_mode() || vk_spec_census_on() || vk_usnap_host_wanted;
@@ -561,7 +561,7 @@ int vk_usnap_find(uint64_t addr, uint64_t n, uint64_t align, VkDescriptorBufferI
         p2_join();
     }
     // Consecutive bindings mostly fall in the region found last (2.5 % of the replay went to the search, rt-z6).
-    static _Thread_local int last;   // per thread: PW_REPLAY_PAR
+    static _Thread_local int last;   // per thread: MKWMP_REPLAY_PAR
     int i = last < U.nreg && addr >= U.reg[last].lo && addr < U.reg[last].hi ? last : first_above(addr);
     last = i;
     if (i >= U.nreg) return 0;
@@ -576,7 +576,7 @@ int vk_usnap_find(uint64_t addr, uint64_t n, uint64_t align, VkDescriptorBufferI
 }
 
 // As vk_usnap_find, uncounted: the cached host copy of addr when a binding of [addr, addr+n) would use the snapshot
-// (NULL without PW_SPEC or PW_CB_CENSUS: no such copy).
+// (NULL without MKWMP_SPEC or MKWMP_CB_CENSUS: no such copy).
 const uint8_t *vk_usnap_peek(uint64_t addr, uint64_t n, uint64_t align) {
     if (!U.on || !n) return NULL;
     p2_join();
@@ -588,7 +588,7 @@ const uint8_t *vk_usnap_peek(uint64_t addr, uint64_t n, uint64_t align) {
     return off % align || !U.host_on ? NULL : U.host + off;
 }
 
-// Chunks of one submission record on several threads (PW_REPLAY_PAR): drops go under drop_lock; vk_usnap_find reads
+// Chunks of one submission record on several threads (MKWMP_REPLAY_PAR): drops go under drop_lock; vk_usnap_find reads
 // a region's drop position without it.
 static PlatMutex drop_lock = PLAT_MUTEX_INIT;
 static _Thread_local uint64_t drops_here;
@@ -604,7 +604,7 @@ void vk_usnap_log(VkUsnapLog *l) { ulog = l; }
 int vk_usnap_regions(void) { return U.on ? (p2_join(), U.nreg) : 0; }
 uint64_t vk_usnap_drop_at(int region) { return __atomic_load_n(&U.reg[region].drop_at, __ATOMIC_ACQUIRE); }
 
-// drop_lock held; U's lists are the replay's (not "vk usnap"'s). (Kart World) mkw-recomp fdca7413, with this tree's
+// drop_lock held; U's lists are the replay's (not "vk usnap"'s). (MKWMP) mkw-recomp fdca7413, with this tree's
 // atomic U.gen.
 static void drop_apply(uint64_t addr, uint64_t n, uint64_t pos) {
     if (U.nwr == U.cwr) U.wr = grow(U.wr, &U.cwr, sizeof *U.wr);

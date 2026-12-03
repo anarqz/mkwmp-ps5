@@ -25,9 +25,9 @@
 enum { LOW_PCT = 15, REARM_PCT = 30, WATCH_NS = 2000000000 };
 
 int input_power_from_sdl(int st, int pct, uint32_t id, int index, InputPower *out) {
-    // PW_BATTERY_TEST=<percent>: every gamepad on battery at that level (virtual gamepads have none), for the rows,
+    // MKWMP_BATTERY_TEST=<percent>: every gamepad on battery at that level (virtual gamepads have none), for the rows,
     // the start screen and the notice without a controller running down
-    const char *t = cfg_get("PW_BATTERY_TEST");
+    const char *t = cfg_get("MKWMP_BATTERY_TEST");
     if (t && *t) st = SDL_POWERSTATE_ON_BATTERY, pct = atoi(t);
     int mv = 0, band = switch2_battery(id, &mv);
     if (band != S2_BATTERY_UNKNOWN) {

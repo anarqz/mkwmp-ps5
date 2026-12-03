@@ -1,7 +1,7 @@
 # /// script
 # dependencies = []
 # ///
-"""A fake Cemuhook / DSU server: synthetic motion for PW_DSU=1 (runtime/input/dsu.c) without a gyro controller.
+"""A fake Cemuhook / DSU server: synthetic motion for MKWMP_DSU=1 (runtime/input/dsu.c) without a gyro controller.
 
 Why: the DSU client is checked in seconds by `mkw --probe-dsu`, but seeing the kart steer needs the game, and not
 everyone has a DSU server and a controller with a gyro at hand. This answers the client's pad data requests on
@@ -14,7 +14,7 @@ x right, y up out of the face, z away from the player, acceleration as gravity r
 yaw, roll in deg/s (roll right positive).
 
 Usage: uv run tools/test/dsu_server.py [--port 26760] [--slot 0] [--amplitude 30] [--period 4]
-  then run the game with PW_DSU=1 (Settings > Controls > Motion from a DSU server) and steer with motion on.
+  then run the game with MKWMP_DSU=1 (Settings > Controls > Motion from a DSU server) and steer with motion on.
 """
 
 import argparse

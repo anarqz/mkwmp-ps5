@@ -117,7 +117,7 @@ def metadata(title: str, description: str) -> dict:
         "title": title,
         "description": description,
         "source": URL,
-        "subject": ["github", "recompilation", "portworld"],
+        "subject": ["github", "recompilation", "mkwmp"],
     }
 
 

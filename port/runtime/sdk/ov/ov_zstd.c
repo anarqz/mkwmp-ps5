@@ -9,7 +9,7 @@
 // - A guest ZSTD_DDict (zstd's struct: dictBuffer, dictContent, dictSize first) becomes a host ZSTD_DDict made from a
 //   copy of its content, cached by guest address, content address, size and a fingerprint of the content.
 // - Inputs of at least AWAY_BYTES give the virtual core up while they decode (other guest threads run on it).
-// PW_ZSTD_NATIVE=0 keeps the guest decoder (the patch set switch); PW_ZSTD_CHECK=1 decodes each call both ways,
+// MKWMP_ZSTD_NATIVE=0 keeps the guest decoder (the patch set switch); MKWMP_ZSTD_CHECK=1 decodes each call both ways,
 // keeps the guest's result and logs every call where the two differ.
 #include <stdint.h>
 #include <stdlib.h>
@@ -48,7 +48,7 @@ static struct {
 
 static int check_mode(void) {
     static int v = -1;
-    if (v < 0) v = cfg_bool("PW_ZSTD_CHECK");
+    if (v < 0) v = cfg_bool("MKWMP_ZSTD_CHECK");
     return v;
 }
 
@@ -140,7 +140,7 @@ static size_t tracked_decode(Cpu *c, uint64_t dst, uint64_t cap, uint64_t src, u
     int away = size >= AWAY_BYTES ? kern_core_away() : 0;
     if (away) __atomic_add_fetch(&S.away, 1, __ATOMIC_RELAXED);
     size_t r = host_decode(dst, cap, src, size, dict, dict_size, ddict, ok);
-    if (*ok) mem_host_wrote(dst, cap);   // (Port World) the PS5's soft write watch: decoded natively
+    if (*ok) mem_host_wrote(dst, cap);   // (MKWMP) the PS5's soft write watch: decoded natively
     kern_core_back(&away);
     if (d) {
         int n = *d - 1;
@@ -315,7 +315,7 @@ static int stream_block(Cpu *c, uint64_t obj, ZSTD_DCtx *d, const void *src, siz
     int away = n >= AWAY_BYTES ? kern_core_away() : 0;
     uint64_t dst = rd64(obj + 8);
     size_t r = ZSTD_decompressContinue(d, gp(dst), (size_t)(int64_t)rd32(obj + 0x10), src, n);
-    mem_host_wrote(dst, (uint64_t)(int64_t)rd32(obj + 0x10));   // (Port World) the PS5's soft write watch
+    mem_host_wrote(dst, (uint64_t)(int64_t)rd32(obj + 0x10));   // (MKWMP) the PS5's soft write watch
     kern_core_back(&away);
     if (depth) {
         int k = *depth - 1;

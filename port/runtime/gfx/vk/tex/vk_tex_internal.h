@@ -28,7 +28,7 @@ typedef struct Tex {
     uint64_t texpre_ticket;       // vk_texpre.c: the queued cache read that filled it (0 none), checked by make_fresh
     uint32_t checked;             // submit_epoch of the last check from a draw binding
     uint32_t seen;                // submit_epoch of the last lookup of any kind (evict_idle: idle since then)
-    uint32_t born;                // (phase 1) submit_epoch when the entry was made (PW_TARGET_REAP=2)
+    uint32_t born;                // (phase 1) submit_epoch when the entry was made (MKWMP_TARGET_REAP=2)
     int uploaded, released;
     uint32_t n_up;                // uploads of this entry (vk_texture_debug)
     int last_ch;                  // last vk_mem_changed result of make_fresh: 1 written, 0 clean, -1 not tracked
@@ -48,8 +48,8 @@ typedef struct Tex {
     uint32_t shash_epoch;         // submit_epoch of the last hash check
     uint8_t sparse;               // a Vulkan sparse image whose tiles follow the game's MapVirtual (vk_sparse.c)
     VkSparseTail sparse_tail;      // privately backed small mips; zeroed at image initialization, without touching shared tiles
-    uint64_t use;                 // PW_GPU_GUARD: newest submission part that looked it up (vk_guard_note)
-    uint64_t flk_born;            // PW_FLK: frame entry_of made it (F5)
+    uint64_t use;                 // MKWMP_GPU_GUARD: newest submission part that looked it up (vk_guard_note)
+    uint64_t flk_born;            // MKWMP_FLK: frame entry_of made it (F5)
 } Tex;
 int vk_tex_flk_on(void);
 void vk_tex_flk_new(const Tex *e, long long gap, int alias_copied);
@@ -68,17 +68,17 @@ typedef struct {
     uint8_t chas_view, used, has_view;
     view_t v;
     tex_t t;
-    // (Port World) T5b (PW_REG_COW): previous descriptor before the latest registration, to avoid a mid-submission
+    // (MKWMP) T5b (MKWMP_REG_COW): previous descriptor before the latest registration, to avoid a mid-submission
     // slot overwrite clobbering an in-flight draw while still allowing legitimate late registrations into empty/dead slots.
     uint32_t prev_serial;
     uint8_t prev_used, prev_has_view;
     view_t prev_v;
     tex_t prev_t;
-    // (Port World) PW_FLK: the image this slot resolved to in submit epoch flk_ep (pointer compared only, never
+    // (MKWMP) MKWMP_FLK: the image this slot resolved to in submit epoch flk_ep (pointer compared only, never
     // dereferenced: its size and format are copied for the log)
     uint32_t flk_ep, flk_w, flk_h, flk_fmt, flk_reg;
     const struct Tex *flk_e;
-    // T13 (PW_SLOT_PIN): the first resolution's key (to check flk_e is still that live entry before using it) and the
+    // T13 (MKWMP_SLOT_PIN): the first resolution's key (to check flk_e is still that live entry before using it) and the
     // views that lookup answered with
     TexKey flk_key;
     view_t flk_cview, flk_v;
@@ -148,7 +148,7 @@ VkResult vma_image(VkCtx *c, const VkImageCreateInfo *ci, const VmaAllocationCre
 // vk_tex_evict.c: released entries, eviction and the owned list
 void destroy_tex(Tex *e);
 void vk_tex_note_gpu_rel_reused(void);
-void vk_texture_trim_returned(const TexKey *k);   // PW_TRIM_GUARD: entry_of made k, maybe one a trim took (tex_lock)
+void vk_texture_trim_returned(const TexKey *k);   // MKWMP_TRIM_GUARD: entry_of made k, maybe one a trim took (tex_lock)
 void destroy_idle(Tex *e);   // one the submission being recorded does not use (released or idle): freed sooner
 VkResult evict_idle(VkCtx *c, const VkImageCreateInfo *ci, const VmaAllocationCreateInfo *ai, VkImage *img,
                     VmaAllocation *alloc);
@@ -171,7 +171,7 @@ int rewritten_since_gpu(const Tex *e);   // the CPU rewrote e's storage after it
 extern uint64_t trace_addr;
 int tracing(uint64_t addr);
 
-// vk_tex_alias.c: aliases (PW_TEX_ALIAS) and GPU writes into mirrored storage
+// vk_tex_alias.c: aliases (MKWMP_TEX_ALIAS) and GPU writes into mirrored storage
 enum { WB_SMALL = 64 << 10 };
 // What goes back to its storage when the CPU waits for a fence (vk_texture_write_back_small): targets up to WB_SMALL
 // bytes, and pitch (LINEAR, LINEAR_RENDER_TARGET) textures of any size: that layout is asked for so that the CPU reads

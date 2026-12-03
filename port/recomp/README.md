@@ -15,8 +15,8 @@ Changes against the original:
   `patches-mkw-180.txt`). Without this regenerated set the runtime keeps tall windows at 16:9. Besides the spin waits and zstd, the
   `output` set (the game's output size, `patches.c`) and the
   `shadow` set (the shadow map's size, and a second pool slot for the render-buffer allocator to hold it), and the `lan`
-  set (`PW_LAN=1`: the title menu opens with LAN Play chosen, as after its L+R+left stick combo).
-- `gen.py`: the `GENERATED_MARKER` (`PW_RECOMP_…`) lives in the file itself instead of `tools/check_content.py`;
+  set (`MKWMP_LAN=1`: the title menu opens with LAN Play chosen, as after its L+R+left stick combo).
+- `gen.py`: the `GENERATED_MARKER` (`MKWMP_RECOMP_…`) lives in the file itself instead of `tools/check_content.py`;
   `tools/git/pre-commit` watches for it. Every back edge of a loop without calls carries a compiler barrier
   (`__asm__ volatile("" ::: "memory")`): without it clang hoists out of the loop the loads another thread changes and
   leaves a `jmp` to itself (`main+0x27ebb20`, which `spin_waits.py` does not recognise).
@@ -38,8 +38,8 @@ and its table).
 | `layout.py` | Load addresses of the modules |
 | `patches.py` | Instruction patches by address and spin loops (`spin`) |
 | `versions.py` | The game versions the port knows, by `exefs/main`'s build id: name, `RtGame.version` number, RomFS size, patch table |
-| `patches-mkw.txt` | MKW 1.0.0's table: the 117 spin loops `tools/cpu/spin_waits.py` finds (30/10/2026). Without it clang hoists the load out of the loop and leaves a `jmp` to itself (thread 89 at `main+0xe32c0c`, a spinlock). And the `zstd` set (`PW_ZSTD_NATIVE`): the two calls to `ZSTD_decompressMultiFrame` and the streaming path's (`main+0x6532b4`) go to `runtime/sdk/ov/ov_zstd.c` |
-| `patches-mkw-180.txt` | MKW 1.8.0's table: its 97 spin loops (`spin_waits.py`, 11/11/2026, over `main`, `subsdk0`, `subsdk1`, `sdk`), the `zstd` set and the `output` set found again in that executable (the file says how), and the `camera` set (`PW_CAMERA_SKIP`, on): the USB camera service not opened, its event and service object stand-ins (`runtime/core/boot/patches.c`). Every set of 1.0.0 too (`aspect`, `shadow` and `seed` since 13/11/2026, `lan` since 15/11/2026): with `PW_LAN=1` its title menu opens with LAN Play chosen, as 1.0.0's does (#309) |
+| `patches-mkw.txt` | MKW 1.0.0's table: the 117 spin loops `tools/cpu/spin_waits.py` finds (30/10/2026). Without it clang hoists the load out of the loop and leaves a `jmp` to itself (thread 89 at `main+0xe32c0c`, a spinlock). And the `zstd` set (`MKWMP_ZSTD_NATIVE`): the two calls to `ZSTD_decompressMultiFrame` and the streaming path's (`main+0x6532b4`) go to `runtime/sdk/ov/ov_zstd.c` |
+| `patches-mkw-180.txt` | MKW 1.8.0's table: its 97 spin loops (`spin_waits.py`, 11/11/2026, over `main`, `subsdk0`, `subsdk1`, `sdk`), the `zstd` set and the `output` set found again in that executable (the file says how), and the `camera` set (`MKWMP_CAMERA_SKIP`, on): the USB camera service not opened, its event and service object stand-ins (`runtime/core/boot/patches.c`). Every set of 1.0.0 too (`aspect`, `shadow` and `seed` since 13/11/2026, `lan` since 15/11/2026): with `MKWMP_LAN=1` its title menu opens with LAN Play chosen, as 1.0.0's does (#309) |
 | `patches-mkw-190.txt` | MKW 1.9.0's table (mkw-recomp 080a9b9a): 1.8.0's sets found again in 1.9.0's `main` (each site by the instructions around it, its original word checked, the bl to the patch page re-encoded; the file says how) and its 96 spin loops (`spin_waits.py`, 02/12/2026). Only `main` changed: `sdk`, `subsdk0`, `subsdk1` and `rtld` are 1.8.0's |
 
 Coverage over MKW 1.0.0: `tools/cpu/lift_coverage.py`.

@@ -1,4 +1,4 @@
-// Binding tables (keyboard/mouse and gamepad), their portworld.ini overrides, the pure mapping functions and the Buttons
+// Binding tables (keyboard/mouse and gamepad), their mkwmp.ini overrides, the pure mapping functions and the Buttons
 // tab's edits (input_map.h). No Win32 or SDL here.
 #include <ctype.h>
 #include <math.h>
@@ -168,7 +168,7 @@ void input_map_configure(void) {
     input_map_reset();
     for (int a = 0; a < ACTION_COUNT; a++) {
         char var[32];
-        snprintf(var, sizeof var, "PW_BIND_%s", action_names[a]);
+        snprintf(var, sizeof var, "MKWMP_BIND_%s", action_names[a]);
         const char *v = cfg_get(var);
         if (v && *v && input_map_bind(action_names[a], v)) rt_log("input: %s = %s", var + 5, v);
     }
@@ -325,7 +325,7 @@ void input_mouse_stick(int32_t dx, int32_t dy, double dt_s, float sens, int32_t 
     out[1] = (int32_t)lrint(y);
 }
 
-// Minus and Plus held together open or close the menu, or a press of the Guide button when PW_MENU_SHORTCUT=guide.
+// Minus and Plus held together open or close the menu, or a press of the Guide button when MKWMP_MENU_SHORTCUT=guide.
 // *held: latched from the poll where both go down (or the Guide goes down) until neither is down (the caller keeps
 // it). Every poll of the latch reports neither to the game, so releasing one button first does not leak the other;
 // Minus alone before Plus reaches the game unchanged. With the menu open the game sees a neutral pad.
@@ -352,7 +352,7 @@ static int chord(int *held, uint64_t *buttons, uint64_t combo) {
 #endif
 int input_menu_gate(int *held, int menu_open, uint64_t *buttons, int32_t sticks[4], int guide) {
     static int last_guide = -1;   // the shortcut mode at the last poll: a switch drops a half-held chord
-    int guide_mode = !strcmp(cfg_value("PW_MENU_SHORTCUT"), "guide");
+    int guide_mode = !strcmp(cfg_value("MKWMP_MENU_SHORTCUT"), "guide");
     if (guide_mode != last_guide) {
         *held = 0;
         last_guide = guide_mode;

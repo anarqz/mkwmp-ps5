@@ -13,7 +13,7 @@
 // Under VRAM pressure no headroom is kept: the spare block counts against the budget that decides whether a pool gets
 // its VRAM mirror (vk_memory.c), so while use plus two blocks passes 85% of the budget the anchor goes and nothing new
 // is allocated.
-// PW_VRAM_HEADROOM=0 turns it off.
+// MKWMP_VRAM_HEADROOM=0 turns it off.
 
 #include "cfg.h"
 #include "host.h"
@@ -49,7 +49,7 @@ static void VKAPI_PTR on_allocate(VmaAllocator a, uint32_t type, VkDeviceMemory 
 
 const VmaDeviceMemoryCallbacks *vk_headroom_callbacks(void) {
     static const VmaDeviceMemoryCallbacks cb = {.pfnAllocate = on_allocate};
-    H.on = !cfg_get("PW_VRAM_HEADROOM") || cfg_bool("PW_VRAM_HEADROOM");
+    H.on = !cfg_get("MKWMP_VRAM_HEADROOM") || cfg_bool("MKWMP_VRAM_HEADROOM");
     return H.on ? &cb : NULL;
 }
 
@@ -94,7 +94,7 @@ static void top_up(const VkCtx *c, uint32_t type) {
 }
 
 static void headroom_main(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     (void)arg;
     __atomic_store_n(&H.tid, plat_thread_id(), __ATOMIC_RELEASE);
     plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
@@ -137,5 +137,5 @@ void vk_headroom_start(void) {
     }
     H.started = 1;
     rt_log("vk: headroom: the next VMA block of each memory type in use is allocated on a background thread "
-           "(PW_VRAM_HEADROOM=0 turns it off)");
+           "(MKWMP_VRAM_HEADROOM=0 turns it off)");
 }

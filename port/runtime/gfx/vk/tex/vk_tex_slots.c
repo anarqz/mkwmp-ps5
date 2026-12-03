@@ -151,7 +151,7 @@ static void unresolved_note(int id, const TexSlot *s) {
            id, (unsigned long long)(uintptr_t)s->t.mem, d->format, d->target, d->width, d->height, d->depth, d->levels, d->flags);
 }
 
-// PW_REG_LATE=1 (a measurement, with PW_REG_QUEUED off): the replay resolving a slot that the game registered again
+// MKWMP_REG_LATE=1 (a measurement, with MKWMP_REG_QUEUED off): the replay resolving a slot that the game registered again
 // after the submission being recorded was made. Registrations apply at once on the game's thread while the replay
 // records a few submits behind: such a lookup gets what the game put there for a later frame (vk_backend.c reg_queued;
 // "MKW shadows in bands for a frame"; read-locks, the kart's shadow). One line a frame with the count
@@ -173,7 +173,7 @@ static void late_note(int id, const TexSlot *s) {
                         s->t.d.depth, s->t.d.format);
 }
 
-// ---------------------------------------------------------------- PW_FLK=1 (Port World, 21/11/2026)
+// ---------------------------------------------------------------- MKWMP_FLK=1 (MKWMP, 21/11/2026)
 // Flicker sentinels without images (docs/FLICKER_DETECTOR.md, layer A): count every lookup of a sampled slot that will
 // not draw the right content, by cause, under tex_lock on the replay's threads. Nothing is copied and presentation is
 // untouched. F1: the image has no content yet (never uploaded and no GPU write recorded: made or remade and sampled
@@ -183,7 +183,7 @@ static void late_note(int id, const TexSlot *s) {
 // up to 4 of each kind every 60 frames with their frame, slot and image.
 static int flk_on(void) {
     static int on = -1;
-    if (on < 0) on = cfg_get("PW_FLK") && atoi(cfg_get("PW_FLK")) > 0;
+    if (on < 0) on = cfg_get("MKWMP_FLK") && atoi(cfg_get("MKWMP_FLK")) > 0;
     return on;
 }
 static struct { uint64_t n[5], tot[5], at, sec; unsigned shown[5]; } FLK;
@@ -205,7 +205,7 @@ static void flk_event(int k, int id, uint32_t w, uint32_t h, uint32_t fmt, uint3
 
 static void flk_tick(void) {   // vk_texture_new_submit, under tex_lock
     uint64_t f = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-    if (!FLK.at) { FLK.at = f + 1; rt_log("flk: flicker sentinels on (PW_FLK): F1 no content, F2 zero stand-in, F6 changed within a submission, F4 made again after a trim, F5 re-uploaded soon after it was made"); }
+    if (!FLK.at) { FLK.at = f + 1; rt_log("flk: flicker sentinels on (MKWMP_FLK): F1 no content, F2 zero stand-in, F6 changed within a submission, F4 made again after a trim, F5 re-uploaded soon after it was made"); }
     if (f < FLK.at + 3600) return;
     rt_log("flk: frames %llu-%llu: F1 %llu, F2 %llu, F6 %llu, F4 %llu, F5 %llu (total F1 %llu, F2 %llu, F6 %llu, F4 %llu, F5 %llu)",
            (unsigned long long)FLK.at, (unsigned long long)f, (unsigned long long)FLK.n[0], (unsigned long long)FLK.n[1],
@@ -216,7 +216,7 @@ static void flk_tick(void) {   // vk_texture_new_submit, under tex_lock
     FLK.at = f;
 }
 
-// (Port World, 22/11/2026) F4/F5, the image detector's one-frame glitches on the PS5 (p177: a dark rectangle on a
+// (MKWMP, 22/11/2026) F4/F5, the image detector's one-frame glitches on the PS5 (p177: a dark rectangle on a
 // hillside, grey sand) fall on frames that make 6-8 textures. F4: entry_of made a texture whose key a memory-pressure trim
 // took (gap: frames since, -1 not trimmed: not an event); F5: a texture re-uploaded within FLK_SOON frames of being made
 // (its first content came from storage the game had not finished writing). Each line has what tells the causes apart:
@@ -267,7 +267,7 @@ static void flk_check(int id, TexSlot *s, const Tex *e) {
         flk_event(2, id, s->flk_w, s->flk_h, s->flk_fmt, d->width, d->height, d->format);
 }
 
-// ---------------------------------------------------------------- PW_SLOT_PIN (T13, Port World, 21/11/2026)
+// ---------------------------------------------------------------- MKWMP_SLOT_PIN (T13, MKWMP, 21/11/2026)
 // One view of each slot per submission, as a GPU that reads the descriptor table in order once (Eglantine records each
 // submission on one thread): when the game registers a slot again while this submission's chunks are still being
 // recorded (F6, the race-start flickers and black squares on the console), the later lookups of this submission keep
@@ -282,7 +282,7 @@ static int slot_pin_on(void) {
     static int mode = -1;
     if (mode < 0) {
         mode = rt_knob("SLOT_PIN", "0");
-        if (mode) rt_log("vk: one view of each texture slot per submission%s (PW_SLOT_PIN)", mode == 2 ? " in the B blocks" : "");
+        if (mode) rt_log("vk: one view of each texture slot per submission%s (MKWMP_SLOT_PIN)", mode == 2 ? " in the B blocks" : "");
     }
     return mode;
 }
@@ -299,7 +299,7 @@ static void slot_record(TexSlot *s, Tex *e, uint32_t reg) {
 
 static int reg_cow_on(void) {
     static int on = -1;
-    if (on < 0) on = cfg_get("PW_REG_COW") && atoi(cfg_get("PW_REG_COW")) > 0;
+    if (on < 0) on = cfg_get("MKWMP_REG_COW") && atoi(cfg_get("MKWMP_REG_COW")) > 0;
     return on;
 }
 
@@ -355,7 +355,7 @@ const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view) {
     }
     if (vk_tex_reg_limit && (int32_t)((uint32_t)(sinfo[id] >> 16) - vk_tex_reg_limit) > 0) {
         static int late_on = -1;
-        if (late_on < 0) late_on = cfg_get("PW_REG_LATE") && atoi(cfg_get("PW_REG_LATE")) > 0;
+        if (late_on < 0) late_on = cfg_get("MKWMP_REG_LATE") && atoi(cfg_get("MKWMP_REG_LATE")) > 0;
         if (late_on) late_note(id, s);
         if (reg_cow_on() && s->prev_used && (int32_t)(s->prev_serial - vk_tex_reg_limit) <= 0 && s->prev_t.mem != s->t.mem) {
             static uint64_t cow_hits, cow_miss;
@@ -365,7 +365,7 @@ const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view) {
             if (pe) {
                 cow_hits++;
                 if (cow_hits <= 8 || !(cow_hits & (cow_hits - 1)))
-                    rt_log("tex: PW_REG_COW: kept previous live texture for slot %d (%ux%u/%#x -> %ux%u/%#x; hits %llu, late-new %llu)",
+                    rt_log("tex: MKWMP_REG_COW: kept previous live texture for slot %d (%ux%u/%#x -> %ux%u/%#x; hits %llu, late-new %llu)",
                            id, s->prev_t.d.width, s->prev_t.d.height, s->prev_t.d.format,
                            s->t.d.width, s->t.d.height, s->t.d.format,
                            (unsigned long long)cow_hits, (unsigned long long)cow_miss);
@@ -419,7 +419,7 @@ const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view) {
                 const nvn_texdesc *d = &s->t.d;
                 if (flk_on()) flk_event(2, id, s->flk_w, s->flk_h, s->flk_fmt, d->width, d->height, d->format);
                 if (++pin_n <= 8 || !(pin_n & (pin_n - 1)))
-                    rt_log("vk: PW_SLOT_PIN: slot %d kept %ux%u/%#x for the rest of the submission instead of %ux%u/%#x "
+                    rt_log("vk: MKWMP_SLOT_PIN: slot %d kept %ux%u/%#x for the rest of the submission instead of %ux%u/%#x "
                            "(%llu kept, %llu not live any more)", id, s->flk_w, s->flk_h, s->flk_fmt, d->width, d->height,
                            d->format, (unsigned long long)pin_n, (unsigned long long)pin_miss);
                 if (view) *view = has_view ? s->flk_cview : s->flk_v;
@@ -447,7 +447,7 @@ const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view) {
 }
 
 // Whether slot id had its freshness check in submit epoch ep (vk_texture_epoch) on an entry still current, so that
-// vk_texture_by_id_locked would only repeat it: the chunks of PW_REPLAY_PAR skip the texture lock for the first binding
+// vk_texture_by_id_locked would only repeat it: the chunks of MKWMP_REPLAY_PAR skip the texture lock for the first binding
 // of a slot another chunk already checked (each thread's descriptor memo is its own). Unlocked; a registration since
 // clears it, and an entry created, dropped or released at the slot's address moves its agen.
 int vk_texture_checked(int id, uint32_t ep) {
@@ -561,11 +561,11 @@ static VkSampler make_sampler(VkCtx *c, const samp_par *d) {
     if (si.maxLod < si.minLod) si.maxLod = si.minLod;
     float lim = c->props.limits.maxSamplerLodBias;
     si.mipLodBias = fmaxf(-lim, fminf(lim, d->lod_bias));
-    // PW_ANISO=N (Graphics tab; "game" by default): at least N-times anisotropic
+    // MKWMP_ANISO=N (Graphics tab; "game" by default): at least N-times anisotropic
     // filtering on mipmapped samplers with linear filtering, on top of what the game asks.
     float aniso = d->aniso;
     static float aniso_min = -1;
-    if (aniso_min < 0) aniso_min = (float)atof(cfg_value("PW_ANISO"));   // "game": 0
+    if (aniso_min < 0) aniso_min = (float)atof(cfg_value("MKWMP_ANISO"));   // "game": 0
     if (mf >= NVN_MIN_FILTER_NEAREST_MIPMAP_NEAREST && si.minFilter == VK_FILTER_LINEAR && aniso < aniso_min) aniso = aniso_min;
     if (aniso > 1) {
         si.anisotropyEnable = VK_TRUE;

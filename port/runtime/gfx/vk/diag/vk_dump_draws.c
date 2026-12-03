@@ -1,12 +1,12 @@
-// Part of the frame dump (vk_dump.c): PW_DUMP_DRAWS, a copy of the first colour target after each draw of a selected
-// run of passes. PW_DUMP_DRAWS=<from>-<to> or =<16 hex chars of an fs hash> (diagnosis, with PW_DUMP or an PW_CTL
+// Part of the frame dump (vk_dump.c): MKWMP_DUMP_DRAWS, a copy of the first colour target after each draw of a selected
+// run of passes. MKWMP_DUMP_DRAWS=<from>-<to> or =<16 hex chars of an fs hash> (diagnosis, with MKWMP_DUMP or an MKWMP_CTL
 // dump): from the first draw of a pass in that range, or the first draw with that fragment shader, every draw until the
 // targets change also copies the first colour target (draw_<n>_t0_....png, one line per draw in passes.txt). A range or
 // a shader, because pass numbers move between frames (an fs that draws once a frame just before the race's particles,
 // drift7). Copies split and resume rendering with LOAD, so they observe the just-recorded draw; the passes those splits
-// end copy no targets (the snapshots stand for them). PW_DUMP_DRAWS_RECT=x,y,w,h copies only that rectangle of the
+// end copy no targets (the snapshots stand for them). MKWMP_DUMP_DRAWS_RECT=x,y,w,h copies only that rectangle of the
 // target, so the DRAW_CAP snapshots of a long run (the race's particles, ~120 draws) fit in INFLIGHT_CAP.
-// PW_DUMP_DRAWS_SKIP=N: the run's first N draws are counted but not copied, to cover a pass of more than DRAW_CAP draws
+// MKWMP_DUMP_DRAWS_SKIP=N: the run's first N draws are counted but not copied, to cover a pass of more than DRAW_CAP draws
 // in parts (#430: a split-screen view's main pass, ~800 draws). Each snapshot names its draw's index in the run and its
 // vs and fs, to tell which draw paints a given object.
 #include <stdio.h>
@@ -20,10 +20,10 @@
 #include "vk_dump_internal.h"
 
 #define DRAW_CAP 256                   // draw snapshots per dump
-static int draw_lo = -1, draw_hi = -1; // PW_DUMP_DRAWS=<from>-<to>: passes copied after every draw (-1: none)
-static uint32_t draw_rect[4];          // PW_DUMP_DRAWS_RECT: x, y, w, h of the snapshots (w 0: the whole target)
+static int draw_lo = -1, draw_hi = -1; // MKWMP_DUMP_DRAWS=<from>-<to>: passes copied after every draw (-1: none)
+static uint32_t draw_rect[4];          // MKWMP_DUMP_DRAWS_RECT: x, y, w, h of the snapshots (w 0: the whole target)
 static int draw_n;                     // snapshots in the selected run
-static int draw_skip, draw_seen;       // PW_DUMP_DRAWS_SKIP; draws of the run so far (copied or not)
+static int draw_skip, draw_seen;       // MKWMP_DUMP_DRAWS_SKIP; draws of the run so far (copied or not)
 static _Thread_local uint64_t draw_vs_h, draw_fs_h;   // the selected draw's shaders, for its snapshot line
 static uint64_t draw_fs;               // or the pass that draws with this fragment shader (0: none)
 static int draw_run_on;                // latched through replay's splits of the selected pass
@@ -31,13 +31,13 @@ static uint64_t draw_targets;          // targets of that pass, to stop at the n
 static _Thread_local int draw_pending; // this thread recorded a draw selected for a snapshot
 
 void draws_init(void) {
-    const char *dp = cfg_get("PW_DUMP_DRAWS");
+    const char *dp = cfg_get("MKWMP_DUMP_DRAWS");
     if (dp && strlen(dp) == 16) draw_fs = strtoull(dp, NULL, 16);   // one fragment shader, not a pass range
     else if (dp && sscanf(dp, "%d-%d", &draw_lo, &draw_hi) == 2 && draw_hi - draw_lo > 64) draw_lo = draw_hi = -1;
-    const char *dr = cfg_get("PW_DUMP_DRAWS_RECT");
+    const char *dr = cfg_get("MKWMP_DUMP_DRAWS_RECT");
     if (dr && sscanf(dr, "%u,%u,%u,%u", &draw_rect[0], &draw_rect[1], &draw_rect[2], &draw_rect[3]) != 4) draw_rect[2] = 0;
     if (!draw_rect[3]) draw_rect[2] = 0;
-    const char *sk = cfg_get("PW_DUMP_DRAWS_SKIP");
+    const char *sk = cfg_get("MKWMP_DUMP_DRAWS_SKIP");
     draw_skip = sk ? atoi(sk) : 0;
 }
 

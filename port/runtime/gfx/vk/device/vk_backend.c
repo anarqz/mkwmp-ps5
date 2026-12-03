@@ -12,7 +12,7 @@
 // replay took. The blit is already on the queue, so the wait blocks no submission. With frame generation
 // (vk_framegen.c) the frames made before the game's are blitted with it and presented one step apart, the game's last.
 //
-// Asynchronous replay (PW_REPLAY_ASYNC, default 1; 0 turns it off): nvnQueueSubmitCommands
+// Asynchronous replay (MKWMP_REPLAY_ASYNC, default 1; 0 turns it off): nvnQueueSubmitCommands
 // and nvnQueuePresentTexture only queue. Each item gets its timeline value at enqueue (vk_sync_reserve), in queue
 // order; the replay thread runs the synchronous submit and present bodies in that order, so every value is signalled
 // by the submission it was handed out for. The game runs at most one frame ahead: queueing present N waits until the
@@ -39,7 +39,7 @@ static PlatMutex pl = PLAT_MUTEX_INIT;
 static PlatCond pcv = PLAT_COND_INIT;   // job queued, job taken, job submitted
 static PresentJob job;
 static int pending, busy;
-static PlatThread *present_thread;   // kept, not detached: replay_core places it (PW_SUBMIT_APART)
+static PlatThread *present_thread;   // kept, not detached: replay_core places it (MKWMP_SUBMIT_APART)
 
 // Sleeps on a high-resolution timer to 1 ms before at, then yields until at: the timer alone wakes up to ~0.5 ms late.
 static void wait_until(uint64_t at) {
@@ -94,16 +94,16 @@ static void present_main(void *arg) {
         // with frame generation the first frame at the display time, or now when that has passed, the next ones one
         // step apart: the game's frame goes out last
         uint64_t first = nf && t0 > j.at ? t0 : j.at;
-        frame_jit_slack(j.at, ready_slack(nf ? first : j.at, f));   // PW_LOW_LATENCY (core/boot/frame_jit.c)
+        frame_jit_slack(j.at, ready_slack(nf ? first : j.at, f));   // MKWMP_LOW_LATENCY (core/boot/frame_jit.c)
         for (int k = 1; k < nf; k++) {
             wait_until(first + (uint64_t)(k - 1) * step);
-            vk_lat_flip(j.at, k == 1, 0, vk_present_flip());   // PW_LATENCY: the first made frame
+            vk_lat_flip(j.at, k == 1, 0, vk_present_flip());   // MKWMP_LATENCY: the first made frame
         }
         uint64_t target = nf ? first + (uint64_t)(nf - 1) * step : j.at;
         wait_until(target);
         uint64_t t1 = kern_now_ns();
         vk_lat_flip(j.at, nf <= 1, 1, vk_present_flip());
-        // PW_TRACE=present: one line per present: the host present's interval, the interval of the game's present
+        // MKWMP_TRACE=present: one line per present: the host present's interval, the interval of the game's present
         // calls (when the host present went out before back-edge pacing), the wait and how far past its target it went;
         // with frame generation, the game's frame and how many were shown before it
         if (rt_trace & RT_TRACE_PRESENT)
@@ -189,10 +189,10 @@ typedef struct {
     const tex_t *tex;   // RI_RELEASE, RI_TEXREG: a copy the item owns (the game may reuse the object's memory)
     void *reg;          // RI_TEXREG: the view (NULL none) and RI_SAMPREG: the sampler state, copies the item owns
     int id;             // RI_TEXREG, RI_SAMPREG: the slot
-    uint32_t reg_at;    // RI_SUBMIT with PW_REG_LATE: the texture registrations made before it (vk_tex_reg_limit)
+    uint32_t reg_at;    // RI_SUBMIT with MKWMP_REG_LATE: the texture registrations made before it (vk_tex_reg_limit)
 } ReplayItem;
 #define RQ_CAP 8192   // a frame queues 1 submit and 1 present, up to a few hundred releases and, with
-                     // PW_REG_QUEUED, its texture and sampler registrations
+                     // MKWMP_REG_QUEUED, its texture and sampler registrations
 enum { DR_POOL_FINI, DR_MAP_VIRTUAL, DR_TEX_RELEASE, DR_PROG_RELEASE, DR_FINISH, DR_READ_TEXELS, DR_WRITE_TEXELS,
        DR_GUEST_READ, DR_FRAME, DR_FULL, DR_CHECK, DR_N };
 static const char *const dr_name[DR_N] = {
@@ -206,15 +206,15 @@ static int rq_head, rq_n, r_busy, r_started;
 static uint64_t r_presents_queued, r_presents_done, r_submit_done, game_frames;
 // Under rl: calls, calls that waited and the time waited per cause, since the last replay_log line and over the run.
 static uint64_t dr_calls[DR_N], dr_waits[DR_N], dr_ns[DR_N], dr_tcalls[DR_N], dr_twaits[DR_N], dr_tns[DR_N];
-// PW_REPLAY_CHECK: ReadTexels compared with a read after a full drain (under rl): checked, differing, differing
+// MKWMP_REPLAY_CHECK: ReadTexels compared with a read after a full drain (under rl): checked, differing, differing
 // although no submission recorded a write to the texture in between, differing with the queue idle at the first read.
 static uint64_t ck_reads, ck_diff, ck_diff_unexplained, ck_diff_idle;
 
 int vk_replay_async(void) {
     static int on = -1;
     if (on < 0) {
-        on = cfg_bool("PW_REPLAY_ASYNC");   // on by default: race 40.0 -> 32.1 and 45.4 -> 35.3 ms (rt-t*), one frame of latency more
-        rt_log("vk: replay %s (PW_REPLAY_ASYNC=%d)",
+        on = cfg_bool("MKWMP_REPLAY_ASYNC");   // on by default: race 40.0 -> 32.1 and 45.4 -> 35.3 ms (rt-t*), one frame of latency more
+        rt_log("vk: replay %s (MKWMP_REPLAY_ASYNC=%d)",
                on ? "on its own thread, at most one frame behind the game" : "on the submitting thread", on);
     }
     return on;
@@ -241,15 +241,15 @@ static uint64_t submit_sync(const uint64_t *handles, int n) {
 }
 
 // The replay reached a held submission: its handles come when the other queue's submit that its waits need does
-// (nvn_qorder.c). After PW_QUEUE_HOLD_MS (3) without them the front end lets it go as it stands.
+// (nvn_qorder.c). After MKWMP_QUEUE_HOLD_MS (3) without them the front end lets it go as it stands.
 // Replay thread, rl not held.
 static uint64_t hd_items, hd_waited, hd_forced, hd_ns, hd_max_ns, hd_presents, hd_drains, hd_kept;
-// (Port World) T12: the replay thread is stopped at a held submission whose handles have not come (under rl): every item
+// (MKWMP) T12: the replay thread is stopped at a held submission whose handles have not come (under rl): every item
 // queued before it is replayed and submitted.
 static int r_held_block;
 static void held_wait(Held *h) {
     static int hold_ms = -1;
-    if (hold_ms < 0) hold_ms = cfg_get("PW_QUEUE_HOLD_MS") ? atoi(cfg_get("PW_QUEUE_HOLD_MS")) : 3;
+    if (hold_ms < 0) hold_ms = cfg_get("MKWMP_QUEUE_HOLD_MS") ? atoi(cfg_get("MKWMP_QUEUE_HOLD_MS")) : 3;
     plat_mutex_lock(&rl);
     uint64_t t0 = kern_now_ns(), d = 0;
     hd_items++;
@@ -273,7 +273,7 @@ static void held_wait(Held *h) {
     plat_mutex_unlock(&rl);
 }
 
-// PW_REPLAY_CORE (default 1 with 6 physical cores or more and SMT, else 0; "ab" switches it with the A/B blocks): the
+// MKWMP_REPLAY_CORE (default 1 with 6 physical cores or more and SMT, else 0; "ab" switches it with the A/B blocks): the
 // replay thread alone on the last physical core (one of its logical processors, the sibling left idle) and every other
 // thread off that core. A replay measured ~1.7x slower sharing a core with the game's threads; the
 // replay's recording is on the race frame's critical path (race-frame). rc-ab1..4
@@ -288,11 +288,11 @@ static void held_wait(Held *h) {
 // it: on a CPU with 4 P-cores and 4 E-cores (12 processors) it left the game's threads and the recording chunks 3
 // P-cores, and the game went from 30 fps in 0.1.12 (replay on the last E-core) to 18 (#497, RTX 3050 laptop, Linux);
 // there the last physical core is kept, as before. Applied at each present, on the replay thread.
-// PW_FAST_CORES (default 1 on Linux with a hybrid CPU and FAST_CORES_MIN fast processors to spare, else 0; "ab"): the
+// MKWMP_FAST_CORES (default 1 on Linux with a hybrid CPU and FAST_CORES_MIN fast processors to spare, else 0; "ab"): the
 // frame's threads (the game's, the recording chunks, the recorder, the completion and shadow threads, the render
 // thread) on the fastest cores only (plat_cpu_fast), the replay core aside; background work (pipeline builds,
 // prewarming, video decoding: plat_thread_background) keeps every processor. On an i7-14700F (8 P-cores, 12 E-cores; RX
-// 6700 XT, RADV with the clock held at peak by PW_GPU_CLOCKS, game 1.8.0 at 1280x720, race at a fixed 60 fps, no GPU
+// 6700 XT, RADV with the clock held at peak by MKWMP_GPU_CLOCKS, game 1.8.0 at 1280x720, race at a fixed 60 fps, no GPU
 // memory cap; fc-gc2 and its inverted twin, 17/11/2026) every window with it ran at the 16.67 ms cap, against 12 of 34
 // over 17.5 ms without it; the slowest frame of a 60-frame window 20.0 ms against 26.7 (means), the replay thread's
 // recording -1.6 ms, the frame -0.68 ms (means, scene balanced; -0.16 medians, most windows being at the cap both
@@ -304,7 +304,7 @@ static void held_wait(Held *h) {
 // a slow core for want of fast ones (#497) it stays off: 0.1.12's split, the one measured there. Off on Windows until measured
 // there: its scheduler places threads by their activity, and its process mask would also hold the background threads.
 #define FAST_CORES_MIN 8
-// PW_SUBMIT_APART (default 1; 0 the old placement; "ab" in the B blocks only): the threads "vk submit" and "vk present"
+// MKWMP_SUBMIT_APART (default 1; 0 the old placement; "ab" in the B blocks only): the threads "vk submit" and "vk present"
 // with the frame's threads, not on the replay thread's processor. On Linux a thread starts on its creator's
 // processors, and both are started by the replay thread after it has pinned itself (the first part to defer, the
 // first present), so they shared its one processor: on an i7-14700F in a Grand Prix run, "vk replay", "vk submit" and
@@ -322,9 +322,9 @@ static void helpers_place(uint64_t mask) {
         if (h[i]) plat_thread_affinity(h[i], mask);
 }
 
-// (Port World) Hitches: presents more than 33.4, 50 and 100 ms after the one before, counted always (one clock read a
+// (MKWMP) Hitches: presents more than 33.4, 50 and 100 ms after the one before, counted always (one clock read a
 // present), for the PS5's heartbeat line (ps5_log.c). A measure of smoothness that needs no diagnostic switched on: the
-// PW_TRACE=perf reports themselves seemed to make the 50-100 ms frames of the test runs (p84g, 2026-11-19).
+// MKWMP_TRACE=perf reports themselves seemed to make the 50-100 ms frames of the test runs (p84g, 2026-11-19).
 volatile uint64_t rt_hitch[3];
 static void hitch_note(void) {   // on the replay thread only
     static uint64_t last;
@@ -352,17 +352,17 @@ static void replay_core(void) {
                 int spare = __builtin_popcountll(fast & ~plat_cpu_core_of(63 - __builtin_clzll(ff)));
                 if (spare >= FAST_CORES_MIN) pick = ff;
                 else rt_log("vk: replay core: only %d fast processors would be left besides a fast one, %d needed: the "
-                            "last physical core instead (PW_REPLAY_CORE)", spare, FAST_CORES_MIN);
+                            "last physical core instead (MKWMP_REPLAY_CORE)", spare, FAST_CORES_MIN);
             } else if (ff) {
                 pick = ff;
             }
             c = 63 - __builtin_clzll(pick);
             own = 1ull << c;
             rt_log("vk: the replay thread alone on processor %d (the last of %d %s cores), the others off its core%s "
-                   "(PW_REPLAY_CORE)", c, __builtin_popcountll(pick), pick == first ? "physical" : "fastest",
+                   "(MKWMP_REPLAY_CORE)", c, __builtin_popcountll(pick), pick == first ? "physical" : "fastest",
                    mode == 2 ? " in the B blocks" : "");
             smode = rt_knob("SUBMIT_APART", "1");
-            rt_log("vk: vk submit and vk present %s (PW_SUBMIT_APART)",
+            rt_log("vk: vk submit and vk present %s (MKWMP_SUBMIT_APART)",
                    smode == 2 ? "with the frame's threads in the B blocks, on the replay's processor in the A blocks"
                    : smode ? "with the frame's threads, off the replay's processor" : "on the replay's processor");
         } else {
@@ -378,11 +378,11 @@ static void replay_core(void) {
             fmode = rt_knob("FAST_CORES", def ? "1" : "0");
             if (fmode)
                 rt_log("vk: the frame's threads on %d fast processors (%#llx, the replay core's aside), background "
-                       "work on all %d (PW_FAST_CORES%s)", left, (unsigned long long)fast,
+                       "work on all %d (MKWMP_FAST_CORES%s)", left, (unsigned long long)fast,
                        __builtin_popcountll(all), fmode == 2 ? ", in the B blocks" : "");
             else if (left < FAST_CORES_MIN)
                 rt_log("vk: the frame's threads on every processor: only %d fast ones besides the replay core, the "
-                       "default needs %d (PW_FAST_CORES=1 forces it)", left, FAST_CORES_MIN);
+                       "default needs %d (MKWMP_FAST_CORES=1 forces it)", left, FAST_CORES_MIN);
         }
     }
     int on = RT_KNOB_ON(mode), fon = fmode ? RT_KNOB_ON(fmode) : 0, son = smode ? RT_KNOB_ON(smode) : 0,
@@ -397,15 +397,15 @@ static void replay_core(void) {
     applied = state, placed = helpers;
 }
 
-// PW_REPLAY_DELAY_US (a measurement, default 0): the replay thread waits that long before each
-// submission, so a capture's replay (--replay with PW_REPLAY_ASYNC=1) restores the memory the game wrote after a submit
+// MKWMP_REPLAY_DELAY_US (a measurement, default 0): the replay thread waits that long before each
+// submission, so a capture's replay (--replay with MKWMP_REPLAY_ASYNC=1) restores the memory the game wrote after a submit
 // while that submit is still to be recorded, as the game's threads do in a run.
 static void replay_main(void *arg) {
     (void)arg;
     perf_replay_thread();
-    const char *de = cfg_get("PW_REPLAY_DELAY_US");
+    const char *de = cfg_get("MKWMP_REPLAY_DELAY_US");
     uint64_t delay_ns = de ? strtoull(de, NULL, 10) * 1000 : 0;
-    if (delay_ns) rt_log("vk: the replay waits %llu us before each submission (PW_REPLAY_DELAY_US)", (unsigned long long)(delay_ns / 1000));
+    if (delay_ns) rt_log("vk: the replay waits %llu us before each submission (MKWMP_REPLAY_DELAY_US)", (unsigned long long)(delay_ns / 1000));
     plat_mutex_lock(&rl);
     for (;;) {
         int64_t w0 = vk_tl_on() > 0 ? (int64_t)plat_now_ns() : 0;
@@ -418,7 +418,7 @@ static void replay_main(void *arg) {
         r_busy = 1;
         plat_cond_broadcast(&rcv);
         plat_mutex_unlock(&rl);
-        // (Kart World) mkw-recomp fa77a079: the number recording copies are freed by (r_submit_done) is the item's own
+        // (MKWMP) mkw-recomp fa77a079: the number recording copies are freed by (r_submit_done) is the item's own
         // place in the queue. A held one takes the number of the later submission it waited for, whose own item is still
         // queued behind it: counted as done by that number, its copies were freed while the replay was yet to read them
         // ("corrupt command record" in a copy last used by the submission the counter already showed).
@@ -524,17 +524,17 @@ static uint64_t replay_enqueue(ReplayItem *it) {
 }
 
 // Returns once every queued item was replayed and submitted. Back-end entries only: the replay thread never calls them.
-// (Port World) T12 (PW_DRAIN_HELD, default 0; "ab"): a pool_fini drain no longer lets held waits go (PW_FLK F7: a
+// (MKWMP) T12 (MKWMP_DRAIN_HELD, default 0; "ab"): a pool_fini drain no longer lets held waits go (MKWMP_FLK F7: a
 // worker queue's stage run before what it waits for; 36-56 a run on the PS5, where the game's pools are imported guest
 // memory and drain, 0 in Linux). It returns once the replay is stopped at the first held submission whose handles have
 // not come, everything queued before it replayed and submitted. What is held cannot use the pool: on the console it has
 // not run either (it waits for an event), and the game frees a pool only after waiting for its last use; a CPU wait on
-// work inside a held submission is let go by held_wait after PW_QUEUE_HOLD_MS, before the game gets here.
+// work inside a held submission is let go by held_wait after MKWMP_QUEUE_HOLD_MS, before the game gets here.
 static int drain_held(void) {
     static int m = -1;
     if (m < 0) {
         m = rt_knob("DRAIN_HELD", "0");
-        if (m) rt_log("vk: pool_fini drains keep held queue waits (PW_DRAIN_HELD%s)", m == 2 ? ", in the B blocks" : "");
+        if (m) rt_log("vk: pool_fini drains keep held queue waits (MKWMP_DRAIN_HELD%s)", m == 2 ? ", in the B blocks" : "");
     }
     return RT_KNOB_ON(m);
 }
@@ -556,9 +556,9 @@ static void replay_drain(int why) {
         return;
     }
     int let_go = gfx_held_force();   // (held work waits for a submit that may come only after this returns)
-    if (let_go) {   // (Port World) PW_FLK F7: a worker queue's stage run before what it waits for (0 in Linux, ~40 a run on PS5)
+    if (let_go) {   // (MKWMP) MKWMP_FLK F7: a worker queue's stage run before what it waits for (0 in Linux, ~40 a run on PS5)
         static int flk = -1;
-        if (flk < 0) flk = cfg_get("PW_FLK") && atoi(cfg_get("PW_FLK")) > 0;
+        if (flk < 0) flk = cfg_get("MKWMP_FLK") && atoi(cfg_get("MKWMP_FLK")) > 0;
         if (flk)
             rt_log("flk: F7 espera de cola soltada en un vaciado (%d), frame %llu, motivo %s", let_go,
                    (unsigned long long)__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), dr_name[why]);
@@ -592,7 +592,7 @@ static void replay_log(uint64_t frame, int total) {
                       (unsigned long long)ck_diff_idle);
     if (hd_items && k < (int)sizeof buf - 200)   // (run totals)
         k += snprintf(buf + k, sizeof buf - (size_t)k, "; held submissions (run): %llu, %llu reached empty, %llu let go "
-                      "after PW_QUEUE_HOLD_MS, waited %.1f ms (%.2f at most); waits let go at presents %llu, at drains "
+                      "after MKWMP_QUEUE_HOLD_MS, waited %.1f ms (%.2f at most); waits let go at presents %llu, at drains "
                       "%llu, kept at drains %llu", (unsigned long long)hd_items, (unsigned long long)hd_waited,
                       (unsigned long long)hd_forced, hd_ns / 1e6, hd_max_ns / 1e6, (unsigned long long)hd_presents,
                       (unsigned long long)hd_drains, (unsigned long long)hd_kept);
@@ -670,7 +670,7 @@ static void vk_be_pool_fini(pool_t *p) {
 }
 // MapVirtual changes the page table at the call, as NVN does on the CPU timeline; the game remaps pages only once the
 // GPU is done with them. A drain made the loading wait for the queued replays, 94 times and 2.4 s over a course load
-// (rt-u1). PW_MAPV_DRAIN=1 drains as before (the queued replays then resolve with the old mapping).
+// (rt-u1). MKWMP_MAPV_DRAIN=1 drains as before (the queued replays then resolve with the old mapping).
 static void vk_be_mapv_drain(void) {
     static int on = -1;
     if (on < 0) on = rt_knob("MAPV_DRAIN", "0");
@@ -687,30 +687,30 @@ static int vk_be_pool_map_virtual(pool_t *v, int n, const void *requests) {
     vk_present_drain();
     return vk_pool_map_virtual(v, n, requests);
 }
-// PW_REG_QUEUED (default 0; a measurement until the flicker it targets is shown gone): texture and sampler slots
+// MKWMP_REG_QUEUED (default 0; a measurement until the flicker it targets is shown gone): texture and sampler slots
 // registered in queue order, as releases are. Applied at once, a replay a few submits behind the game resolved a slot
 // to what the game registered there for a later frame: a target not rendered yet has no image and binds a stand-in
 // (the title's shadow map did the same between chunks, parallel-recording).
 static int reg_queued(void) {
     static int on = -1;
-    if (on < 0) on = cfg_get("PW_REG_QUEUED") && atoi(cfg_get("PW_REG_QUEUED"));
+    if (on < 0) on = cfg_get("MKWMP_REG_QUEUED") && atoi(cfg_get("MKWMP_REG_QUEUED"));
     return on && gfx_replay_async();
 }
-// PW_REG_LATE=1 (a measurement): with the registrations applied at once, which lookups of the replay see one made after
+// MKWMP_REG_LATE=1 (a measurement): with the registrations applied at once, which lookups of the replay see one made after
 // their submission (vk_tex_slots.c late_note)
 static int reg_late(void) {
     static int on = -1;
     if (on < 0) {
-        on = cfg_get("PW_REG_LATE") && atoi(cfg_get("PW_REG_LATE")) > 0 && !reg_queued() && gfx_replay_async();
-        if (on) rt_log("vk: slot lookups of a registration made after their submission logged per frame (PW_REG_LATE)");
+        on = cfg_get("MKWMP_REG_LATE") && atoi(cfg_get("MKWMP_REG_LATE")) > 0 && !reg_queued() && gfx_replay_async();
+        if (on) rt_log("vk: slot lookups of a registration made after their submission logged per frame (MKWMP_REG_LATE)");
     }
     return on;
 }
 static int reg_cow(void) {
     static int on = -1;
     if (on < 0) {
-        on = cfg_get("PW_REG_COW") && atoi(cfg_get("PW_REG_COW")) > 0 && !reg_queued() && gfx_replay_async();
-        if (on) rt_log("vk: slot copy-on-write for live mid-submission overwrites enabled (PW_REG_COW)");
+        on = cfg_get("MKWMP_REG_COW") && atoi(cfg_get("MKWMP_REG_COW")) > 0 && !reg_queued() && gfx_replay_async();
+        if (on) rt_log("vk: slot copy-on-write for live mid-submission overwrites enabled (MKWMP_REG_COW)");
     }
     return on;
 }
@@ -768,7 +768,7 @@ static uint64_t vk_be_submit(const uint64_t *handles, int n) {
     vk_sync_start();
     ReplayItem it = {.kind = RI_SUBMIT, .n = n, .submit_no = nvn_submit_count()};
     vk_mem_shadow_capture(it.submit_no);   // before the replay can sync for it
-    vk_usnap_take(handles, n);              // PW_USNAP_AT_SUBMIT: the uniform blocks as the submit finds them
+    vk_usnap_take(handles, n);              // MKWMP_USNAP_AT_SUBMIT: the uniform blocks as the submit finds them
     if (n > 0) {
         it.h = malloc(sizeof *it.h * (size_t)n);
         if (!it.h) rt_fatal("vk: out of memory (replay queue)");
@@ -799,9 +799,9 @@ static void vk_be_finish(void) { vk_sync_start(); replay_drain(DR_FINISH); vk_pr
 static int replay_check(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_REPLAY_CHECK");
+        const char *e = cfg_get("MKWMP_REPLAY_CHECK");
         on = e && strcmp(e, "0");
-        if (on) rt_log("vk: PW_REPLAY_CHECK: every ReadTexels is read again after a full replay drain and compared");
+        if (on) rt_log("vk: MKWMP_REPLAY_CHECK: every ReadTexels is read again after a full replay drain and compared");
     }
     return on;
 }
@@ -810,7 +810,7 @@ static int replay_check(void) {
 // completed), not for the whole queue. The readback copy goes through the upload batch on the same queue, after every
 // submission the replay has submitted. Submissions still queued or being recorded run after the copy, as on hardware
 // when the GPU has not reached them yet: the game only sees their texels after waiting on a sync, and every sync
-// value covers replay and GPU, so a read the game synchronised sees them. PW_REPLAY_CHECK compares with a full drain.
+// value covers replay and GPU, so a read the game synchronised sees them. MKWMP_REPLAY_CHECK compares with a full drain.
 static void vk_be_read_texels(const tex_t *t, const view_t *v, const NVNcopyRegion *r, uint8_t *dst, uint64_t row,
                               uint64_t img) {
     vk_sync_start();

@@ -1,7 +1,7 @@
 // (memory roadmap, phase 4, step 1) The C heap by caller: which code holds its memory, and which grows.
 // SPDX-License-Identifier: GPL-3.0-or-later  (modelled on PS5 Lichii's ps5/src/heap_profile.cpp, GPL-3)
 //
-// ps5_heap_profile = 1 (PW_PS5_HEAP_PROFILE): one allocation in every 256 KiB the heap hands out is kept with the
+// ps5_heap_profile = 1 (MKWMP_PS5_HEAP_PROFILE): one allocation in every 256 KiB the heap hands out is kept with the
 // frame-pointer chain that made it until it is freed; every 60 s the line «mem: heap profile» gives the live MiB by
 // sample and the ten stacks holding most, as offsets from the executable's base (llvm-addr2line -f -C -e mkw.elf).
 // The hook: the link wraps the platform heap's ps5_heap_malloc/calloc/realloc/memalign/free (link_title.sh), the
@@ -184,7 +184,7 @@ void ps5_heapprof_log(void) {
     if (!checked) {
         checked = 1;
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_HEAP_PROFILE");
+        const char *e = cfg_get("MKWMP_PS5_HEAP_PROFILE");
         if (!(e && *e && atoi(e) != 0)) return;
         hp_st = __real_ps5_heap_calloc(HP_STACKS, sizeof *hp_st);
         hp_live = __real_ps5_heap_calloc(HP_LIVE, sizeof *hp_live);

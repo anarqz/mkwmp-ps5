@@ -10,9 +10,9 @@
 // option rows (ui/menu/option_rows.h) over the cfg settings; the bottom row has "Continue" and "Quit game". Opening
 // focuses "Continue", so a stray gamepad deflection cannot retune a setting; switching tabs focuses the new page's
 // first row.
-// Test hooks (ui/menu/menu.cpp): PW_MENU_TEST=<frame>[:<frames per page>] opens the menu at that presented frame and saves
-// one swapchain shot per tab into PW_MENU_TEST_DIR; PW_MENU_TEST_SET=<frame>:<key>=<value>[,...][;...] sets settings
-// at given frames without input (SAVE=1 writes portworld.ini).
+// Test hooks (ui/menu/menu.cpp): MKWMP_MENU_TEST=<frame>[:<frames per page>] opens the menu at that presented frame and saves
+// one swapchain shot per tab into MKWMP_MENU_TEST_DIR; MKWMP_MENU_TEST_SET=<frame>:<key>=<value>[,...][;...] sets settings
+// at given frames without input (SAVE=1 writes mkwmp.ini).
 //
 // Threads: the event functions are called by the window thread, menu_toggle by whichever thread polls the pad, the
 // overlay functions by the present path under its lock. ImGui itself runs on the present path only.
@@ -59,14 +59,14 @@ void menu_overlay_draw(VkCommandBuffer cb);
 void menu_vk_release(void);               // before the device goes away (gfx_window_release_vk)
 
 // ---- what the menu asks of the platform side (gfx_window_sdl.c)
-void gfx_window_apply_settings(void);     // PW_FULLSCREEN or PW_WINDOW_SIZE changed: the window follows
+void gfx_window_apply_settings(void);     // MKWMP_FULLSCREEN or MKWMP_WINDOW_SIZE changed: the window follows
 void gfx_window_request_close(void);      // as the window's close button: the process ends
 int gfx_window_monitor_size(int *w, int *h);   // pixels of the monitor the window is on; 0 when unknown
-// The present mode the swapchain got, as a PW_VK_PRESENT value ("fifo" when mailbox is missing); "" before the first
+// The present mode the swapchain got, as a MKWMP_VK_PRESENT value ("fifo" when mailbox is missing); "" before the first
 // swapchain. Any thread.
 const char *gfx_window_present_mode(void);
 // (gfx/vk/device/vk_framegen.c) a fixed frame generation factor does not split the screen's refreshes evenly at the
-// game's rate now, without PW_VRR: the menu's note
+// game's rate now, without MKWMP_VRR: the menu's note
 int vk_fg_uneven(void);
 
 #ifdef __cplusplus

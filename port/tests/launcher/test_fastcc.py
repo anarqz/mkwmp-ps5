@@ -68,5 +68,5 @@ def test_zig_compiles_when_clang_is_another_version(tmp_path: Path) -> None:
 
 def test_zig_compiles_when_asked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cc, pkg = stand_ins(tmp_path, "22.1.8")
-    monkeypatch.setenv("PW_SETUP_CC", "zig")
+    monkeypatch.setenv("MKWMP_SETUP_CC", "zig")
     assert fastcc.setup(cc, pkg, tmp_path, [["-O1"]]) is None

@@ -4,7 +4,7 @@
   * is the shared zero block, so an access to it neither faults nor reaches any
   * buffer. What such a read returns is whatever was written there before,
   * which Vulkan allows without residencyNonResidentStrict. */
-+/* (Port World) The zero block is 64 MiB, not 2 MiB: an unbound range is mapped to it a block at a time, and each
++/* (MKWMP) The zero block is 64 MiB, not 2 MiB: an unbound range is mapped to it a block at a time, and each
 + * mapping is an entry the console counts. Mario Kart World keeps ~25 GiB of sparse images, ~13,000 2 MiB zero mappings,
 + * and the process could not map more past ~17,000 entries (PS5 console runs 16-32, 2026-11-18). */
 +#define RADV_PS5_ZERO_BYTES (UINT64_C(64) << 20)

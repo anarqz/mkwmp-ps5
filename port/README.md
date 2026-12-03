@@ -197,7 +197,7 @@ a bug here, say which mods were on (the log lists them), or try again without th
 
 Linux, with `uv`, `clang`, `lld`, `ninja`, SDL3, Opus, libvpx, zstd, xxHash, the Vulkan headers and VMA 3.4.0 (details in
 [tools/build/README.md](tools/build/README.md)). Put your dump in `game/` (`game/exefs`, `game/romfs`) or set
-`PW_GAME=<dir>`, then from the repo root:
+`MKWMP_GAME=<dir>`, then from the repo root:
 
 ```sh
 uv run python recomp/gen.py --exefs game/exefs --jobs 8  # --out/--patches default to the dump's version (1.8.0: build/generated-180)

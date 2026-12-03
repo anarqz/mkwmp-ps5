@@ -19,7 +19,7 @@
 // The images are read without the texture lock: every region's copy goes into the upload batch under it, the GPU is
 // waited for once without it, and the rows go to storage under it again. Holding it through the wait (one per level
 // and layer) stopped the replay's chunk threads, which look textures up under it: with the game a frame ahead
-// (PW_FENCE_AHEAD), the write-back of the small targets at each fence wait (44 a second, 2-player race) held it while
+// (MKWMP_FENCE_AHEAD), the write-back of the small targets at each fence wait (44 a second, 2-player race) held it while
 // they slept 228 ms a second on it, and they spent 24 ms a frame off the CPU in their recording (sim2-lock-ahead,
 // sim2-ctr2). A hit destroyed meanwhile (no longer listed) or rewritten by the CPU is left alone. One the replay
 // recorded a render into meanwhile (its gpu_seq moved) still gets the bytes read, which the CPU waited for, and stays

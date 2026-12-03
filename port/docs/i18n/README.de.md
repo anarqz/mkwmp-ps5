@@ -204,7 +204,7 @@ Spielstands, und melde Probleme eines Mods seinem Autor; wenn du hier einen Fehl
 
 Linux, mit `uv`, `clang`, `lld`, `ninja`, SDL3, Opus, libvpx, zstd, xxHash, den Vulkan-Headern und VMA 3.4.0 (Details
 in [tools/build/README.md](../../tools/build/README.md)). Leg deinen Dump in `game/` (`game/exefs`, `game/romfs`) oder setz
-`PW_GAME=<dir>`, dann im Wurzelverzeichnis des Repos:
+`MKWMP_GAME=<dir>`, dann im Wurzelverzeichnis des Repos:
 
 ```sh
 uv run python recomp/gen.py --exefs game/exefs --out build/generated --jobs 8 --patches recomp/patches-mkw.txt  # 1.8.0: patches-mkw-180.txt

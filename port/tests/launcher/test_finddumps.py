@@ -84,7 +84,7 @@ def test_nx_and_loose_copies(tmp_path: Path) -> None:
 
 
 def test_installation_hidden_and_deep_folders_left_out(tmp_path: Path) -> None:
-    game = loose(tmp_path / "portworld", BUILD_180)
+    game = loose(tmp_path / "mkwmp", BUILD_180)
     nup(tmp_path / ".cache/MKW.nup", [(MKW, 0)])
     nup(tmp_path / "a/b/c/d/e/MKW.nup", [(MKW, 0)])  # five folders below the root, past DEPTH
     nup(tmp_path / "a/b/c/MKW.nup", [(MKW, 0)])

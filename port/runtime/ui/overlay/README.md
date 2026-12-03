@@ -1,8 +1,8 @@
 # runtime/ui/overlay
 
-(Port World) From anarqz/mkw-recomp's `native-ui` at `1e8bfb49`. Here the switch is `PW_UI` (`native`, the default, or
-`classic`: PortWorld's own menu), the menu opens with the touch pad on the console, and `overlay_host.cpp` has
-PortWorld's changes marked: no Close game (no start screen), the Mods tab lists the plugins that started, the
+(MKWMP) From anarqz/mkw-recomp's `native-ui` at `1e8bfb49`. Here the switch is `MKWMP_UI` (`native`, the default, or
+`classic`: MKWMP's own menu), the menu opens with the touch pad on the console, and `overlay_host.cpp` has
+MKWMP's changes marked: no Close game (no start screen), the Mods tab lists the plugins that started, the
 controller comes through `input_pad_state` (no window events on the PS5), and the Game tile has no copy of the game's
 picture yet. What follows is the fork's description.
 

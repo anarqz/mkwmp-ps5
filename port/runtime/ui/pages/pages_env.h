@@ -32,9 +32,9 @@ inline const std::string &exe_dir() {
     return dir;
 }
 
-// The GitHub repository the releases are in: PW_UPDATE_REPO (tests, forks), else this fork's (as launcher.cpp repo()).
+// The GitHub repository the releases are in: MKWMP_UPDATE_REPO (tests, forks), else this fork's (as launcher.cpp repo()).
 inline std::string repo() {
-    const char *r = getenv("PW_UPDATE_REPO");
+    const char *r = getenv("MKWMP_UPDATE_REPO");
     return r && *r ? r : "anarqz/mkw-recomp";
 }
 // Where a new bug report goes: this fork takes no issues, MKWMP's form does. A known problem's number is upstream's

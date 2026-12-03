@@ -17,8 +17,8 @@ Exit codes: 0 done, 1 failed.
 Usage: python -I update.py check --version VER [--os linux|windows]
        python -I update.py fetch --tag TAG --dest DIR [--os linux|windows]
        python -I update.py clean --game DIR [--previous VERSION]
-PW_UPDATE_REPO=owner/name (default none: no update until Port World's own repository exists) and PW_UPDATE_AS=<version> (compare as that version: a
-test) change what is asked; PW_UPDATE_API=<url> asks <url>/releases/latest instead of GitHub's (a test: a local
+MKWMP_UPDATE_REPO=owner/name (default none: no update until MKWMP's own repository exists) and MKWMP_UPDATE_AS=<version> (compare as that version: a
+test) change what is asked; MKWMP_UPDATE_API=<url> asks <url>/releases/latest instead of GitHub's (a test: a local
 server offering a package not released).
 """
 
@@ -37,7 +37,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-REPO = os.environ.get("PW_UPDATE_REPO") or ""
+REPO = os.environ.get("MKWMP_UPDATE_REPO") or ""
 CHECK_TIMEOUT = 5  # s: the start screen waits for nothing, but a hung request should not linger
 FETCH_TIMEOUT = 30
 ASSET_SUFFIX = {  # tools/build/release.py's names
@@ -82,7 +82,7 @@ def ssl_context() -> ssl.SSLContext:
 
 def get(url: str, timeout: int) -> urllib.request.addinfourl:
     req = urllib.request.Request(
-        url, headers={"User-Agent": "portworld-launcher", "Accept": "application/vnd.github+json"}
+        url, headers={"User-Agent": "mkwmp-launcher", "Accept": "application/vnd.github+json"}
     )
     return urllib.request.urlopen(req, timeout=timeout, context=ssl_context())
 
@@ -94,9 +94,9 @@ def version_key(v: str) -> tuple[int, int, int] | None:
 
 
 def latest_asset(os_name: str) -> tuple[str, dict]:
-    api = os.environ.get("PW_UPDATE_API") or (REPO and f"https://api.github.com/repos/{REPO}")
+    api = os.environ.get("MKWMP_UPDATE_API") or (REPO and f"https://api.github.com/repos/{REPO}")
     if not api:
-        raise ValueError("no update repository (PW_UPDATE_REPO)")
+        raise ValueError("no update repository (MKWMP_UPDATE_REPO)")
     with get(f"{api}/releases/latest", CHECK_TIMEOUT) as r:
         rel = json.load(r)
     if rel.get("draft") or rel.get("prerelease"):
@@ -108,7 +108,7 @@ def latest_asset(os_name: str) -> tuple[str, dict]:
 
 
 def check(args: argparse.Namespace) -> None:
-    current = version_key(os.environ.get("PW_UPDATE_AS") or args.version)
+    current = version_key(os.environ.get("MKWMP_UPDATE_AS") or args.version)
     tag, asset = latest_asset(args.os)
     latest = version_key(tag)
     if current is None or latest is None or latest <= current:
@@ -154,7 +154,7 @@ def fetch(args: argparse.Namespace) -> None:
     part.unlink()
     tops = [p for p in new.iterdir() if p.is_dir()]
     if len(tops) != 1 or not (tops[0] / "mkw.exe").is_file():
-        raise ValueError(f"{asset['name']} is not a package of the port (no portworld/mkw.exe)")
+        raise ValueError(f"{asset['name']} is not a package of the port (no mkwmp/mkw.exe)")
     emit("ready", tops[0])
 
 

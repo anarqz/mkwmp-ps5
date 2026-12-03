@@ -29,7 +29,7 @@
 #include "platform/platform.h"
 #include "romfs_path.h"
 
-#define PW_APPLICATION_ID 0x0100f2c0115b6000ull
+#define MKWMP_APPLICATION_ID 0x0100f2c0115b6000ull
 #define FILE_BASE 0x200000000ull
 #define DIR_BASE 0x300000000ull
 #define NFILES 1024
@@ -747,7 +747,7 @@ static uint32_t mount_save(const char *name, const uint64_t *uid) {
 
 static uint8_t save_exists(uint64_t application, const uint64_t *uid) {
     ready();
-    return application == PW_APPLICATION_ID && my_uid(uid);
+    return application == MKWMP_APPLICATION_ID && my_uid(uid);
 }
 
 // Other titles' save data (data-link bonuses) is not present on this host.
@@ -883,12 +883,12 @@ static int64_t host_read_at(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
     return got < 0 ? -1 : got;
 }
 
-// PW_UNLOCK_ALL (core/hacks/unlock.c): Play/account.sav's working copy edited once a session, before the game's first
+// MKWMP_UNLOCK_ALL (core/hacks/unlock.c): Play/account.sav's working copy edited once a session, before the game's first
 // read of it; the committed save changes only when the game saves.
 static void unlock_on_open(const char *host_path, int kind) {
     static int done;
     size_t n = strlen(host_path);
-    if (done || n < 16 || strcmp(host_path + n - 16, "Play/account.sav") || !cfg_bool("PW_UNLOCK_ALL")) return;
+    if (done || n < 16 || strcmp(host_path + n - 16, "Play/account.sav") || !cfg_bool("MKWMP_UNLOCK_ALL")) return;
     done = 1;
     if (kind != M_SAVE) {
         rt_log("unlock: account.sav opened from a read-only mount: not edited");
@@ -904,7 +904,7 @@ static void unlock_on_open(const char *host_path, int kind) {
 static uint32_t open_file(uint64_t *out, const char *path, int mode) {
     presence_file_opened(path);   // core/presence: what the Discord profile says the player does
     if (romfs_owns(path)) {
-        skip_file_opened(path);   // core/hacks/skip.c: PW_SKIP_MOVIES
+        skip_file_opened(path);   // core/hacks/skip.c: MKWMP_SKIP_MOVIES
         return romfs_open(out, path, mode);
     }
     fs_trace(mode & FS_OPEN_WRITE ? "write" : "read", path);
@@ -1447,7 +1447,7 @@ static uint64_t probe_romfs(void) {
     CHECK(write_open == FS_R_UNSUPPORTED_OPEN && write_existing == FS_R_UNSUPPORTED_OPEN,
           "write open -> %#x/%#x, expected 0x6402", write_open, write_existing);
 
-    // Overlays (PW_ROMFS_PATCHES, PW_ROMFS_MODS): served in place of the original, added files and their folders
+    // Overlays (MKWMP_ROMFS_PATCHES, MKWMP_ROMFS_MODS): served in place of the original, added files and their folders
     // exist, bytes equal the overlay file.
     size_t nov = romfs_overlay_count(), ovok = 0;
     for (size_t k = 0; k < nov; k++) {
@@ -1661,7 +1661,7 @@ static void probe_save_tx(const uint64_t *uid) {
     committed = pending;
 
     // the read-only mount shows the committed save and refuses changes
-    CHECK(tx_write(a, 99) && RES(S_MOUNT_SAVE_RO, U("ro"), PW_APPLICATION_ID, U(uid)) == 0 &&
+    CHECK(tx_write(a, 99) && RES(S_MOUNT_SAVE_RO, U("ro"), MKWMP_APPLICATION_ID, U(uid)) == 0 &&
           tx_read("ro:/tx_a.sav") == committed && RES(S_OPEN_FILE, U(&h), U("ro:/tx_a.sav"), FS_OPEN_WRITE) ==
           FS_R_UNSUPPORTED_OPEN && RES(S_CREATE_FILE, U("ro:/x"), 0) == FS_R_UNSUPPORTED_OPEN &&
           RES(S_RENAME_FILE, U("save:/tx_a.sav"), U("ro:/y")) == FS_R_INVALID_PATH, "MountSaveDataReadOnly");
@@ -1701,9 +1701,9 @@ static void probe_storage(void) {
     CHECK(RES(S_MOUNT_SAVE, U("save"), U(other)) == FS_R_TARGET_NOT_FOUND, "MountSaveData for another user");
     CHECK(RES(S_MOUNT_SAVE, U("save"), U(uid)) == 0, "MountSaveData");
     CHECK(RES(S_MOUNT_SAVE, U("save"), U(uid)) == FS_R_ALREADY_EXISTS, "MountSaveData twice");
-    CHECK((CALL(S_SAVE_EXISTS, PW_APPLICATION_ID, U(uid)) & 0xff) == 1 &&
-          (CALL(S_SAVE_EXISTS, PW_APPLICATION_ID + 0x1000, U(uid)) & 0xff) == 0, "IsSaveDataExisting");
-    CHECK(RES(S_MOUNT_SAVE_RO, U("other"), PW_APPLICATION_ID + 0x1000, U(uid)) == FS_R_TARGET_NOT_FOUND,
+    CHECK((CALL(S_SAVE_EXISTS, MKWMP_APPLICATION_ID, U(uid)) & 0xff) == 1 &&
+          (CALL(S_SAVE_EXISTS, MKWMP_APPLICATION_ID + 0x1000, U(uid)) & 0xff) == 0, "IsSaveDataExisting");
+    CHECK(RES(S_MOUNT_SAVE_RO, U("other"), MKWMP_APPLICATION_ID + 0x1000, U(uid)) == FS_R_TARGET_NOT_FOUND,
           "MountSaveDataReadOnly of another title");
     CHECK(!fs_save_busy(), "idle at start");
 

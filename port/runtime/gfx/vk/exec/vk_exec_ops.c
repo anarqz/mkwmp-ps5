@@ -131,22 +131,22 @@ static void op_draw_idx(VkExec *ex, const p_draw_idx *d) {
     if (vk_dump_armed) vk_dump_draw_after(ex);
 }
 
-static int lost_on_draw(void) {   // PW_SHADOW_LOST read once
+static int lost_on_draw(void) {   // MKWMP_SHADOW_LOST read once
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_SHADOW_LOST");
+        const char *e = cfg_get("MKWMP_SHADOW_LOST");
         on = e && atoi(e) > 0;
     }
     return on;
 }
 
-// PW_IND_SNAP (a measurement, default 0; "ab"): an indirect draw without a count whose arguments were copied at the game's submit
+// MKWMP_IND_SNAP (a measurement, default 0; "ab"): an indirect draw without a count whose arguments were copied at the game's submit
 // (p_draw_idx_ind.snap) draws with that copy, unless a GPU write not copied back may touch them (then the GPU's bytes
 // in the pool buffer are the right ones). The replay records ~3 submissions behind the game, which by then has written
 // the next frame's arguments at the same address: a tree drew 35 instances from another first instance and read other
 // trees' matrix and material, one dark frame (lf5-lf6, 06/11/2026). One "snap:" line per frame where a copy differs
 // from guest memory at record time.
-// With PW_IND_SNAP off the count is not made unless PW_IND_SNAP_COUNT=1 ("ab"): vk_mem_gpu_may_write takes
+// With MKWMP_IND_SNAP off the count is not made unless MKWMP_IND_SNAP_COUNT=1 ("ab"): vk_mem_gpu_may_write takes
 // shadow_lock, which the shadow's early thread holds while it syncs a pool, and the replay waited there 40 ms a second
 // of race for a count nobody read (lp1).
 static int snap_mode = -1, snap_count;
@@ -156,7 +156,7 @@ static int use_snap(const p_draw_idx_ind *d, int indexed) {
     if (snap_mode < 0) {
         snap_mode = rt_knob("IND_SNAP", "0");
         snap_count = snap_mode ? 1 : rt_knob("IND_SNAP_COUNT", "0");
-        rt_log("vk: indirect arguments as at the game's submit %s (PW_IND_SNAP)",
+        rt_log("vk: indirect arguments as at the game's submit %s (MKWMP_IND_SNAP)",
                snap_mode == 2 ? "in the B blocks" : snap_mode ? "on" : "off");
     }
     if (!d->snapped || d->count || !RT_KNOB_ON(snap_count)) return 0;
@@ -242,14 +242,14 @@ static void op_draw_idx_ind(VkExec *ex, const p_draw_idx_ind *d) {
 
 // ---- dispatch and uniform buffer updates
 
-// PW_DISPATCH_NOBARRIER (default 0; "ab": in the B blocks): no barrier between a dispatch and the one right after
+// MKWMP_DISPATCH_NOBARRIER (default 0; "ab": in the B blocks): no barrier between a dispatch and the one right after
 // it. A measurement only, of what the full barrier before every dispatch costs (~110 a race frame, rt-y5); without it
 // a dispatch may read what the previous one has not written yet.
 static void dispatch_barrier(VkExec *ex) {
     static int mode = -1;
     if (mode < 0) {
         mode = rt_knob("DISPATCH_NOBARRIER", "0");
-        if (mode) rt_log("vk: no barrier between consecutive dispatches%s (PW_DISPATCH_NOBARRIER, a measurement)",
+        if (mode) rt_log("vk: no barrier between consecutive dispatches%s (MKWMP_DISPATCH_NOBARRIER, a measurement)",
                          mode == 2 ? " in the B blocks" : "");
     }
     if (mode && RT_KNOB_ON(mode) && !ex->in_pass && ex->last_dispatch == ex->recorded) return;
@@ -277,13 +277,13 @@ static void mark_compute_writes(VkExec *ex, const VkPipeInfo *info) {
     }
 }
 
-// PW_FIRST_STORE (default 1; 0 off, "ab": in the B blocks): a program whose first invocation alone resets a counter
+// MKWMP_FIRST_STORE (default 1; 0 off, "ab": in the B blocks): a program whose first invocation alone resets a counter
 // the other workgroups append to with atomics (sm86 glsl/first_store.py; MKW's scenery lists) runs that reset as a
 // dispatch of one workgroup of its own before the rest, behind a barrier. In one dispatch nothing orders workgroup 0
 // ahead of the others: a later one that appended before the reset lost its entries, and trees and bushes went in
 // and out frame by frame (a store only a dispatch's first invocation makes:
 // 50 % of a rebuild lost on Apple GPUs). For an indirect dispatch the shader tests the original grid copied into c0
-// (Kart World: mkw-recomp 8b764d74, #1065).
+// (MKWMP: mkw-recomp 8b764d74, #1065).
 static void dispatch_first_store(VkExec *ex, const GfxShader *cs, const p_dispatch *d) {
     static int mode = -1;
     if (mode < 0) mode = rt_knob("FIRST_STORE", "1");
@@ -298,7 +298,7 @@ static void dispatch_first_store(VkExec *ex, const GfxShader *cs, const p_dispat
     if (!seen && nlogged < 8) {
         logged[nlogged++] = cs;
         const uint8_t *k = gfx_shader_key(cs);
-        rt_log("vk: cs %02x%02x%02x%02x: its first invocation's reset dispatched on its own first (PW_FIRST_STORE)",
+        rt_log("vk: cs %02x%02x%02x%02x: its first invocation's reset dispatched on its own first (MKWMP_FIRST_STORE)",
                k[0], k[1], k[2], k[3]);
     }
     bind_pipeline(ex, VK_PIPELINE_BIND_POINT_COMPUTE, pre);   // the same layout: the resources bound before stay
@@ -319,14 +319,14 @@ static void op_dispatch(VkExec *ex, const p_dispatch *d) {
     const VkPipeInfo *info = NULL;
     VkPipeline p = vk_pipeline_compute(cs, &info);
     if (!p || !info) return warn_once(W_PIPELINE, "a compute pipeline could not be created: dispatches with it are skipped");
-    if (ex->render_disabled && vk_cond_trace > 0) {   // PW_COND_TRACE: dispatches run while a condition says skip
+    if (ex->render_disabled && vk_cond_trace > 0) {   // MKWMP_COND_TRACE: dispatches run while a condition says skip
         const uint8_t *k = gfx_shader_input_id(cs);
         vk_cond_trace--;
         rt_log("cond: f%llu dispatch while disabled cs %02x%02x%02x%02x %dx%dx%d", (unsigned long long)vk_exec_presented,
                k[0], k[1], k[2], k[3], d->x, d->y, d->z);
     }
     dispatch_barrier(ex);   // ends the pass; earlier writes are visible to the shader
-    vk_ubo_watch(ex, NVN_STAGE_CS);   // PW_UBO_WATCH (diag/vk_ubo_watch.c)
+    vk_ubo_watch(ex, NVN_STAGE_CS);   // MKWMP_UBO_WATCH (diag/vk_ubo_watch.c)
     bind_pipeline(ex, VK_PIPELINE_BIND_POINT_COMPUTE, p);
     recent_note(cs, NULL);
     c0_dim[0] = (uint32_t)d->x, c0_dim[1] = (uint32_t)d->y, c0_dim[2] = (uint32_t)d->z, c0_cs = cs;
@@ -336,7 +336,7 @@ static void op_dispatch(VkExec *ex, const p_dispatch *d) {
     if (pt && vk_pt_draw_mode()) vk_pt_draw(ex->cb, cs, NULL);
     else if (pt) vk_pt_mark(ex->cb, 1u << 31 | (uint32_t)(ex->prog->serial & 0x7fffffff));
     dispatch_first_store(ex, cs, d);
-    vk_cs_hash(ex, d->caller, 0, 0);   // PW_CS_HASH (diag/vk_cs_hash.c)
+    vk_cs_hash(ex, d->caller, 0, 0);   // MKWMP_CS_HASH (diag/vk_cs_hash.c)
     uint32_t crumb = vk_crumb_begin(ex->cb, VK_CRUMB_DISPATCH, (uint32_t)d->x, (uint32_t)d->y, (uint32_t)d->z, 0, NULL, 0);
     vk_crumb_cs(crumb, gfx_shader_key(cs));
     vkCmdDispatch(ex->cb, (uint32_t)d->x, (uint32_t)d->y, (uint32_t)d->z);
@@ -366,7 +366,7 @@ static void op_dispatch_ind(VkExec *ex, const p_dispatch_ind *d) {
     const VkPipeInfo *info = NULL;
     VkPipeline p = vk_pipeline_compute(cs, &info);
     if (!p || !info) return warn_once(W_PIPELINE, "a compute pipeline could not be created: dispatches with it are skipped");
-    if (ex->render_disabled && vk_cond_trace > 0) {   // PW_COND_TRACE
+    if (ex->render_disabled && vk_cond_trace > 0) {   // MKWMP_COND_TRACE
         const uint8_t *k = gfx_shader_input_id(cs);
         vk_cond_trace--;
         rt_log("cond: f%llu indirect dispatch while disabled cs %02x%02x%02x%02x", (unsigned long long)vk_exec_presented,
@@ -387,8 +387,8 @@ static void op_dispatch_ind(VkExec *ex, const p_dispatch_ind *d) {
         B.c0_valid[2] = 0;   // the range no longer holds B.c0[2]
     }
     dispatch_first_store(ex, cs, NULL);
-    vk_ubo_watch(ex, NVN_STAGE_CS);   // PW_UBO_WATCH: uw1/uw2 missed the culling dispatch, an indirect one
-    vk_cs_hash(ex, d->caller, d->ind, 0);   // PW_CS_HASH (diag/vk_cs_hash.c)
+    vk_ubo_watch(ex, NVN_STAGE_CS);   // MKWMP_UBO_WATCH: uw1/uw2 missed the culling dispatch, an indirect one
+    vk_cs_hash(ex, d->caller, d->ind, 0);   // MKWMP_CS_HASH (diag/vk_cs_hash.c)
     uint32_t crumb = vk_crumb_begin(ex->cb, VK_CRUMB_DISPATCH, 0, 0, 0, 0, NULL, 0);
     vk_crumb_cs(crumb, gfx_shader_key(cs));
     vkCmdDispatchIndirect(ex->cb, ip.buffer, ip.offset);
@@ -511,7 +511,7 @@ static void op_draw_mesh_cs(VkExec *ex, const p_draw_mesh *d) {
     if (vk_dump_armed) vk_dump_draw_after(ex);
 }
 
-// The bind ops' effect on the replay state alone: 1 when op is one. The light walk (vk_exec.c, PW_REPLAY_WALK)
+// The bind ops' effect on the replay state alone: 1 when op is one. The light walk (vk_exec.c, MKWMP_REPLAY_WALK)
 // follows them without touching what the recording caches (bind_gen).
 int vk_exec_bind_state(VkExec *ex, uint32_t op, const void *payload) {
     switch (op) {
@@ -606,7 +606,7 @@ int vk_exec_bind_state(VkExec *ex, uint32_t op, const void *payload) {
 void vk_exec_op_draw(VkExec *ex, uint32_t op, const void *payload) {
     if (!dtl_b) vk_exec_draw_thread();
     if (op == OP_DRAW_MESH) {
-        // PW_MESH_SKIP (diagnosis, default 0; "ab": in the B blocks): task/mesh draws left out, to measure what they
+        // MKWMP_MESH_SKIP (diagnosis, default 0; "ab": in the B blocks): task/mesh draws left out, to measure what they
         // cost the GPU within one run (the mesh-as-compute form on a GTX 1050 Ti).
         static int skip = -1;
         if (skip < 0) skip = rt_knob("MESH_SKIP", "0");

@@ -10,7 +10,7 @@
 #include "hacks.h"
 #include "host.h"
 #include "kernel.h"
-#include "plugin/plugin.h"   // (Port World) plugins_exit
+#include "plugin/plugin.h"   // (MKWMP) plugins_exit
 #include "vk.h"
 #include "platform/platform.h"
 
@@ -118,7 +118,7 @@ static void get_info(Cpu *c, uint64_t pc) {
     case 8: v = 0; break;                       // debugger attached
     case 10: v = 0; break;                      // idle tick count
     case 11:                                    // random entropy
-        if (seed_random(c->x[3], &v)) break;   // core/hacks/seed.c: PW_SEED
+        if (seed_random(c->x[3], &v)) break;   // core/hacks/seed.c: MKWMP_SEED
         if (!plat_random(&v, sizeof v)) rt_fatal("GetInfo 11: no random bytes from the system");
         break;
     case 18: v = PROGRAM_ID; break;
@@ -234,7 +234,7 @@ static void svc_body(Cpu *c, uint32_t imm, uint64_t pc) {
                    // profile saved, logs flushed, exit code 0
         char at[160];
         rt_log("guest ExitProcess at %s; exiting", ldr_describe(pc, at, sizeof at));
-        plugins_exit();   // (Port World) the plugins' on_exit (mkw_plugin.h)
+        plugins_exit();   // (MKWMP) the plugins' on_exit (mkw_plugin.h)
         fs_save_flush();
         vk_pipeline_save();
         prof_write();

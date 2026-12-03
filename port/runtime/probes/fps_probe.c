@@ -1,4 +1,4 @@
-// --probe-fps: PW_FPS=auto's controller (core/boot/fps_auto.c) on synthetic frame times. Each case feeds frames of
+// --probe-fps: MKWMP_FPS=auto's controller (core/boot/fps_auto.c) on synthetic frame times. Each case feeds frames of
 // a fixed length and checks where the interval settles and how often it changed: a steady frame must give one
 // interval and no back and forth (the game's own rule taken to 4 would cycle 2, 3, 4 on 36 ms frames). Needs no game.
 #include <stdio.h>
@@ -175,7 +175,7 @@ int probe_fps(void) {
     expect("45 ms, then 200 ms frames for 60 s", iv, 4, changes, 1);
 
     // #655 (BC-250, RADV, 0.1.15): the CPU's clock follows its load, so a slower interval makes every frame slower. The
-    // race held 30 fps with PW_FPS=30 (28.4 at worst over 8 minutes, the big submission recorded in 17 ms), but auto,
+    // race held 30 fps with MKWMP_FPS=30 (28.4 at worst over 8 minutes, the big submission recorded in 17 ms), but auto,
     // once a heavy stretch took it to 4, stayed at 15 fps for minutes: there the same submission took 28.6 ms, and
     // no measure fitted 20 fps to come down. Modelled: 30 ms of work at full clock; the clock goes from 1 at 85 % busy
     // down to 0.5 at 60 % (linear between), following the load within ~10 frames. At interval 2 that is 30 ms (30
@@ -324,7 +324,7 @@ int probe_fps(void) {
     iv = feed(&a, 28.0, 1.0, 300, &changes);
     expect("a load out of a race, then 28 ms frames", start_iv, 2, changes + (iv != 2) * 99, 1);
 
-    // PW_LOGIC_HZ=120: the interval counts 120 Hz ticks, up to 8 (15 fps); lhz120c topped out at 30 fps with 4
+    // MKWMP_LOGIC_HZ=120: the interval counts 120 Hz ticks, up to 8 (15 fps); lhz120c topped out at 30 fps with 4
     static const struct { const char *what; double ms; int want; } at120[] = {
         {"120 Hz, 7 ms frames", 7.0, 1},   {"120 Hz, 15 ms frames", 15.0, 2}, {"120 Hz, 36 ms frames", 36.0, 5},
         {"120 Hz, 50 ms frames", 50.0, 6}, {"120 Hz, 120 ms frames", 120.0, 8},

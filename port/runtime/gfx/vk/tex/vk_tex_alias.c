@@ -16,7 +16,7 @@
 #include "vk_tex_internal.h"
 #include "platform/platform.h"
 
-// ---------------------------------------------------------------- aliases (PW_TEX_ALIAS)
+// ---------------------------------------------------------------- aliases (MKWMP_TEX_ALIAS)
 // Bytes per block and block size of the image's VkFormat (ASTC decodes to RGBA8, RGB expands to RGBA); 0 when the
 // VkFormat substitutes another one of unknown size.
 static int img_block(const Tex *e, int *bw, int *bh) {
@@ -111,14 +111,14 @@ Tex *entry_of(const tex_t *t) {
     Tex *e = nvn_hm_get(&by_key, &k);
     if (!e) {
         if (tex_alias < 0) {
-            tex_alias = cfg_bool("PW_TEX_ALIAS");
+            tex_alias = cfg_bool("MKWMP_TEX_ALIAS");
             rt_log("vk: texture aliases: %s", tex_alias ? "a new image takes the live image's content" : "a new image starts empty");
         }
         if (!(e = create_tex(t, &k, tex_alias))) return NULL;
         perf_count(PERF_CNT_TEX_NEW);
         long long flk_gap = vk_tex_flk_on() ? vk_tex_flk_gone_gap(&k) : -2;
         int flk_alias = 0;
-        vk_texture_trim_returned(&k);   // PW_TRIM_GUARD (vk_tex_evict.c): a texture a trim took, made again
+        vk_texture_trim_returned(&k);   // MKWMP_TRIM_GUARD (vk_tex_evict.c): a texture a trim took, made again
         // released entries of another descriptor at this address are replaced by the new one; a live one holding
         // GPU-written content is the alias source, preferring the one that differs only in swizzle (same_but_swizzle)
         int alias = 0;

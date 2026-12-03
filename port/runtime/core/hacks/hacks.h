@@ -1,11 +1,11 @@
 // Hacks that the console does not have, for playing and above all for developing faster: each
-// one off by default, with its PW_* key for the scripts and its row in the Hacks tab (ui/menu/settings_tabs.cpp).
+// one off by default, with its MKWMP_* key for the scripts and its row in the Hacks tab (ui/menu/settings_tabs.cpp).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
 
-// ---- turbo (turbo.c): the game runs `speed` times faster. PW_TURBO = off | hold | toggle (F2) | on | until,
-// PW_TURBO_SPEED = 2..8. The present pacer and the vsync thread run `speed` times faster and the guest clock
+// ---- turbo (turbo.c): the game runs `speed` times faster. MKWMP_TURBO = off | hold | toggle (F2) | on | until,
+// MKWMP_TURBO_SPEED = 2..8. The present pacer and the vsync thread run `speed` times faster and the guest clock
 // (rt_ticks) too, so the parts of the game that count frames and the parts that read the clock both speed up; the
 // window shows at most 60 of those frames a second.
 int turbo_speed(void);                     // the factor in effect now: 1 when off
@@ -14,25 +14,25 @@ uint64_t turbo_clock(uint64_t real_ticks); // the guest clock for a host tick co
 uint64_t rt_ticks_real(void);              // main.c: the host's clock in guest ticks; rt_ticks is turbo_clock of it
 int turbo_drop_present(uint64_t now_ns);   // 1: leave this frame out of the window (gfx_present.c)
 
-// ---- skip movies (skip.c): PW_SKIP_MOVIES=1 presses A while a cup opening plays
+// ---- skip movies (skip.c): MKWMP_SKIP_MOVIES=1 presses A while a cup opening plays
 void skip_file_opened(const char *path);   // fs_host.c: a romfs file opened
 void skip_movie_closed(void);              // ov_codec.c: a VP9 decoder finalized
 int skip_opening_playing(void);            // a cup opening's file opened and its decoder not closed yet (game.c)
 void skip_input(uint64_t *buttons);        // input.c: the buttons the game gets this tick
 
-// ---- fixed seed (seed.c): PW_SEED=<number> for the system's random entropy
-int seed_random(uint64_t sub, uint64_t *out);   // svc.c GetInfo 11: 1 and *out when PW_SEED is set
-int seed_time(int64_t *out);                    // ov_system.c: the clock with PW_SEED; 0 without it
+// ---- fixed seed (seed.c): MKWMP_SEED=<number> for the system's random entropy
+int seed_random(uint64_t sub, uint64_t *out);   // svc.c GetInfo 11: 1 and *out when MKWMP_SEED is set
+int seed_time(int64_t *out);                    // ov_system.c: the clock with MKWMP_SEED; 0 without it
 uint64_t seed_tick(uint64_t lr);                // patches.c set seed: the clock value the game seeds with at lr
 
-// ---- freeze (freeze.c): F3 / F4 with PW_FREEZE_KEYS=1, or ctl pause | step [N] | resume
+// ---- freeze (freeze.c): F3 / F4 with MKWMP_FREEZE_KEYS=1, or ctl pause | step [N] | resume
 void freeze_set(int on, int64_t steps);  // on: stop after `steps` more frames
 void freeze_present(void);               // the game's present: waits while frozen
 
-// ---- unlock everything (unlock.c): PW_UNLOCK_ALL=1 edits Play/account.sav when the game opens it
+// ---- unlock everything (unlock.c): MKWMP_UNLOCK_ALL=1 edits Play/account.sav when the game opens it
 int unlock_save(uint8_t *save, uint64_t size);  // the changes made; 0 for a save of another layout
 
-// ---- Classic Grand Prix and VS (classic.c): PW_CLASSIC_GP=1 / PW_CLASSIC_VS=1, every race of a Grand Prix cup / of
+// ---- Classic Grand Prix and VS (classic.c): MKWMP_CLASSIC_GP=1 / MKWMP_CLASSIC_VS=1, every race of a Grand Prix cup / of
 // VS is laps on one course
 void classic_seen(void *p, size_t n);      // ov_zstd.c: n bytes the host zstd decoder wrote (the archive, when it is)
 void classic_poll(void);                   // menu.cpp, each frame: a setting changed, the game's copies follow
@@ -42,4 +42,4 @@ void classic_poll(void);                   // menu.cpp, each frame: a setting ch
 // takes back (the seed, the logic rate).
 int hacks_locked(void);
 int hacks_lock(int on);
-int seed_used(void);        // seed.c: a seed came from PW_SEED this run
+int seed_used(void);        // seed.c: a seed came from MKWMP_SEED this run

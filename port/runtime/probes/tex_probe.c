@@ -694,18 +694,18 @@ static int test_textures(pool_t *tpool, pool_t *phys) {
 }
 
 // Device-local memory full (#443: RTX 3050 4 GB, chunks left empty drew a dark band): with the device-local heap capped
-// by PW_GPU_MEM_LIMIT_HEAP<n> (heap 0 on a discrete GPU, heap 1 on the Radeon 660M: the log's "mem: types" line),
+// by MKWMP_GPU_MEM_LIMIT_HEAP<n> (heap 0 on a discrete GPU, heap 1 on the Radeon 660M: the log's "mem: types" line),
 // fill what device-local memory is left, then back a physical pool; its chunk has to land outside device-local memory
 // and the GPU write through a virtual page has to read back. Skipped without a cap: it would fill a real GPU's VRAM.
 static int test_phys_full(uint8_t *h) {
     int capped = 0;
     for (int i = 0; i < 16 && !capped; i++) {
         char name[32];
-        snprintf(name, sizeof name, "PW_GPU_MEM_LIMIT_HEAP%d", i);
+        snprintf(name, sizeof name, "MKWMP_GPU_MEM_LIMIT_HEAP%d", i);
         capped = cfg_get(name) != NULL;
     }
     if (!capped) {
-        printf("probe-vkmem: physical pool with device-local memory full: skipped (needs PW_GPU_MEM_LIMIT_HEAP<n>=1 on "
+        printf("probe-vkmem: physical pool with device-local memory full: skipped (needs MKWMP_GPU_MEM_LIMIT_HEAP<n>=1 on "
                "the device-local heap)\n");
         return 0;
     }
@@ -753,7 +753,7 @@ static int test_gpu(void) {
     GCHECK(vk_pool_init(&tpool), "vk_pool_init of the texture pool");
     if (test_textures(&tpool, &phys)) return 1;
     if (test_phys_full(h)) return 1;
-    const char *cap = cfg_get("PW_SHADOW_SUBMIT");   // a measurement, off by default
+    const char *cap = cfg_get("MKWMP_SHADOW_SUBMIT");   // a measurement, off by default
     if (vk_mem_shadow_on() && cap && !strcmp(cap, "1") && test_capture(&pool)) return 1;
     VkMemStats st;
     vk_mem_stats(&st);

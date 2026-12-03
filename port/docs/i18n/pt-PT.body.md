@@ -152,7 +152,7 @@ experimente antes sem eles.
 
 Linux, com `uv`, `clang`, `lld`, `ninja`, SDL3, Opus, libvpx, zstd, xxHash, os cabeçalhos do Vulkan e VMA 3.4.0
 (pormenores em [tools/build/README.md](tools/build/README.md)). Coloque o seu dump em `game/` (`game/exefs`,
-`game/romfs`) ou defina `PW_GAME=<dir>`, e a partir da raiz do repositório:
+`game/romfs`) ou defina `MKWMP_GAME=<dir>`, e a partir da raiz do repositório:
 
 ```sh
 uv run python recomp/gen.py --exefs game/exefs --out build/generated --jobs 8 --patches recomp/patches-mkw.txt  # 1.8.0: patches-mkw-180.txt

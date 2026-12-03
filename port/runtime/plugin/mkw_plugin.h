@@ -1,7 +1,7 @@
-// (Port World) anarqz/mkw-recomp's header (branch native-ui at 1e8bfb49, MIT) as it is, so a plugin built against it
+// (MKWMP) anarqz/mkw-recomp's header (branch native-ui at 1e8bfb49, MIT) as it is, so a plugin built against it
 // (MKWMP's mod, built into the PS5 title) finds every entry where it looks. This runtime fills versions 1 and 2 and
 // what its later steps bring (plugin/README.md says which); an entry it does not fill is NULL, and a plugin tests it.
-// PortWorld's earlier names stay at the end (PW_PLUGIN_API_VERSION: what is filled).
+// MKWMP's earlier names stay at the end (MKWMP_PLUGIN_API_VERSION: what is filled).
 // mkw-recomp native plugin API, version 7 (version 1; a mod's settings and its options page in 2; images in 3; the pad
 // filter, the menu and the shown picture in 4; an overlay's triangles, textures and input in 5; the in-game menu's
 // settings for a plugin's own page in 6; the game clock and hacks_lock's MKW_HACK_CODE_MODS in 7). The one header a
@@ -412,7 +412,7 @@ typedef struct MkwPluginApi {
     // table is this plugin's and stays valid until the process ends. Any thread, from mkw_plugin_init on.
     const void *(*extension)(const char *name, uint32_t version);
 
-    // ---- version 7 (check size before use: a version 6 runtime ends at extension). (Kart World) mkw-recomp #1050.
+    // ---- version 7 (check size before use: a version 6 runtime ends at extension). (MKWMP) mkw-recomp #1050.
     // The game's clock and the host's: *game_ticks the game time since the first present in 60 Hz ticks (each present
     // adds its interval: 1 at 60 fps, 2 at 30, 4 at 15; a turbo makes it outrun real time), *mono_ns the runtime's
     // monotonic clock in ns (not the guest's: the turbo does not speed it up). The game time moves only at presents, so
@@ -535,9 +535,9 @@ typedef void (*MkwModPage)(const MkwPage *page);   // the export: MKW_PLUGIN_EXP
 
 #endif
 
-// (Port World) the names PortWorld's version 1 header gave these
-#ifndef PW_PLUGIN_H
-#define PW_PLUGIN_H
-#define PW_PLUGIN_API_VERSION 2   // versions 1 and 2 filled; later entries by size, NULL until filled
-#define PW_PLUGIN_EXPORT MKW_PLUGIN_EXPORT
+// (MKWMP) the names MKWMP's version 1 header gave these
+#ifndef MKWMP_PLUGIN_H
+#define MKWMP_PLUGIN_H
+#define MKWMP_PLUGIN_API_VERSION 2   // versions 1 and 2 filled; later entries by size, NULL until filled
+#define MKWMP_PLUGIN_EXPORT MKW_PLUGIN_EXPORT
 #endif

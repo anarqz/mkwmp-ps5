@@ -45,10 +45,10 @@ extern "C" {
 #include "input_map.h"
 #include "ui_ext.h"
 #include "ui_text.h"
-#include "version.h"   // (Port World) rt_version()->display
+#include "version.h"   // (MKWMP) rt_version()->display
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 extern const char rt_port_version[];
-int plugins_count(void);               // (Port World) plugin/plugin.c: the plugins started, for the Mods tab
+int plugins_count(void);               // (MKWMP) plugin/plugin.c: the plugins started, for the Mods tab
 const char *plugins_mod_name(int i);
 }
 
@@ -99,11 +99,11 @@ void Close() {
     if (menu_is_open()) menu_toggle(); // the menu's own close: the game's pad stays idle until every button is up
 }
 void Quit() { gfx_window_request_close(); } // as upstream's "Quit game"
-// (Port World) no Close game: the console has no start screen to go back to (services.to_start stays unset)
+// (MKWMP) no Close game: the console has no start screen to go back to (services.to_start stays unset)
 
 std::vector<overlay::ModLine> Mods() {
     std::vector<overlay::ModLine> out;
-    // (Port World) the plugins that started (a console has no mods folder to read: they are built into the title)
+    // (MKWMP) the plugins that started (a console has no mods folder to read: they are built into the title)
     for (int i = 0; i < plugins_count(); ++i) {
         overlay::ModLine line;
         line.folder = line.title = plugins_mod_name(i), line.on = true;
@@ -146,7 +146,7 @@ void Words() {
     t.mods_none = menu_text(UI_MODS_FILTER_NONE);
     t.on = menu_text(UI_MENU_ON);
     t.off = menu_text(UI_MENU_OFF);
-    t.version = pages::lay::fmt(menu_text(UI_MENU_VERSION), rt_port_version, rt_version()->display);   // (Port World)
+    t.version = pages::lay::fmt(menu_text(UI_MENU_VERSION), rt_port_version, rt_version()->display);   // (MKWMP)
 }
 
 // A new kit::Ui for the overlay: nothing of the last opening (a list of choices left open, the scroll, the focus).
@@ -196,7 +196,7 @@ int PushWidgetColours(const kit::Palette &p) {
 // opened: it became so with this frame; typing: a keyboard of the kit is up, so keys are typed and are not buttons.
 kit::Input TakeInput(bool active, bool opened, bool typing) {
     kit::Input in;
-    in.now_ms = plat_now_ms();   // (Port World) the runtime's clock: no SDL timer on the PS5
+    in.now_ms = plat_now_ms();   // (MKWMP) the runtime's clock: no SDL timer on the PS5
     if (!active) return in;
     {
         std::lock_guard<std::mutex> lock(H.input_lock);
@@ -339,7 +339,7 @@ int overlay_frame(const MenuTarget *t, int open_now) {
         pic.tex = static_cast<ImTextureID>(plugins_overlay_picture_id(&pw, &ph));
         pic.w = static_cast<float>(pw), pic.h = static_cast<float>(ph);
         const float s = H.scale > 0 ? H.scale : 1;
-        pic.on_stage = kit::Rect{0, 0, w / s, h / s};   // (Port World) the picture fills the screen: no bars around it on the console
+        pic.on_stage = kit::Rect{0, 0, w / s, h / s};   // (MKWMP) the picture fills the screen: no bars around it on the console
         H.ui->BeginFrame(dl, w, h, in);
         const int colours = PushWidgetColours(H.ui->theme.pal);
         showing = H.view->Frame(*H.ui, pic, open);
@@ -439,7 +439,7 @@ int overlay_boot_frame(const MenuTarget *t) {
 }
 
 void overlay_sdl_event(const union SDL_Event *given, float density) {
-#ifdef __PROSPERO__   // (Port World) no window on the console: the controller comes through input_pad_state (TakeInput)
+#ifdef __PROSPERO__   // (MKWMP) no window on the console: the controller comes through input_pad_state (TakeInput)
     (void)given, (void)density;
     return;
 #else

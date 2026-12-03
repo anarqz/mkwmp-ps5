@@ -139,10 +139,10 @@ typedef struct { void *p; } PlatCond;
 #define PLAT_COND_INIT {0}
 void plat_mutex_init(PlatMutex *m);
 void plat_mutex_lock(PlatMutex *m);
-void plat_mutex_lock_from(PlatMutex *m, uintptr_t ra);   // ra: the caller PW_LOCK_PROF names (plat_rmutex_lock's)
+void plat_mutex_lock_from(PlatMutex *m, uintptr_t ra);   // ra: the caller MKWMP_LOCK_PROF names (plat_rmutex_lock's)
 int plat_mutex_trylock(PlatMutex *m);     // 1 when acquired
 void plat_mutex_unlock(PlatMutex *m);
-int plat_lock_report(int holds, char *buf, int size);   // PW_LOCK_PROF=1: the locks waited on (holds, Linux only: kept
+int plat_lock_report(int holds, char *buf, int size);   // MKWMP_LOCK_PROF=1: the locks waited on (holds, Linux only: kept
                                                        // while a thread slept on them) longest since the last call
 void plat_mutex_lock_shared(PlatMutex *m);
 int plat_mutex_trylock_shared(PlatMutex *m);   // 1 when acquired
@@ -215,7 +215,7 @@ int plat_mem_reserve(uint64_t addr, uint64_t n, int watch);
 // n bytes of read-write memory anywhere, zero, backed only as pages are first written (plat_mem_protect may seal them);
 // NULL on failure. Kept until exit.
 void *plat_mem_alloc(size_t n);
-// (Port World) P12: CPU-only large buffer (RomFS decompression, pipeline cache save) backed by PS5 flexible memory
+// (MKWMP) P12: CPU-only large buffer (RomFS decompression, pipeline cache save) backed by PS5 flexible memory
 // (347 MiB idle on retail PS5) so it never takes direct memory or fails on direct-memory fragmentation. Falls back to
 // malloc/free when small or full.
 #ifdef __PROSPERO__
@@ -235,7 +235,7 @@ int plat_mem_poke(uint64_t addr, const void *src, size_t n);
 int plat_mem_peek(void *dst, uint64_t addr, size_t n);      // reads through the protection (Linux; Windows: memcpy)
 int64_t plat_threads_cpu_ns_named(const char *name);   // CPU time of this process's threads so named; -1 unknown
 // A write-fault hook that runs before the others and also gets the faulting host instruction (diagnostic write
-// watches, nvn2.c PW_GEN_WATCH); 1: handled, the write retries.
+// watches, nvn2.c MKWMP_GEN_WATCH); 1: handled, the write retries.
 void plat_mem_watch_hook(int (*fn)(uint64_t addr, uint64_t rip));
 // The page at addr: PLAT_PROT_* when committed, else PLAT_MEM_RESERVED or PLAT_MEM_FREE (not reserved by us). *end
 // gets the end of the run of pages in the same state, at most limit.
@@ -267,7 +267,7 @@ void plat_mem_fault_hook(int (*fn)(uint64_t addr));
 // memory.c lazy_fault): 1 when fn committed it and the access should run again. Not called on Linux, which commits on
 // touch by itself.
 void plat_mem_lazy_hook(int (*fn)(uint64_t addr));
-// The fault the hook is called for, on its thread (Linux; PW_EARLY_READ tells reads from writes and names the code):
+// The fault the hook is called for, on its thread (Linux; MKWMP_EARLY_READ tells reads from writes and names the code):
 // a write, and the faulting instruction's address.
 extern _Thread_local int plat_fault_write;
 extern _Thread_local uint64_t plat_fault_pc;
@@ -289,7 +289,7 @@ typedef struct {
     uintptr_t ret;             // rip in no module: the word at rsp, the caller's return address after a wild call
 } PlatCrash;
 void plat_crash_hook(void (*fn)(const PlatCrash *c));
-// (Port World, from anarqz/mkw-recomp's platform.h) Runs fn(arg) on this thread and returns 1. If a fault of the
+// (MKWMP, from anarqz/mkw-recomp's platform.h) Runs fn(arg) on this thread and returns 1. If a fault of the
 // kinds above except a stack overflow happens inside it and no memory hook takes it, fn is abandoned where it faulted
 // and this returns 0 with the fault in *why: for a plugin's code that must not end the game (plugin/ui_ext.c,
 // ui/shell/registry.c). What fn held (locks, memory) stays held; nothing of the runtime's may be locked inside it.
@@ -453,7 +453,7 @@ int plat_stderr_path(char *out, size_t cap);
 
 // ---- desktop: the in-game menu's "Copy system info" and "Open log folder"
 int plat_clipboard_set(const char *utf8);                 // replaces the clipboard's text; 1 on success
-// (Port World) an http(s) address in the system's browser (the PS5's own: the system service that opens it); 1 when
+// (MKWMP) an http(s) address in the system's browser (the PS5's own: the system service that opens it); 1 when
 // the system took it. The caller checked the address (plugin/ui_ext.c).
 int plat_open_url(const char *url);
 int plat_open_folder(const char *path);                   // shows the folder in the file manager; 1 on success

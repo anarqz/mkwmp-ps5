@@ -31,9 +31,9 @@ help:
 	@echo "check            the CI checks job except its build (ruff, docs, cfg rows, no-game-code grep, pytest)"
 	@echo "sysroot          glibc 2.31 sysroot for releases (no-op once built)"
 	@echo "dist             player's folder build/dist/linux (runtime and setup/)"
-	@echo "appimage         dist packed as build/release/portworld-VERSION-x86_64.AppImage"
-	@echo "appimage-aarch64 dist for AArch64, packed as build/release/portworld-VERSION-aarch64.AppImage"
-	@echo "windows          player's zip build/release/portworld-VERSION-windows-x64.zip"
+	@echo "appimage         dist packed as build/release/mkwmp-VERSION-x86_64.AppImage"
+	@echo "appimage-aarch64 dist for AArch64, packed as build/release/mkwmp-VERSION-aarch64.AppImage"
+	@echo "windows          player's zip build/release/mkwmp-VERSION-windows-x64.zip"
 	@echo "clean            remove build objects and packed releases, keep sources and caches"
 	@echo "Overrides: EXEFS, GEN, PATCHES, VERSION"
 
@@ -53,7 +53,7 @@ check:
 	uv run ruff check tools sm86
 	uv run tools/docs/check.py
 	uv run tools/git/cfg_rows.py
-	marker='PW_RECOMP_'"GENERATED_FROM_GAME_CODE"; \
+	marker='MKWMP_RECOMP_'"GENERATED_FROM_GAME_CODE"; \
 	if git grep -l -F "$$marker" -- ':!recomp/gen.py' ':!tools/git/pre-commit'; then exit 1; fi; \
 	if git ls-files | grep -Ei '\.(nso|nca|nsp|xci|keys|bfsha|bntx|zs)$$|(^|/)(main|sdk|subsdk[0-9]|rtld)$$'; then exit 1; fi
 	uv run pytest tests -q

@@ -37,7 +37,7 @@ static const GfxShader *int_io_variant(GfxShader *s, uint32_t um, uint32_t sm, i
     gfx_shader_reflect(v);
     for (int l = 0; l < 32; l++)
         if ((um | sm) >> l & 1) (out ? v->out : v->in)[l].type = um >> l & 1 ? GFX_TYPE_UINT : GFX_TYPE_SINT;
-    const char *dd = cfg_get("PW_SPIRV_INT_DUMP");   // the variants for spirv-val
+    const char *dd = cfg_get("MKWMP_SPIRV_INT_DUMP");   // the variants for spirv-val
     if (dd && *dd) {
         char path[PATH_CAP + 96], hex[65];
         gfx_shader_key_hex(key, hex);
@@ -108,7 +108,7 @@ static const GfxShader *int_image_variant(GfxShader *s, const GfxShaderAnswers *
             rt_log("gfx_shader: integer images %#llx/%#llx not patched in program %s: %s; using original shader",
                    (unsigned long long)a->img_uint, (unsigned long long)a->img_sint, hex, why ? why : "unknown reason");
             // Keep the failing input too: successful variants alone cannot reproduce a failed conversion offline.
-            const char *dd = cfg_get("PW_SPIRV_INT_DUMP");
+            const char *dd = cfg_get("MKWMP_SPIRV_INT_DUMP");
             if (dd && *dd) {
                 char path[PATH_CAP + 128];
                 plat_file_mkdir_p(dd);
@@ -126,7 +126,7 @@ static const GfxShader *int_image_variant(GfxShader *s, const GfxShaderAnswers *
     v->reflection_size = s->reflection_size;
     memcpy(v->cs_table, s->cs_table, sizeof v->cs_table), v->cs_known = s->cs_known;   // reflect places the resources by it
     gfx_shader_reflect(v);
-    const char *dd = cfg_get("PW_SPIRV_INT_DUMP");   // the variants for spirv-val
+    const char *dd = cfg_get("MKWMP_SPIRV_INT_DUMP");   // the variants for spirv-val
     if (dd && *dd) {
         char path[PATH_CAP + 96], hex[65];
         gfx_shader_key_hex(key, hex);

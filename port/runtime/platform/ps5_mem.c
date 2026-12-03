@@ -11,7 +11,7 @@
 //   the refusal) and no neighbour page loses an access it had. The loader seals modules to a console page (loader.c).
 // - plat_mem_alloc: a reservation backed a unit at a time by our own fault handler, on any access (lazy_alloc_fault).
 // - No read traps; the soft write watch (plat_mem_written, below: docs/PHASE4_DESIGN.md §3 step 2),
-//   only with PW_PS5_WRITE_WATCH=1 while it is validated (otherwise every range untracked, UINT64_MAX: version 1, §3).
+//   only with MKWMP_PS5_WRITE_WATCH=1 while it is validated (otherwise every range untracked, UINT64_MAX: version 1, §3).
 //   plat_mem_poke reports 0 (memory.c sets no read traps, as on Windows): the runtime writes directly, and faults.
 // - pstate keeps, per guest page, what was reserved, committed and how it was protected, as on Linux.
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -20,7 +20,7 @@
 #include <pthread.h>
 #include <pthread_np.h>
 #include <execinfo.h>
-#include <setjmp.h>   // (Port World) plat_guard_run
+#include <setjmp.h>   // (MKWMP) plat_guard_run
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -375,16 +375,16 @@ int plat_mem_reserve(uint64_t addr, uint64_t n, int watch) {
     (void)watch;   // the soft write watch covers every guest address (plat_mem_written)
     if (addr % UNIT || !n || addr + n > PS_LIMIT) return 0;
     n = up(n, UNIT);
-    // reservations in pieces of PW_PS5_RESERVE_MB (256 MiB), not the 16 GiB a fixed reservation may take: placing
+    // reservations in pieces of MKWMP_PS5_RESERVE_MB (256 MiB), not the 16 GiB a fixed reservation may take: placing
     // 64 KiB units inside a reservation split many thousands of times failed with ENOMEM with memory free, while a
     // fresh reservation took them (console runs 16-20, 2026-11-18). Smaller pieces split fewer times each.
     static uint64_t piece;
     if (!piece) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_RESERVE_MB");
+        const char *e = cfg_get("MKWMP_PS5_RESERVE_MB");
         uint64_t mb = e && atoll(e) > 0 ? (uint64_t)atoll(e) : 256;
         piece = up(mb << 20, UNIT) < PIECE ? up(mb << 20, UNIT) : PIECE;
-        rt_logf("ps5: guest reservations in pieces of %llu MiB (PW_PS5_RESERVE_MB)\n", (unsigned long long)(piece >> 20));
+        rt_logf("ps5: guest reservations in pieces of %llu MiB (MKWMP_PS5_RESERVE_MB)\n", (unsigned long long)(piece >> 20));
     }
     plat_mutex_lock(&vm_lock);
     if (!pstate) pstate = ps5_lazy_alloc(PS_LIMIT / PG, 0);
@@ -412,7 +412,7 @@ void *plat_mem_alloc(size_t n) { return ps5_lazy_alloc(n, 0); }
 // 16-20, 2026-11-18). A 2 MiB block of the game's memory that a commit covers whole and that holds nothing yet is
 // backed instead with one direct allocation mapped at once:
 // one mapping where there were 32. Everything else (edges, blocks with units already in them) stays with
-// libps5platform. PW_PS5_BIGCOMMIT=0 turns it off.
+// libps5platform. MKWMP_PS5_BIGCOMMIT=0 turns it off.
 #define BIG (2ull << 20)
 #define BIG_CAP (1u << 15)                     // 32768 blocks: 64 GiB of them
 static uint64_t big_key[BIG_CAP];              // block address + 1; 0 empty, 1 a deleted slot
@@ -421,7 +421,7 @@ static uint64_t big_key[BIG_CAP];              // block address + 1; 0 empty, 1 
 // backing all 2 MiB at the first commit held 1.2 GB the game never committed after 9 minutes (console run 58: 7,026
 // MiB of blocks, 5,791 readable, 1,204 never committed).
 static int64_t big_unit[BIG_CAP][BIG_UNITS];
-// (Port World) p207: 1:1 bit-exact cold guest-memory reclaimer (PW_PS5_RECLAIM, default 1):
+// (MKWMP) p207: 1:1 bit-exact cold guest-memory reclaimer (MKWMP_PS5_RECLAIM, default 1):
 //   U_NONE   = unbacked / decommitted
 //   U_LIVE   = backed & mapped at va (big_unit >= 0)
 //   U_PARKED = fixed reservation at va, phys kept in big_unit (>= 0) -> ~2 us warm-back on CPU touch
@@ -437,13 +437,13 @@ static void *big_zblob[BIG_CAP][BIG_UNITS];
 static uint16_t big_zlen[BIG_CAP][BIG_UNITS];
 static uint32_t big_stamp[BIG_CAP][BIG_UNITS];     // seconds since boot: park time (U_PARKED) or hot-until (U_LIVE)
 static uint32_t big_io[BIG_CAP][BIG_UNITS];        // p291: active syscall I/O window from ps5_mem_ensure_resident only
-// (memory roadmap, phase 3a) PW_PS5_INCOMP_PARK=1: an incompressible cold unit stays U_PARKED (its memory kept,
+// (memory roadmap, phase 3a) MKWMP_PS5_INCOMP_PARK=1: an incompressible cold unit stays U_PARKED (its memory kept,
 // a touch maps it back in ~2 us) instead of going back to U_LIVE with a 15-min cooldown, and is flagged here, so the
 // reclaim line can count how many the game touches again, and how long after: the units a swap store would hold.
 // Measurement only: no memory is given back.
 static uint8_t big_incomp[BIG_CAP][BIG_UNITS];
 static uint8_t big_texfree[BIG_CAP][BIG_UNITS];   // p282: parked from a free block of the texture heap
-static uint32_t texfree_swap_s;   // p283: PW_PS5_TEXFREE_SWAP_S, 0 = the store's usual age
+static uint32_t texfree_swap_s;   // p283: MKWMP_PS5_TEXFREE_SWAP_S, 0 = the store's usual age
 static uint64_t st_texfree_parked, st_texfree_swapped, st_texfree_discarded;
 static uint8_t swap_back[BIG_CAP][BIG_UNITS];   // p274: read back from the swap store once: it is not swapped out again
 static uint64_t st_incomp_parked, st_incomp_wake[4];   // woken under 60 s, 5 min, 15 min, later after parking
@@ -455,7 +455,7 @@ static int incomp_park_on(void) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_INCOMP_PARK");
+        const char *e = cfg_get("MKWMP_PS5_INCOMP_PARK");
         on = e && *e && atoi(e) != 0;
     }
     return on;
@@ -466,7 +466,7 @@ int sceKernelUsleep(unsigned microseconds);
 int32_t sceKernelMapFlexibleMemory(void **addr_in_out, size_t len, int prot, int flags);
 static volatile int32_t big_holder;   // tid holding big_lock, for the wait report
 
-// The game's memory carries the GPU bits in every mapping and protection (PW_PS5_GPU_ACCESS=0: CPU only):
+// The game's memory carries the GPU bits in every mapping and protection (MKWMP_PS5_GPU_ACCESS=0: CPU only):
 // RADV imports host memory by granting the GPU access with a protection change
 // (radv_ps5_buffer_from_ptr), and any later protection without the GPU bits would make the GPU fault on it. This lets
 // the runtime import the game's pools and alias its textures to them (memory = import) instead of copying them.
@@ -474,9 +474,9 @@ static int gpu_bits = -1;
 static int kp(int cpu) {   // a protection for the game's memory: cpu (KPROT_READ/WRITE bits), plus the GPU's when on
     if (gpu_bits < 0) {
         const char *cfg_get(const char *name);
-        // off unless PW_PS5_GPU_ACCESS=1: with it on and memory = import the game stopped before nnMain and the
+        // off unless MKWMP_PS5_GPU_ACCESS=1: with it on and memory = import the game stopped before nnMain and the
         // console dropped off the network (run 43, 2026-11-18); not yet known which of the two did it
-        const char *e = cfg_get("PW_PS5_GPU_ACCESS");
+        const char *e = cfg_get("MKWMP_PS5_GPU_ACCESS");
         gpu_bits = e && *e == '1' ? KPROT_GPU : 0;
     }
     return cpu ? cpu | (cpu & KPROT_WRITE ? gpu_bits : gpu_bits & 0x10) : 0;
@@ -484,7 +484,7 @@ static int kp(int cpu) {   // a protection for the game's memory: cpu (KPROT_REA
 
 // big_lock with a report: a wait of 2 s says who holds it and who waits (console run 21, 2026-11-18: the game stopped
 // before its first frame with this lock new, no fatal; a holder preempted while holding it would never let go).
-// (Port World) The cost of backing the game's memory, for the heartbeat (ps5_log.c; auditar.md §3, hypothesis that
+// (MKWMP) The cost of backing the game's memory, for the heartbeat (ps5_log.c; auditar.md §3, hypothesis that
 // it grows with the session): 64 KiB units backed (unit_back: allocate, map, zero, protect) and dropped, the time spent
 // backing (and the longest), and the waits for big_lock. Cumulative except the maximum, which the beat takes and clears.
 static volatile uint64_t st_unit_n, st_unit_ns, st_unit_max, st_drop_n, st_wait_n, st_wait_ns;
@@ -499,7 +499,7 @@ uint64_t ps5_largest_free_mib(void) {
 }
 static uint64_t ub_bytes_seen;   // M1: direct memory in the game's blocks (ub_bytes, read without big_lock)
 static int64_t ub_low = -1;   // M1: the lowest direct memory address of a game's block (-1 none yet)
-// (Port World) M1 diagnostic: direct memory free in all and in how many pieces, and where the game's blocks lie (the
+// (MKWMP) M1 diagnostic: direct memory free in all and in how many pieces, and where the game's blocks lie (the
 // lowest address of one, in MiB), walking the allocated ranges as PS5 Longshot Plus does (host/ps5/win32_ps5.c
 // direct_room_now; ~250 ranges, for the heartbeat once a minute).
 uint64_t ps5_direct_free_mib(uint64_t *pieces, uint64_t *guest_low_mib, uint64_t *guest_mib) {
@@ -519,7 +519,7 @@ uint64_t ps5_direct_free_mib(uint64_t *pieces, uint64_t *guest_low_mib, uint64_t
     if (guest_mib) *guest_mib = __atomic_load_n(&ub_bytes_seen, __ATOMIC_RELAXED) >> 20;
     return ((uint64_t)total - held) >> 20;
 }
-// P28 (PW_PS5_SPARE_MIB, 0 = off): a run of direct memory taken early, while the memory is still in one piece, and
+// P28 (MKWMP_PS5_SPARE_MIB, 0 = off): a run of direct memory taken early, while the memory is still in one piece, and
 // never mapped (no protection, no GPU bits: only the run is held). When an image or a staging buffer cannot be made
 // (late in a long session no free run is large enough: the 1920x1080 target of the final picture failed with the
 // largest free block at 26 MiB and the screen went black 2026-11-21), it is given back so the retry finds one
@@ -531,19 +531,19 @@ static uint64_t spare_size(void) {
     static int64_t mib = -1;
     if (mib < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_SPARE_MIB");
+        const char *e = cfg_get("MKWMP_PS5_SPARE_MIB");
         mib = e && *e ? atoll(e) : 0;
         if (mib < 0) mib = 0;
         mib = (mib + 1) & ~1ll;   // whole 2 MiB
     }
     return (uint64_t)mib << 20;
 }
-// (memory roadmap, phase 0g) PW_PS5_BALLAST_MIB=<MiB> (0 = off): direct memory held from the start and never
+// (memory roadmap, phase 0g) MKWMP_PS5_BALLAST_MIB=<MiB> (0 = off): direct memory held from the start and never
 // mapped, as the spare run is, in runs of 16 MiB: the title plays with that much less, as it does hours into a session.
 // A test that is clean with 1024 MiB of ballast has that margin. Taken once, on the mem watch's first tick; never given
 // back. Worst case: the title runs out of memory and closes.
 static uint64_t g_ballast_bytes;   // (phase 0) what ballast_once holds, for the balance line
-// (27/11, fable.md P4) PW_PS5_BALLAST_FREE_S=<s>: the ballast goes back to the system that many seconds after boot, so
+// (27/11, fable.md P4) MKWMP_PS5_BALLAST_FREE_S=<s>: the ballast goes back to the system that many seconds after boot, so
 // the ladder can check that the free memory comes back to >= 1.500 MiB within 60 s and the F4/F5 stop
 #define BALLAST_RUNS 256
 static int64_t g_ballast_at[BALLAST_RUNS];
@@ -555,7 +555,7 @@ static void ballast_release_tick(void) {
     if (done) return;
     if (when < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_BALLAST_FREE_S");
+        const char *e = cfg_get("MKWMP_PS5_BALLAST_FREE_S");
         when = e && *e ? atoi(e) : 0;
     }
     if (when <= 0 || ps5_now_s() < (uint32_t)when || !__atomic_load_n(&g_ballast_bytes, __ATOMIC_ACQUIRE)) return;
@@ -572,7 +572,7 @@ static void ballast_once(void) {
     static int32_t done;
     if (__atomic_exchange_n(&done, 1, __ATOMIC_ACQ_REL)) return;
     const char *cfg_get(const char *name);
-    const char *e = cfg_get("PW_PS5_BALLAST_MIB");
+    const char *e = cfg_get("MKWMP_PS5_BALLAST_MIB");
     int64_t mib = e && *e ? atoll(e) : 0;
     if (mib <= 0) return;
     int32_t sceKernelAllocateDirectMemory(int64_t, int64_t, size_t, size_t, int, int64_t *);
@@ -585,7 +585,7 @@ static void ballast_once(void) {
         held += run;
     }
     __atomic_store_n(&g_ballast_bytes, held, __ATOMIC_RELAXED);
-    rt_logf("ps5: ballast %llu of %lld MiB of direct memory held (PW_PS5_BALLAST_MIB); free now %llu MiB\n",
+    rt_logf("ps5: ballast %llu of %lld MiB of direct memory held (MKWMP_PS5_BALLAST_MIB); free now %llu MiB\n",
             (unsigned long long)(held >> 20), (long long)mib, (unsigned long long)ps5_direct_free_mib(NULL, NULL, NULL));
 }
 
@@ -602,7 +602,7 @@ void ps5_spare_tick(void) {   // gfx/vk/mem/vk_mem_log.c mem watch, every 500 ms
     if (spare_phys < 0 && sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), want, 0x200000, 12, &at) == 0) {
         spare_bytes = want, spare_taken++;
         __atomic_store_n(&spare_phys, at, __ATOMIC_RELEASE);
-        rt_logf("ps5: spare run of %llu MiB held (PW_PS5_SPARE_MIB; taken %llu times, used %llu)\n",
+        rt_logf("ps5: spare run of %llu MiB held (MKWMP_PS5_SPARE_MIB; taken %llu times, used %llu)\n",
                 (unsigned long long)(want >> 20), (unsigned long long)spare_taken, (unsigned long long)spare_used);
     }
     __atomic_store_n(&spare_lock, 0, __ATOMIC_RELEASE);
@@ -745,7 +745,7 @@ static int unit_back(uint64_t at_addr, int64_t *slot, uint32_t owner) {
     while (dt > m && !__atomic_compare_exchange_n(&st_unit_max, &m, dt, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
     return ok;
 }
-// (Port World) PW_PS5_UNIT_BLOCKS (default 1; 0: one direct allocation per unit and each released when dropped, as
+// (MKWMP) MKWMP_PS5_UNIT_BLOCKS (default 1; 0: one direct allocation per unit and each released when dropped, as
 // before). The direct memory under the game's units comes from blocks of UBLOCK (halved down to one unit when none
 // fits), cut unit after unit, and a unit the game gives back goes to a list of our own that the next units take first,
 // not back to the kernel. As PS5 Longshot does (host/ps5/win32_ps5.c direct_take and its free_units; GPL-3 like this
@@ -753,7 +753,7 @@ static int unit_back(uint64_t at_addr, int64_t *slot, uint32_t owner) {
 // went through a session and the direct memory ended in pieces: p146 and p148 (20/11) ended on a 53 MB staging buffer
 // with ~850 MiB free and "largest free block 49 MiB" (Longshot: 842 MiB free in 203 pieces). The same calls, memory type
 // and protections as before; only the size asked and that a drop keeps the memory. Under big_lock.
-// (Port World) p207/p208: 4 MiB refcounted releasable direct-memory slabs (PW_PS5_UNIT_BLOCKS, default 1).
+// (MKWMP) p207/p208: 4 MiB refcounted releasable direct-memory slabs (MKWMP_PS5_UNIT_BLOCKS, default 1).
 // Each slab holds 64 x 64 KiB units cut from the top of direct memory (ps5_unit_top); units are allocated in forward
 // physical order (ctzll) so the kernel coalesces adjacent vm_map_entry mappings, and whenever a slab drains to 0 live
 // units (and has no active background scan pin), the whole 4 MiB slab is returned to PS5 direct memory in one clean
@@ -782,14 +782,14 @@ static int unit_blocks(void) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_UNIT_BLOCKS");
+        const char *e = cfg_get("MKWMP_PS5_UNIT_BLOCKS");
         on = !e || !*e || atoi(e) != 0;
-        rt_logf("ps5: guest units %s (PW_PS5_UNIT_BLOCKS)\n",
+        rt_logf("ps5: guest units %s (MKWMP_PS5_UNIT_BLOCKS)\n",
                 on ? "cut from releasable 4 MiB direct-memory slabs (p208)" : "one direct allocation each");
     }
     return on;
 }
-// (Port World) M1 (PW_PS5_UNIT_TOP, default 0): the game's blocks from the top of direct memory. RADV and our images take
+// (MKWMP) M1 (MKWMP_PS5_UNIT_TOP, default 0): the game's blocks from the top of direct memory. RADV and our images take
 // theirs first fit from the bottom (radv_ps5_platform.c: search from 0); the game's 4 MiB slabs come from the top so
 // each kind stays on its own side and the free memory in one run between them.
 #define TOP_STEP (256ll << 20)
@@ -797,9 +797,9 @@ static int unit_top(void) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_UNIT_TOP");
+        const char *e = cfg_get("MKWMP_PS5_UNIT_TOP");
         on = e && *e && atoi(e) != 0;
-        if (on) rt_logf("ps5: the game's memory blocks from the top of direct memory (PW_PS5_UNIT_TOP)\n");
+        if (on) rt_logf("ps5: the game's memory blocks from the top of direct memory (MKWMP_PS5_UNIT_TOP)\n");
     }
     return on;
 }
@@ -838,7 +838,7 @@ static uint64_t g_heap_top_cnt;
 // own fallbacks do not count. Only the first two fields of PS5_Mesa 75238ae's struct radv_ps5_memory are read
 // (cpu, bytes). Classes: [0] 32-bit window (command streams, rings, descriptors), then by size: [1] <= 64 KiB,
 // [2] <= 2 MiB, [3] <= 8 MiB, [4] <= 32 MiB, [5] larger. Live count and bytes, and the peak bytes.
-struct pw_radv_memory_head { uint8_t *cpu; uint64_t bytes; };
+struct mkwmp_radv_memory_head { uint8_t *cpu; uint64_t bytes; };
 // p269 (fable.md P6): up to four of RADV's own big buffers, watched for the pages that left zero (ps5_radv_big_log)
 static uint8_t *radv_big_cpu[4];
 static uint64_t radv_big_bytes[4];
@@ -863,13 +863,13 @@ static uint64_t radv_n[6], radv_b[6], radv_peak[6], radv_fail;
 // the third field of PS5_Mesa's struct radv_ps5_memory is the direct-memory offset (-1 on the host).
 // PS5_Mesa 75238ae (mesa7523): physical is -1 when several 2 MiB-aligned chunks back the buffer (53cc83ff82b,
 // radv_ps5_memory_alloc_chunked: when no single free range fits); then chunks/chunk_count follow it.
-struct pw_radv_chunk { int64_t physical; uint64_t offset, bytes; };
-struct pw_radv_memory_full { uint8_t *cpu; uint64_t bytes; int64_t physical; struct pw_radv_chunk *chunks; uint32_t chunk_count; };
+struct mkwmp_radv_chunk { int64_t physical; uint64_t offset, bytes; };
+struct mkwmp_radv_memory_full { uint8_t *cpu; uint64_t bytes; int64_t physical; struct mkwmp_radv_chunk *chunks; uint32_t chunk_count; };
 static uint64_t radv_chunked_n, radv_chunked_b, radv_chunked_pieces;   // live buffers made of chunks, bytes, chunks
 #define OWN_PAGES (16ull << 30 >> 16)
 static uint64_t radv_owner[OWN_PAGES / 64];
 static void radv_owner_mark1(int64_t physical, uint64_t bytes, int on);
-static void radv_owner_mark(const struct pw_radv_memory_full *m, int on) {
+static void radv_owner_mark(const struct mkwmp_radv_memory_full *m, int on) {
     if (m->physical >= 0) { radv_owner_mark1(m->physical, m->bytes, on); return; }
     if (!m->chunks || !m->chunk_count) return;
     for (uint32_t i = 0; i < m->chunk_count && i < 4096; i++) radv_owner_mark1(m->chunks[i].physical, m->chunks[i].bytes, on);
@@ -892,13 +892,13 @@ static int radv_class(uint64_t bytes, int window32) {
 // radv_ps5_memory_alloc, the first four code addresses found on the stack above the wrap (RADV goes without frame
 // pointers, so a scan, not a walk) make a site; live count and bytes per site, and which site each buffer came from (by
 // its CPU address) so the free takes it off. mkw+offsets for llvm-addr2line on mkw.elf. Diagnostic only.
-// PW_RSITE_PROBE 1 brings it back; off since p243 (its 2 MiB table answered the question, phase 2 closing).
-#ifndef PW_RSITE_PROBE
-#define PW_RSITE_PROBE 0
+// MKWMP_RSITE_PROBE 1 brings it back; off since p243 (its 2 MiB table answered the question, phase 2 closing).
+#ifndef MKWMP_RSITE_PROBE
+#define MKWMP_RSITE_PROBE 0
 #endif
-#if PW_RSITE_PROBE
+#if MKWMP_RSITE_PROBE
 #define RSITE_MAX 96
-extern _Thread_local int pw_vk_alloc_tag;   // vk_device.c: 1 VMA's vkAllocateMemory, 2 ours (vk_mem_back.c), 0 neither
+extern _Thread_local int mkwmp_vk_alloc_tag;   // vk_device.c: 1 VMA's vkAllocateMemory, 2 ours (vk_mem_back.c), 0 neither
 #define RLIVE_BITS 17
 static struct { uint64_t w[6]; uint64_t n, b, peak; } rsite[RSITE_MAX];
 static int rsite_n;
@@ -909,7 +909,7 @@ __attribute__((noinline)) static void rsite_note(uintptr_t cpu, uint64_t bytes) 
     uint64_t w[6] = {0};
     // only RADV's code (p239: sizes such as 0x3c00000 passed for code addresses): mkw+0x11700000 up to the end of the
     // text (radv_gs_compute_setup at 0x1178b1a0 ... RADV last), each address once, up to four; the text is not read
-    // (execute-only). p241: w[4] says who called vkAllocateMemory (pw_vk_alloc_tag: 1 VMA, 2 our own pools, 0 none:
+    // (execute-only). p241: w[4] says who called vkAllocateMemory (mkwmp_vk_alloc_tag: 1 VMA, 2 our own pools, 0 none:
     // RADV's own buffers), since its callers lie outside RADV and the stack scan cannot tell them from sizes.
     const uint64_t exe = plat_exe_base(), lo = 0x11700000ull, text = 0x11da8f25ull;
     const uint64_t *sp = (const uint64_t *)__builtin_frame_address(0);
@@ -918,7 +918,7 @@ __attribute__((noinline)) static void rsite_note(uintptr_t cpu, uint64_t bytes) 
         if (sp[i] <= exe || o < lo || o >= text || (got && w[got - 1] == o)) continue;
         w[got++] = o;
     }
-    w[4] = (uint64_t)pw_vk_alloc_tag;
+    w[4] = (uint64_t)mkwmp_vk_alloc_tag;
     plat_mutex_lock(&rsite_mx);
     int k = 0;
     while (k < rsite_n && memcmp(rsite[k].w, w, sizeof w)) k++;
@@ -975,15 +975,15 @@ _Bool __wrap_radv_ps5_memory_alloc(uint64_t bytes, uint64_t alignment, _Bool win
     (void)window32;
     _Bool ok = __real_radv_ps5_memory_alloc(bytes, alignment, window32, out);
     if (!ok) { __atomic_add_fetch(&radv_fail, 1, __ATOMIC_RELAXED); return ok; }
-    const struct pw_radv_memory_head *h = out;
+    const struct mkwmp_radv_memory_head *h = out;
     uint64_t got = h->bytes;
     int k = radv_class(got, (uintptr_t)h->cpu < (4ull << 30));   // the same rule as the free's: by address
-    radv_owner_mark((const struct pw_radv_memory_full *)out, 1);
+    radv_owner_mark((const struct mkwmp_radv_memory_full *)out, 1);
     rsite_note((uintptr_t)h->cpu, got);
     {   // (phase 4.5, p267) every buffer of 32 MiB or more RADV asks for itself (not VMA's, not our pools), once, with
         // the time since boot: which fixed reserves are made and when (the mesh ring of 128 MiB, the zero block)
-        extern _Thread_local int pw_vk_alloc_tag;
-        if (got >= (32ull << 20) && !pw_vk_alloc_tag) {
+        extern _Thread_local int mkwmp_vk_alloc_tag;
+        if (got >= (32ull << 20) && !mkwmp_vk_alloc_tag) {
             // p269 (fable.md P6): the call site inside RADV (mkw+offset for llvm-addr2line) and, when the CPU maps it,
             // the buffer is kept to count the 64 KiB pages that are no longer zero (its real use; ps5_radv_big_log)
             uint64_t ra = (uint64_t)(uintptr_t)__builtin_return_address(0) - plat_exe_base();
@@ -1005,10 +1005,10 @@ _Bool __wrap_radv_ps5_memory_alloc(uint64_t bytes, uint64_t alignment, _Bool win
 }
 void __real_radv_ps5_memory_free(void *memory);
 void __wrap_radv_ps5_memory_free(void *memory) {
-    const struct pw_radv_memory_head *m = memory;
+    const struct mkwmp_radv_memory_head *m = memory;
     if (m && m->bytes) {
         int k = radv_class(m->bytes, (uintptr_t)m->cpu < (4ull << 30));
-        radv_owner_mark((const struct pw_radv_memory_full *)memory, 0);
+        radv_owner_mark((const struct mkwmp_radv_memory_full *)memory, 0);
         rsite_drop((uintptr_t)m->cpu, m->bytes);
         __atomic_sub_fetch(&radv_n[k], 1, __ATOMIC_RELAXED);
         __atomic_sub_fetch(&radv_b[k], m->bytes, __ATOMIC_RELAXED);
@@ -1175,18 +1175,18 @@ static void *zpool_head[ZPOOL_CLASSES];
 static PlatMutex zpool_lock = PLAT_MUTEX_INIT;
 static uint64_t zpool_flex_bytes, zpool_dir_bytes, zpool_used_bytes;
 // (phase 4.5, p254) the flexible part's cap: 200 MiB until p253, while ~115-123 MiB of the title's 720 flexible stayed
-// free all race long (p252) and the zpool took 60 MiB of direct memory on top. PW_PS5_ZPOOL_FLEX_MIB (default 288)
+// free all race long (p252) and the zpool took 60 MiB of direct memory on top. MKWMP_PS5_ZPOOL_FLEX_MIB (default 288)
 // moves ~88 of them to flexible memory; a refused flexible map still falls back to direct chunks as before.
 static uint64_t zpool_flex_max(void) {
     static uint64_t v;
     if (!v) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_ZPOOL_FLEX_MIB");
+        const char *e = cfg_get("MKWMP_PS5_ZPOOL_FLEX_MIB");
         long m = e && *e ? atol(e) : 288;
         if (m < 0) m = 0;
         if (m > 640) m = 640;
         v = ((uint64_t)m << 20) | 1;   // (bit 0: read)
-        rt_logf("ps5: zpool flexible part up to %ld MiB (PW_PS5_ZPOOL_FLEX_MIB)\n", m);
+        rt_logf("ps5: zpool flexible part up to %ld MiB (MKWMP_PS5_ZPOOL_FLEX_MIB)\n", m);
     }
     return v & ~1ull;
 }
@@ -1207,13 +1207,13 @@ static void *zpool_alloc(uint32_t len) {
     plat_mutex_lock(&zpool_lock);
     if (!zpool_head[c]) {
         void *chunk = NULL;
-        // (Kart World) only while the title's flexible memory keeps a floor free (PW_PS5_ZPOOL_FLEX_FLOOR_MIB, default 128):
+        // (MKWMP) only while the title's flexible memory keeps a floor free (MKWMP_PS5_ZPOOL_FLEX_FLOOR_MIB, default 128):
         // the cap above was set when ~115-123 MiB stayed free all race (p252), and with MKWMP built in a 20-minute online
         // session went down to 11 MiB free (2026-12-02); RomFS and the system take theirs from it. Under the floor the
         // chunk comes from direct memory, as when the flexible map is refused.
         static int64_t floor_b = -1;
         if (floor_b < 0) {
-            const char *e = cfg_get("PW_PS5_ZPOOL_FLEX_FLOOR_MIB");
+            const char *e = cfg_get("MKWMP_PS5_ZPOOL_FLEX_FLOOR_MIB");
             long m = e && *e ? atol(e) : 128;
             floor_b = (int64_t)(m < 0 ? 0 : m) << 20;
         }
@@ -1309,7 +1309,7 @@ static int unit_back_do(uint64_t at_addr, int64_t *slot, uint32_t owner) {
     int want_pin = (at_addr < 0x1030000000ull || at_addr >= 0x7000000000ull);
     int64_t phys = unit_take_kind(-1, owner, 0, want_pin);
     if (phys < 0) return 0;
-    // (Port World) E1 / PS5_PayloadSDK 3c22fb0: direct memory comes back with what it held before. Zero it through a
+    // (MKWMP) E1 / PS5_PayloadSDK 3c22fb0: direct memory comes back with what it held before. Zero it through a
     // private temporary mapping BEFORE mapping at at_addr, so no guest thread can ever see unzeroed bytes or have a
     // concurrent write wiped by memset(at_addr, 0, UNIT).
     void *fill = NULL;
@@ -1330,14 +1330,14 @@ static int unit_back_do(uint64_t at_addr, int64_t *slot, uint32_t owner) {
 // ---- (phase 3 reopened, p271; fable.md P3 27/11) Swap store: guest units cold for SWAP_AGE_S (p243's probe:
 // 0 re-reads after 15 min) go to a file on the second internal drive when free memory is short: an incompressible
 // parked unit as its 64 KiB, a packed unit as its zstd blob. A touch reads it back (fault path, outside big_lock, with
-// the unit U_RESTORING as for a packed one) and checks its XXH3 hash. PW_PS5_SWAP=1; PW_PS5_SWAP_MIB (2048) the file's
-// size; PW_PS5_SWAP_FREE_MIB (2000): only below that much free direct memory. Worst case: the title closes (a bad
+// the unit U_RESTORING as for a packed one) and checks its XXH3 hash. MKWMP_PS5_SWAP=1; MKWMP_PS5_SWAP_MIB (2048) the file's
+// size; MKWMP_PS5_SWAP_FREE_MIB (2000): only below that much free direct memory. Worst case: the title closes (a bad
 // read); no kernel mapping beyond what packing does.
 #define XXH_INLINE_ALL   // (as vk_texpre.c: the library is header-only in this build)
 #include <xxhash.h>
 static uint32_t SWAP_AGE_S = 1800u;   // p292: 30 min raw-only (~0.65 re-reads/min in p290; 900 s had 6.2/min in p291)
-static int swap_once;   // PW_PS5_SWAP_ONCE=1: a unit read back is not swapped out again (p274: worse, off)
-static int swap_packed_mode = 0;   // p291: PW_PS5_SWAP_PACKED (0 off by default: keep compressed ~4:1 blobs in RAM; 1 on)
+static int swap_once;   // MKWMP_PS5_SWAP_ONCE=1: a unit read back is not swapped out again (p274: worse, off)
+static int swap_packed_mode = 0;   // p291: MKWMP_PS5_SWAP_PACKED (0 off by default: keep compressed ~4:1 blobs in RAM; 1 on)
 static int swap_fd = -1;
 static uint32_t *swap_wtime;   // p273: when each slot was written (s since boot)
 static uint64_t st_swap_in_kind[2][4];   // p273: read back, raw unit / packed blob, by time on disk <1m <5m <15m >=15m
@@ -1562,11 +1562,11 @@ static int lib_commit(uint64_t a, uint64_t n) {
 
 int plat_mem_commit(uint64_t addr, size_t n) {
     if (!n) return 1;
-    if (big_on < 0) {   // PW_PS5_BIGCOMMIT, or ps5_bigcommit in portworld.ini: 0 keeps every commit on libps5platform
+    if (big_on < 0) {   // MKWMP_PS5_BIGCOMMIT, or ps5_bigcommit in mkwmp.ini: 0 keeps every commit on libps5platform
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_BIGCOMMIT");
+        const char *e = cfg_get("MKWMP_PS5_BIGCOMMIT");
         big_on = e && *e == '1';   // off unless asked: with it the game hung before its first frame (runs 21-26)
-        rt_logf("ps5: guest memory in 2 MiB blocks %s (PW_PS5_BIGCOMMIT)\n", big_on ? "on" : "off");
+        rt_logf("ps5: guest memory in 2 MiB blocks %s (MKWMP_PS5_BIGCOMMIT)\n", big_on ? "on" : "off");
     }
     int ok = 1;
     big_enter();
@@ -1866,7 +1866,7 @@ int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end) {
 // and the kernel write into guest memory (ps5_ww_note: commit, decommit, file reads, sockets). A query lists the marked
 // pages of the range and, on reset, clears them (an exchange per page: a store marking after the clear is seen next
 // time). Nothing here touches page protection: the protection watch (mprotect, CPU read-only with the GPU's bits) hung
-// the whole console at its fourth run (p83f, 2026-11-19). Only with PW_PS5_WRITE_WATCH=1 while it is validated (the
+// the whole console at its fourth run (p83f, 2026-11-19). Only with MKWMP_PS5_WRITE_WATCH=1 while it is validated (the
 // marks are made either way); otherwise untracked (UINT64_MAX), as version 1.
 #define WW_TABLE (1ull << 27)   // cpu.h WW_PAGES: PS_LIMIT / PG
 uint8_t *rt_ww_mark;            // cpu.h; set before any game code runs (ww_init from the first plat_mem_reserve)
@@ -1882,9 +1882,9 @@ static void ww_init(void) {   // the table: lazy, a 64 KiB unit backed at the fi
 static int ww_on(void) {
     if (ww_state < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_WRITE_WATCH");
+        const char *e = cfg_get("MKWMP_PS5_WRITE_WATCH");
         ww_state = rt_ww_mark && e && *e == '1';   // off (untracked) until validated: ps5_write_watch = 1
-        rt_logf("ps5: soft write watch %s (PW_PS5_WRITE_WATCH)\n", ww_state ? "on" : "off");
+        rt_logf("ps5: soft write watch %s (MKWMP_PS5_WRITE_WATCH)\n", ww_state ? "on" : "off");
     }
     return ww_state;
 }
@@ -2064,7 +2064,7 @@ static uintptr_t code_lo, code_hi;   // the executable's code (ps5_exe_code), re
 #define UC_SP(u) PS5_UC_SP(u)
 #define UC_ERR(u) PS5_UC_ERR(u)
 
-// (Port World) plat_guard_run (platform.h), as anarqz/mkw-recomp's linux_mem.c: the thread's innermost guard and the
+// (MKWMP) plat_guard_run (platform.h), as anarqz/mkw-recomp's linux_mem.c: the thread's innermost guard and the
 // fault it took; fault_handler jumps back to it once every memory hook above has declined the fault.
 static _Thread_local sigjmp_buf *guard_jb;
 static _Thread_local PlatCrash guard_why;
@@ -2107,7 +2107,7 @@ static void fault_handler(int sig, siginfo_t *si, void *uc) {
     if (mem && fault_hook && fault_hook(addr)) return;
     uintptr_t rip = (uintptr_t)UC_PC(u), exe = (uintptr_t)__ehdr_start;
     int ours = rip >= code_lo && rip < code_hi, readable = plat_mem_readable(rip, 1);
-    if (guard_jb && sig != SIGABRT) {   // (Port World) inside plat_guard_run: the guarded call ends here, the game goes on
+    if (guard_jb && sig != SIGABRT) {   // (MKWMP) inside plat_guard_run: the guarded call ends here, the game goes on
         sigjmp_buf *jb = guard_jb;
         // a built-in plugin is part of the title: "mkw" as the runtime's own code, "no module" for a wild jump
         guard_why = (PlatCrash){sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
@@ -2172,7 +2172,7 @@ static void fault_install(void) {   // once, and every caller returns after it i
     pthread_once(&once, fault_install_once);
 }
 
-int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {   // (Port World) platform.h
+int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {   // (MKWMP) platform.h
     sigjmp_buf jb;
     sigjmp_buf *outer = guard_jb;
     fault_install();
@@ -2238,7 +2238,7 @@ int plat_mem_read(uint64_t addr, void *out, size_t n) {
 int plat_mem_readable(uint64_t addr, uint64_t n) {
     uint8_t b;
     uint64_t len = n ? n : 1;
-    // (Kart World) mkw-recomp cb6120ed: a range up to or past 2^64 (no user memory up there) wrapped its end, the loop
+    // (MKWMP) mkw-recomp cb6120ed: a range up to or past 2^64 (no user memory up there) wrapped its end, the loop
     // read nothing and this said yes to a frame walk's 16 bytes at 0xfffffffffffffff8.
     if (len > UINT64_MAX - addr) return 0;
     uint64_t end = addr + len;
@@ -2256,7 +2256,7 @@ void *plat_aligned_alloc(size_t size, size_t align) {   // posix_memalign: the p
 
 void plat_aligned_free(void *p) { free(p); }
 
-// PW_PS5_ZERO_SCAN=1 (ps5_zero_scan, from the heartbeat once a minute): how much of the guest's 2 MiB blocks holds
+// MKWMP_PS5_ZERO_SCAN=1 (ps5_zero_scan, from the heartbeat once a minute): how much of the guest's 2 MiB blocks holds
 // nothing but zeros, in the pages that are committed and readable: memory the console backs that the game never wrote
 // Each block is read under big_lock, the lock commit and decommit back and drop units under, so a
 // unit cannot be unmapped mid-read (run 64 faulted at 782 s reading one under vm_lock, which they do not take); a
@@ -2266,7 +2266,7 @@ void ps5_zero_scan(double at_s) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_ZERO_SCAN");
+        const char *e = cfg_get("MKWMP_PS5_ZERO_SCAN");
         on = e && e[0] == '1';
     }
     if (!on || !pstate) return;
@@ -2306,7 +2306,7 @@ void ps5_zero_scan(double at_s) {
             (unsigned long long)empty_blocks, (unsigned long long)(uncommitted >> 20), (unsigned long long)(sealed >> 20));
 }
 
-// (Port World) P12: PS5 flexible memory (347 MiB idle on retail PS5) for large CPU-only buffers (RomFS Zstd
+// (MKWMP) P12: PS5 flexible memory (347 MiB idle on retail PS5) for large CPU-only buffers (RomFS Zstd
 // decompression in nup_read, pipeline cache save buffer) that never touch the GPU and must not fail when direct
 // memory is fragmented (p183-mesa7523-bc7: 46.2 MB .bntx.zs failed with largest free block 15 MiB while 347 MiB
 // of flexible memory sat empty).
@@ -2417,12 +2417,12 @@ void plat_flex_free(void *p) {
     }
 }
 
-// (Port World) p206: read-only 1:1 guest-memory audit probe (PW_PS5_MEM_PROBE=1, off by default).
+// (MKWMP) p206: read-only 1:1 guest-memory audit probe (MKWMP_PS5_MEM_PROBE=1, off by default).
 // Runs once on the background heartbeat thread to measure exact backed MiB by NVN pool kind (heap, GPU-imported,
 // lazy unimported, 0x18c physical), all-zero units, and zstd -1 compressibility without stalling any game thread.
 void ps5_mem_probe_log(void) {
     const char *cfg_get(const char *name);
-    const char *e = cfg_get("PW_PS5_MEM_PROBE");
+    const char *e = cfg_get("MKWMP_PS5_MEM_PROBE");
     if (!e || atoi(e) == 0) return;
     extern int vk_mem_guest_kind(uint64_t addr) __attribute__((weak));
     extern void vram_log_now(void) __attribute__((weak));
@@ -2490,7 +2490,7 @@ void ps5_mem_probe_log(void) {
     if (vram_log_now) vram_log_now();
 }
 
-// ---- (Port World) p207: background 1:1 cold guest-memory reclaimer (PW_PS5_RECLAIM, default 1).
+// ---- (MKWMP) p207: background 1:1 cold guest-memory reclaimer (MKWMP_PS5_RECLAIM, default 1).
 // Two-pass cooling (inspired by ps5-lichii's kernel-calls.md):
 //   1. Park cold unpinned PS_RW CPU-only 64 KiB units (keeping phys for >= 4 s; warm-back ~2 us if touched).
 //   2. Reclaim units untouched for >= 4 s: all-zero -> U_ZERO (0 B), compressible -> zstd-1 in flexible-memory zpool,
@@ -2502,7 +2502,7 @@ static int unit_all_rw(uint64_t ub) {
     return 1;
 }
 
-// (memory roadmap, phase 3b) PW_PS5_SWAP_BENCH_MIB=<MiB> (0 = off): on the reclaimer's thread, before it
+// (memory roadmap, phase 3b) MKWMP_PS5_SWAP_BENCH_MIB=<MiB> (0 = off): on the reclaimer's thread, before it
 // starts, write that many MiB to swap/bench.bin in the data folder (the external drive: the working directory) in
 // 64 KiB units, read them back in a scrambled order, compare, log the speeds and delete the file. What a swap store's
 // unit costs on this drive. Measurement only.
@@ -2511,16 +2511,16 @@ static int unit_all_rw(uint64_t ub) {
 #include <sys/stat.h>
 static void swap_bench(void) {
     const char *cfg_get(const char *name);
-    const char *e = cfg_get("PW_PS5_SWAP_BENCH_MIB");
+    const char *e = cfg_get("MKWMP_PS5_SWAP_BENCH_MIB");
     long mib = e && *e ? atol(e) : 0;
     if (mib <= 0) return;
     uint32_t n = (uint32_t)(mib * 16);   // 64 KiB units
     uint8_t *buf = malloc(UNIT), *chk = malloc(UNIT);
     if (!buf || !chk) { free(buf), free(chk); return; }
     // an absolute path: the console's open() refused the relative one with EINVAL (p221, 23/11)
-    const char *root = getenv("PW_PS5_ROOT");
+    const char *root = getenv("MKWMP_PS5_ROOT");
     char dir[160], path[192];
-    snprintf(dir, sizeof dir, "%s/swap", root && *root ? root : "/mnt/ext1/homebrew/PPSA99180/mkwps5");
+    snprintf(dir, sizeof dir, "%s/swap", root && *root ? root : "/mnt/ext1/homebrew/PPSA99180/mkwmp");
     snprintf(path, sizeof path, "%s/bench.bin", dir);
     mkdir(dir, 0777);
     int fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
@@ -2554,44 +2554,44 @@ static void swap_bench(void) {
     free(buf), free(chk);
 }
 
-// p271: the swap store's file and tables, on the reclaimer's thread before it starts (PW_PS5_SWAP=1)
+// p271: the swap store's file and tables, on the reclaimer's thread before it starts (MKWMP_PS5_SWAP=1)
 static void swap_init(void) {
     const char *cfg_get(const char *name);
-    const char *e = cfg_get("PW_PS5_SWAP");
+    const char *e = cfg_get("MKWMP_PS5_SWAP");
     if (!(e && *e && atoi(e) != 0)) return;
-    const char *m = cfg_get("PW_PS5_SWAP_MIB"), *f = cfg_get("PW_PS5_SWAP_FREE_MIB");
+    const char *m = cfg_get("MKWMP_PS5_SWAP_MIB"), *f = cfg_get("MKWMP_PS5_SWAP_FREE_MIB");
     long mib = m && *m ? atol(m) : 2048;
     if (f && *f) swap_free_mib = (uint32_t)atol(f);
-    const char *so = cfg_get("PW_PS5_SWAP_ONCE");
+    const char *so = cfg_get("MKWMP_PS5_SWAP_ONCE");
     swap_once = so && *so && atoi(so) != 0;
-    const char *sp = cfg_get("PW_PS5_SWAP_PACKED");
+    const char *sp = cfg_get("MKWMP_PS5_SWAP_PACKED");
     if (sp && *sp) swap_packed_mode = atoi(sp) != 0 ? 1 : 0;
-    const char *ag = cfg_get("PW_PS5_SWAP_AGE_S");
+    const char *ag = cfg_get("MKWMP_PS5_SWAP_AGE_S");
     if (ag && *ag && atol(ag) >= 60) SWAP_AGE_S = (uint32_t)atol(ag);
     if (mib < 64 || mib > 16384) mib = 2048;
     uint32_t n = (uint32_t)(mib * 16);
-    const char *root = getenv("PW_PS5_ROOT");
+    const char *root = getenv("MKWMP_PS5_ROOT");
     char dir[160], path[192];
-    snprintf(dir, sizeof dir, "%s/swap", root && *root ? root : "/mnt/ext1/homebrew/PPSA99180/mkwps5");
+    snprintf(dir, sizeof dir, "%s/swap", root && *root ? root : "/mnt/ext1/homebrew/PPSA99180/mkwmp");
     snprintf(path, sizeof path, "%s/store.bin", dir);
     mkdir(dir, 0777);
     swap_freel = malloc(sizeof *swap_freel * n), swap_hash = calloc(n, sizeof *swap_hash);
     swap_wtime = calloc(n, sizeof *swap_wtime);
     for (int i = 0; i < DCTX_POOL_N; i++) swap_rbuf[i] = malloc(UNIT);
     int fd = -1;
-    // p279: PW_PS5_SWAP_SHM=1 keeps the store in system RAM instead of the drive: the shared object /mkwps5store, made
+    // p279: MKWMP_PS5_SWAP_SHM=1 keeps the store in system RAM instead of the drive: the shared object /mkwmpstore, made
     // and held by the shmkeep.elf payload (p278 measured that the title maps it). Same pread/pwrite; pages only cost RAM
     // once written. It must be at least the store's size; otherwise the store stays off.
-    const char *sh = cfg_get("PW_PS5_SWAP_SHM");
+    const char *sh = cfg_get("MKWMP_PS5_SWAP_SHM");
     if (sh && *sh && atoi(sh) != 0) {
-        fd = shm_open("/mkwps5store", O_RDWR, 0);
+        fd = shm_open("/mkwmpstore", O_RDWR, 0);
         struct stat stt;
         if (fd >= 0 && (fstat(fd, &stt) != 0 || stt.st_size < (off_t)mib << 20)) {
             rt_logf("ps5: swap store: off (shared object %lld MiB, needs %ld)\n", (long long)(stt.st_size >> 20), mib);
             close(fd);
             return;
         }
-        snprintf(path, sizeof path, "shared object /mkwps5store (system RAM)");
+        snprintf(path, sizeof path, "shared object /mkwmpstore (system RAM)");
     } else {
         fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);   // disposable: a new one each run
     }
@@ -2604,7 +2604,7 @@ static void swap_init(void) {
     swap_slots = n, swap_nfree = n;
     swap_fd = fd;
     rt_logf("ps5: swap store on: %s, %ld MiB in 64 KiB slots; units cold for %u s or more, below %u MiB free "
-            "(PW_PS5_SWAP, phase 3)\n", path, mib, SWAP_AGE_S, swap_free_mib);
+            "(MKWMP_PS5_SWAP, phase 3)\n", path, mib, SWAP_AGE_S, swap_free_mib);
 }
 
 // p271: one pass of the swap store's writer (the reclaimer's thread): up to max units cold for SWAP_AGE_S (incompressible
@@ -2686,7 +2686,7 @@ static void swap_pass(uint32_t now, uint32_t max) {
 // the game's blocks (ub), the zpool, the spare run and the ballast, direct free and flexible free and configured; then
 // the process's mappings walked with sceKernelVirtualQuery (bytes committed as flexible, direct, stack and other, and
 // the names that hold the most of each). tools/run/balance.py checks that the owners plus free make 12,016 + 720 MiB
-// within 150. PW_BALANCE_S (default 60, 0 off) between lines; also at the reclaim thread's second 1 (boot1s) and at
+// within 150. MKWMP_BALANCE_S (default 60, 0 off) between lines; also at the reclaim thread's second 1 (boot1s) and at
 // the first frame (frame1, from vk_mem_log.c): the boot photograph of step 0f. took: how long it all took.
 // (memory roadmap, phase 2, the «gaps» probe) The free runs of direct memory: how many, by size, where, and between whose
 // allocations (R: RADV, G: the game's 4 MiB slabs, O: anything else: C heap, shm, zpool, spare, our own), plus the
@@ -2860,7 +2860,7 @@ void ps5_balance_log(const char *tag) {
     ps5_region_census();    // p285
 }
 
-// p281 (Pit Stop fff608d/578bbb7, MIT; P3 of docs/MEMORY_ROADMAP.md): PW_PS5_TEXHEAP_CENSUS=1 walks, once a
+// p281 (Pit Stop fff608d/578bbb7, MIT; P3 of docs/MEMORY_ROADMAP.md): MKWMP_PS5_TEXHEAP_CENSUS=1 walks, once a
 // minute, agl::TextureDataMgr's compactible heap over its texture pool (nvn_api_core.c finds the pool), read only, and
 // logs its blocks by mark with how much of each is live (backed), parked, packed or swapped, zero: on their console the
 // free blocks held 300-1,349 MiB backed, the game's growth. Layout (1.8.0, theirs): the control object right after the
@@ -2870,7 +2870,7 @@ void ps5_balance_log(const char *tag) {
 // brings a parked, packed or swapped unit back.
 extern uint64_t nvn_agl_tex_pool_base, nvn_agl_tex_pool_size;
 #include "version.h"   // rt_main_addr, rt_version
-// (Kart World, 1.9.0) The walks below read 1.8.0's main addresses (vtables, the heap roots): another version's main
+// (MKWMP, 1.9.0) The walks below read 1.8.0's main addresses (vtables, the heap roots): another version's main
 // has other data there, so they run only on 1.8.0 (the texture pool is found on 1.8.0 only too, nvn_api_core.c).
 static int heap_walks_known(void) { return rt_version()->number == 180; }
 // p283: a descriptor in a parked or packed unit is read through plat_mem_peek_unit (no wake), one unit cached per walk
@@ -2913,7 +2913,7 @@ static void ps5_texheap_census(void) {
     static uint32_t last;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_TEXHEAP_CENSUS");
+        const char *e = cfg_get("MKWMP_PS5_TEXHEAP_CENSUS");
         on = e && *e && atoi(e) != 0;
     }
     uint64_t base = __atomic_load_n(&nvn_agl_tex_pool_base, __ATOMIC_ACQUIRE), size = nvn_agl_tex_pool_size;
@@ -2961,14 +2961,14 @@ static void ps5_texheap_census(void) {
                 m[k].bytes / M, m[k].st[0] / M, m[k].st[1] / M, m[k].st[2] / M, m[k].st[3] / M);
 }
 
-// p285 (P3): PW_PS5_REGION_CENSUS=1, every 120 s, the game's resident memory (live + parked 64 KiB units of our 2 MiB
+// p285 (P3): MKWMP_PS5_REGION_CENSUS=1, every 120 s, the game's resident memory (live + parked 64 KiB units of our 2 MiB
 // blocks) by 256 MiB of guest address, the 12 largest regions: p284 showed game_ub growing outside the heap tree.
 static void ps5_region_census(void) {
     static int on = -1;
     static uint32_t last;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_REGION_CENSUS");
+        const char *e = cfg_get("MKWMP_PS5_REGION_CENSUS");
         on = e && *e && atoi(e) != 0;
     }
     uint32_t now = (uint32_t)(plat_now_ns() / 1000000000ull);
@@ -3004,7 +3004,7 @@ static void ps5_region_census(void) {
     rt_logf("%s\n", line);
 }
 
-// p284 (P3; Pit Stop a6f38b8 MKW_HEAP_CENSUS, MIT, adapted): PW_PS5_HEAP_CENSUS=1 walks the game's heap tree every 120 s,
+// p284 (P3; Pit Stop a6f38b8 MKW_HEAP_CENSUS, MIT, adapted): MKWMP_PS5_HEAP_CENSUS=1 walks the game's heap tree every 120 s,
 // read only (th_rd: parked units peeked, never woken), and logs the heaps holding the most resident memory (live +
 // parked units over the heap's range), with ExpHeap free blocks still resident. The question: which heap grows in
 // game_ub from min 25 to 40 (p283), outside agl::TextureDataMgr's. 1.8.0 layout (theirs): roots main+0x37be5f0 (count,
@@ -3079,7 +3079,7 @@ static void ps5_heap_census(void) {
     static uint32_t last;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_HEAP_CENSUS");
+        const char *e = cfg_get("MKWMP_PS5_HEAP_CENSUS");
         on = e && *e && atoi(e) != 0;
     }
     uint32_t now = (uint32_t)(plat_now_ns() / 1000000000ull);
@@ -3118,17 +3118,17 @@ static void ps5_heap_census(void) {
     }
 }
 
-// p287 (P3's criterion: free >= 1,500): PW_PS5_HEAPFREE=1 adds the free blocks (1 MiB or more) of every game
-// ExpHeap to the ranges texfree parks and, with PW_PS5_TEXFREE_DISCARD, discards: p284 found ~560 MiB of nearly empty
+// p287 (P3's criterion: free >= 1,500): MKWMP_PS5_HEAPFREE=1 adds the free blocks (1 MiB or more) of every game
+// ExpHeap to the ranges texfree parks and, with MKWMP_PS5_TEXFREE_DISCARD, discards: p284 found ~560 MiB of nearly empty
 // heaps (an unnamed 274 MiB, EnvMap 220, BancComposeHeap 70) resident the whole session. Same safety as the texture
 // heap's: a free block holds nothing the game reads, and only units untouched for 60 s are discarded.
 static int heapfree_on(void) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_HEAPFREE");
+        const char *e = cfg_get("MKWMP_PS5_HEAPFREE");
         on = e && *e && atoi(e) != 0;
-        if (on) rt_logf("ps5: free blocks of the game's ExpHeaps go with the texture heap's (PW_PS5_HEAPFREE, p287)\n");
+        if (on) rt_logf("ps5: free blocks of the game's ExpHeaps go with the texture heap's (MKWMP_PS5_HEAPFREE, p287)\n");
     }
     return on;
 }
@@ -3146,7 +3146,7 @@ static int heapfree_collect(uint64_t (*out)[2], int max) {
     return hc_out_n;
 }
 
-// p282 (P3; Pit Stop 3beddac MKW_PACK_TEXFREE, MIT, adapted): PW_PS5_TEXFREE=1. p281 measured the texture heap's free
+// p282 (P3; Pit Stop 3beddac MKW_PACK_TEXFREE, MIT, adapted): MKWMP_PS5_TEXFREE=1. p281 measured the texture heap's free
 // block still live: 1,991 MiB at boot, 860-1,170 MiB while racing, memory the game does not use. Its 64 KiB units go
 // first: parked before the round-robin phase (cold 2 s, not GPU-pinned, read-write, the usual checks), then packed
 // by phase 1 and, when they do not compress, sent to the swap store after TEXFREE_SWAP_S instead of SWAP_AGE_S.
@@ -3159,14 +3159,14 @@ static int texfree_on(void) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_TEXFREE");
+        const char *e = cfg_get("MKWMP_PS5_TEXFREE");
         on = e && *e && atoi(e) != 0;
-        const char *t = cfg_get("PW_PS5_TEXFREE_TAIL");   // p283: % of each free block from its start left alone
+        const char *t = cfg_get("MKWMP_PS5_TEXFREE_TAIL");   // p283: % of each free block from its start left alone
         texfree_tail = t && *t ? atoi(t) : 50;
         if (texfree_tail < 0 || texfree_tail > 95) texfree_tail = 50;
-        const char *w = cfg_get("PW_PS5_TEXFREE_SWAP_S");  // p283: 0 (default) = the store's usual age, no shortcut
+        const char *w = cfg_get("MKWMP_PS5_TEXFREE_SWAP_S");  // p283: 0 (default) = the store's usual age, no shortcut
         texfree_swap_s = w && *w ? (uint32_t)atol(w) : 0;
-        if (on) rt_logf("ps5: texture heap free blocks go first (PW_PS5_TEXFREE, p283): the last %d%% of each block, swap age %u s\n", 100 - texfree_tail, texfree_swap_s ? texfree_swap_s : SWAP_AGE_S);
+        if (on) rt_logf("ps5: texture heap free blocks go first (MKWMP_PS5_TEXFREE, p283): the last %d%% of each block, swap age %u s\n", 100 - texfree_tail, texfree_swap_s ? texfree_swap_s : SWAP_AGE_S);
     }
     return on;
 }
@@ -3177,7 +3177,7 @@ static void texfree_refresh(uint32_t now) {   // the free blocks, read only (th_
         uint64_t fb = 0;
         for (int i = 0; i < texfree_n; i++) fb += texfree_r[i][1] - texfree_r[i][0];
         rt_logf("ps5: texture heap free blocks t=%u: %d blocks, %llu MiB; parked from them %llu units, swapped %llu "
-                "(PW_PS5_TEXFREE), discarded %llu\n", now, texfree_n, (unsigned long long)(fb >> 20),
+                "(MKWMP_PS5_TEXFREE), discarded %llu\n", now, texfree_n, (unsigned long long)(fb >> 20),
                 (unsigned long long)st_texfree_parked, (unsigned long long)st_texfree_swapped,
                 (unsigned long long)st_texfree_discarded);
     }
@@ -3246,7 +3246,7 @@ static uint32_t texfree_park(uint32_t now, uint32_t budget, uint32_t cap) {
     return parked;
 }
 
-// p286/p291 (free what the game no longer uses): PW_PS5_TEXFREE_DISCARD=1. Any unit wholly inside a verified
+// p286/p291 (free what the game no longer uses): MKWMP_PS5_TEXFREE_DISCARD=1. Any unit wholly inside a verified
 // free block (>=256 KiB past its low frontier) that is U_PARKED, U_PACKED or U_SWAPPED and untouched for >=15 s
 // (whether parked by texfree_park or earlier by Phase 2 before the reset) holds dead data: an allocation writes its
 // new texture first. Discarded to U_ZERO (direct memory / zpool / swap slot returned immediately).
@@ -3254,9 +3254,9 @@ static int texfree_discard_on(void) {
     static int on = -1;
     if (on < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PS5_TEXFREE_DISCARD");
+        const char *e = cfg_get("MKWMP_PS5_TEXFREE_DISCARD");
         on = e && *e && atoi(e) != 0;
-        if (on) rt_logf("ps5: texture heap free blocks discarded after 15 s untouched (PW_PS5_TEXFREE_DISCARD, p291)\n");
+        if (on) rt_logf("ps5: texture heap free blocks discarded after 15 s untouched (MKWMP_PS5_TEXFREE_DISCARD, p291)\n");
     }
     return on;
 }
@@ -3304,20 +3304,20 @@ static void texfree_discard(uint32_t now) {
     }
 }
 
-// p278 (candidates list, «store in system RAM»): PW_PS5_SHM_PROBE=1 waits up to 120 s for the shared object
-// /mkwps5store (256 MiB, made by the shmhold.elf payload), maps it read-only and checks its pattern: can the title see
+// p278 (candidates list, «store in system RAM»): MKWMP_PS5_SHM_PROBE=1 waits up to 120 s for the shared object
+// /mkwmpstore (256 MiB, made by the shmhold.elf payload), maps it read-only and checks its pattern: can the title see
 // memory a payload holds? Off by default; it only reads, and any failure just logs.
 static void shm_probe(void) {
     const char *cfg_get(const char *name);
-    const char *e = cfg_get("PW_PS5_SHM_PROBE");
+    const char *e = cfg_get("MKWMP_PS5_SHM_PROBE");
     if (!(e && *e && atoi(e) != 0)) return;
     const size_t n = 256u << 20;
     int fd = -1, err = 0;
     for (int i = 0; i < 60 && fd < 0; i++) {
-        fd = shm_open("/mkwps5store", O_RDONLY, 0);
+        fd = shm_open("/mkwmpstore", O_RDONLY, 0);
         if (fd < 0) err = errno, sleep(2);
     }
-    if (fd < 0) { rt_logf("ps5: shm probe: /mkwps5store not visible (errno %d)\n", err); return; }
+    if (fd < 0) { rt_logf("ps5: shm probe: /mkwmpstore not visible (errno %d)\n", err); return; }
     const uint64_t *p = mmap(NULL, n, PROT_READ, MAP_SHARED, fd, 0);
     if (p == MAP_FAILED) { rt_logf("ps5: shm probe: opened, mmap failed (errno %d)\n", errno); close(fd); return; }
     struct timespec a, b;
@@ -3325,7 +3325,7 @@ static void shm_probe(void) {
     size_t bad = 0;
     for (size_t i = 0; i < n / 8; i++) if (p[i] != (uint64_t)i * 0x9e3779b97f4a7c15ull) bad++;
     clock_gettime(CLOCK_MONOTONIC, &b);
-    rt_logf("ps5: shm probe: /mkwps5store mapped, 256 MiB read in %.1f ms, %zu bad\n",
+    rt_logf("ps5: shm probe: /mkwmpstore mapped, 256 MiB read in %.1f ms, %zu bad\n",
             (b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6, bad);
     munmap((void *)p, n);
     close(fd);
@@ -3343,7 +3343,7 @@ static void *ps5_reclaim_thread(void *arg) {
     if (!cctx || !zbuf) { if (cctx) ZSTD_freeCCtx(cctx); free(zbuf); return NULL; }
     uint32_t park_cur = 0, scan_cur = 0;
     uint32_t last_log_s = 0, last_heap_trim_s = 0;
-    rt_logf("ps5: 1:1 cold guest-memory reclaimer active (PW_PS5_RECLAIM=1, 4 MiB releasable slabs + flex zpool %llu MiB)\n",
+    rt_logf("ps5: 1:1 cold guest-memory reclaimer active (MKWMP_PS5_RECLAIM=1, 4 MiB releasable slabs + flex zpool %llu MiB)\n",
             (unsigned long long)(ZPOOL_FLEX_MAX >> 20));
     for (;;) {
         uint32_t now = ps5_now_s();
@@ -3355,7 +3355,7 @@ static void *ps5_reclaim_thread(void *arg) {
             last_heap_trim_s = now;
             plat_heap_trim();
         }
-        // p290: order guest reclaim watermarks ABOVE PW_SYS_FREE_MIN_MIB (1536) so guest reclaim/compaction acts at full
+        // p290: order guest reclaim watermarks ABOVE MKWMP_SYS_FREE_MIN_MIB (1536) so guest reclaim/compaction acts at full
         // rate before GPU texture pressure trims live textures (in p289 urgent=1280 was below sys_free_min_mib=1600).
         int urgent = free_mib < 1728 || lrg_mib < 512;
         int need = free_mib < 2048 || lrg_mib < 640;
@@ -3619,12 +3619,12 @@ static void *ps5_reclaim_thread(void *arg) {
             sceKernelUsleep(200);
         }
 
-        {   // (phase 0, closing) the balance line: at second 1, then every PW_BALANCE_S (default 60)
+        {   // (phase 0, closing) the balance line: at second 1, then every MKWMP_BALANCE_S (default 60)
             static int balance_s = -1;
             static uint32_t last_balance_s;
             if (balance_s < 0) {
                 const char *cfg_get(const char *name);
-                const char *e = cfg_get("PW_BALANCE_S");
+                const char *e = cfg_get("MKWMP_BALANCE_S");
                 balance_s = e && *e ? atoi(e) : 60;
                 int rt_player_mode(void);
                 if (rt_player_mode()) balance_s = 0;   // player mode: no memory reports
@@ -3747,9 +3747,9 @@ static void *ps5_reclaim_thread(void *arg) {
 
 void ps5_reclaim_start(void) {
     const char *cfg_get(const char *name);
-    const char *e = cfg_get("PW_PS5_RECLAIM");
+    const char *e = cfg_get("MKWMP_PS5_RECLAIM");
     if (e && *e && atoi(e) == 0) {
-        rt_logf("ps5: 1:1 cold guest-memory reclaimer off (PW_PS5_RECLAIM=0)\n");
+        rt_logf("ps5: 1:1 cold guest-memory reclaimer off (MKWMP_PS5_RECLAIM=0)\n");
         return;
     }
     for (int i = 0; i < DCTX_POOL_N; i++)

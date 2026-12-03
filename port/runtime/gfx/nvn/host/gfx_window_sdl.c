@@ -1,6 +1,6 @@
 // The SDL3 back end of the window (gfx_wsys.h), for hosts without Win32: the window on a thread of its own that also
-// runs SDL's event loop, F11 fullscreen (borderless, the desktop's mode), the settings PW_WINDOW_SIZE and
-// PW_FULLSCREEN, the display's refresh rate, focus, the Vulkan surface. The swapchain and the present are
+// runs SDL's event loop, F11 fullscreen (borderless, the desktop's mode), the settings MKWMP_WINDOW_SIZE and
+// MKWMP_FULLSCREEN, the display's refresh rate, focus, the Vulkan surface. The swapchain and the present are
 // gfx_present.c's. Keyboard and mouse events go to input_sdl.c and to the menu (ui/menu/menu_sdl.cpp).
 //
 // SDL wants its video calls on the thread that initialised video, so this thread does them all: the others hand it
@@ -8,7 +8,7 @@
 // exists: the Vulkan instance asks for SDL's surface extensions first (gfx_window_vk_extensions), the window comes with
 // gfx_window_start (wsys_open).
 //
-// PW_WINDOW_SIZE is in pixels. On a display that scales windows (Wayland, HiDPI) the window asks for its pixels in
+// MKWMP_WINDOW_SIZE is in pixels. On a display that scales windows (Wayland, HiDPI) the window asks for its pixels in
 // the display's units (SDL_GetWindowPixelDensity), and SDL reports mouse positions in those units: input_sdl.c and the
 // menu scale them back (gfx_window_sdl_density).
 #include <stdio.h>
@@ -69,7 +69,7 @@ static char g_applied_size[32];
 static int g_applied_fs;
 
 static void note_applied(void) {
-    snprintf(g_applied_size, sizeof g_applied_size, "%s", cfg_value("PW_WINDOW_SIZE"));
+    snprintf(g_applied_size, sizeof g_applied_size, "%s", cfg_value("MKWMP_WINDOW_SIZE"));
     g_applied_fs = gfx_cfg_fullscreen();
 }
 
@@ -95,7 +95,7 @@ static void set_fullscreen(int on) {
 // Window thread: the window takes the size and fullscreen state of the settings when they changed. A window resized by
 // hand keeps its size when another setting changes.
 static void apply_settings(void) {
-    int size_changed = strcmp(cfg_value("PW_WINDOW_SIZE"), g_applied_size) != 0, fs = gfx_cfg_fullscreen();
+    int size_changed = strcmp(cfg_value("MKWMP_WINDOW_SIZE"), g_applied_size) != 0, fs = gfx_cfg_fullscreen();
     int fs_changed = fs != g_applied_fs;
     note_applied();
     if (size_changed) {
@@ -137,7 +137,7 @@ int gfx_window_monitor_size(int *w, int *h) {
 static int video_up(void);
 
 // The lines of the picture the window will show, for the game's output size before the window exists
-// (patches.c): the monitor's in fullscreen (its desktop mode, in pixels), else PW_WINDOW_SIZE's. 0 when unknown.
+// (patches.c): the monitor's in fullscreen (its desktop mode, in pixels), else MKWMP_WINDOW_SIZE's. 0 when unknown.
 int gfx_window_shape(int *w, int *h) {
     if (!gfx_cfg_fullscreen()) {
         gfx_cfg_window_size(w, h);
@@ -180,7 +180,7 @@ static void handle(const SDL_Event *e) {
     case SDL_EVENT_KEY_DOWN:
         if (e->key.scancode == SDL_SCANCODE_F11 && !e->key.repeat) {
             set_fullscreen(!is_fullscreen());
-            cfg_set("PW_FULLSCREEN", is_fullscreen() ? "1" : "0");   // the menu shows it; the next start keeps it
+            cfg_set("MKWMP_FULLSCREEN", is_fullscreen() ? "1" : "0");   // the menu shows it; the next start keeps it
             cfg_save();
             note_applied();
         }
@@ -213,12 +213,12 @@ static void handle(const SDL_Event *e) {
 void app_icon_set(SDL_Window *w);   // build/obj/rt/app_icon.c, drawn by tools/build/icon.py
 
 // Started by Steam on a Wayland desktop (cfg_steam_video_driver): XWayland lets Steam give the controller to the game,
-// but SDL's X11 driver cannot tell HDR (wsys_hdr: SDR there). So X11 only when the picture is SDR anyway: PW_HDR off,
+// but SDL's X11 driver cannot tell HDR (wsys_hdr: SDR there). So X11 only when the picture is SDR anyway: MKWMP_HDR off,
 // or no display in HDR as Wayland reports it (SDL fills the displays' HDR from wp_color_management at init, no window).
 static const char *steam_video_driver(void) {
     const char *drv = cfg_steam_video_driver();
     if (!drv) return NULL;
-    int hdr = 0, hdr_off = !strcmp(cfg_value("PW_HDR"), "off");
+    int hdr = 0, hdr_off = !strcmp(cfg_value("MKWMP_HDR"), "off");
     if (!hdr_off) {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland");
         if (SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -233,11 +233,11 @@ static const char *steam_video_driver(void) {
     }
     if (hdr) {
         rt_log("gfx: started by Steam in a Wayland session with a display in HDR: native Wayland keeps HDR, Steam may "
-               "not give the controller to the game (PW_HDR=off for SDL's %s driver)", drv);
+               "not give the controller to the game (MKWMP_HDR=off for SDL's %s driver)", drv);
         return NULL;
     }
     rt_log("gfx: started by Steam in a Wayland session, SDR (%s): SDL's %s driver, so Steam sees the window take the "
-           "focus (PW_STEAM_X11=0 for native Wayland)", hdr_off ? "PW_HDR off" : "no display in HDR", drv);
+           "focus (MKWMP_STEAM_X11=0 for native Wayland)", hdr_off ? "MKWMP_HDR off" : "no display in HDR", drv);
     return drv;
 }
 
@@ -247,8 +247,8 @@ static void window_main(void *arg) {
     // Wayland's app id: the desktop file and the taskbar match it. Our background runs take another one, so a
     // compositor rule can keep them from taking the focus without touching the player's window (KWin ignores
     // NOT_FOCUSABLE on a new window: tools/run/kwin-rule.sh).
-    const char *bg = cfg_get("PW_BACKGROUND_WINDOW");
-    SDL_SetHint(SDL_HINT_APP_ID, bg && strcmp(bg, "0") ? "portworld-run" : "portworld");
+    const char *bg = cfg_get("MKWMP_BACKGROUND_WINDOW");
+    SDL_SetHint(SDL_HINT_APP_ID, bg && strcmp(bg, "0") ? "mkwmp-run" : "mkwmp");
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
     const char *steam_drv = steam_video_driver();   // started by Steam on a Wayland desktop, SDR: XWayland
     if (steam_drv) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, steam_drv);
@@ -309,14 +309,14 @@ static void open_window(void *arg) {
     (void)arg;
     int w, h;
     gfx_cfg_window_size(&w, &h);
-    // PW_BACKGROUND_WINDOW=1 (our runs and replays, never the player's default): the window opens without taking the
+    // MKWMP_BACKGROUND_WINDOW=1 (our runs and replays, never the player's default): the window opens without taking the
     // focus or coming to the front, so a run started by an agent does not interrupt whoever is at the desktop (Adrià,
-    // 07/11/2026). The game would pause without focus: the run scripts pin it with PW_ASSUME_FOCUS.
+    // 07/11/2026). The game would pause without focus: the run scripts pin it with MKWMP_ASSUME_FOCUS.
     // =hidden (mkw --replay): no window on screen at all; the presents are read back from their textures.
-    const char *bg = cfg_get("PW_BACKGROUND_WINDOW");
+    const char *bg = cfg_get("MKWMP_BACKGROUND_WINDOW");
     int background = bg && strcmp(bg, "0"), hidden = bg && !strcmp(bg, "hidden");
     if (background) SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
-    g_win = SDL_CreateWindow("Port World", w, h,
+    g_win = SDL_CreateWindow("MKWMP", w, h,
                              SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                  (background ? SDL_WINDOW_NOT_FOCUSABLE : 0) | (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!g_win) {
@@ -328,7 +328,7 @@ static void open_window(void *arg) {
     density_update();
     note_applied();
     refresh_rate_update();
-    if (background) rt_log("gfx: window opened in the background, not focusable (PW_BACKGROUND_WINDOW)");
+    if (background) rt_log("gfx: window opened in the background, not focusable (MKWMP_BACKGROUND_WINDOW)");
     if (gfx_cfg_fullscreen() && !background) SDL_SetWindowFullscreen(g_win, true);
     SDL_SyncWindow(g_win);
     input_sdl_window(g_win);

@@ -20,14 +20,14 @@ extern "C" {
 static const unsigned char kArabicTtf[] = {
 #if defined(__has_embed)
 #embed "../fonts/NotoSansArabic-Medium.ttf"
-#else   // (Port World) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
+#else   // (MKWMP) clang 18 (the PS5's) has no #embed: tools/build/build.py writes the bytes
 #include "noto_arabic_ttf.inc"
 #endif
 };
 static const unsigned char kDevanagariTtf[] = {
 #if defined(__has_embed)
 #embed "../fonts/NotoSansDevanagari-Syllables-Medium.ttf"
-#else   // (Port World) as above
+#else   // (MKWMP) as above
 #include "noto_devanagari_ttf.inc"
 #endif
 };
@@ -51,7 +51,7 @@ void ReadTheme(kit::Ui &ui, unsigned *seen) {
     const unsigned version = cfg_version();
     if (version == *seen) return;
     *seen = version;
-    const char *theme = cfg_value("PW_UI_THEME"), *contrast = cfg_value("PW_UI_CONTRAST");
+    const char *theme = cfg_value("MKWMP_UI_THEME"), *contrast = cfg_value("MKWMP_UI_CONTRAST");
     const kit::Scheme scheme = !strcmp(theme, "dark") ? kit::Scheme::Dark : kit::Scheme::Light;
     const kit::Contrast step = !strcmp(contrast, "low")      ? kit::Contrast::Low
                                : !strcmp(contrast, "high")   ? kit::Contrast::High

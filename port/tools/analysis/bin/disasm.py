@@ -33,7 +33,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("addr")
     ap.add_argument("--count", type=int)
-    ap.add_argument("--exefs", type=Path, default=Path(os.environ.get("PW_GAME", "game")) / "exefs")
+    ap.add_argument("--exefs", type=Path, default=Path(os.environ.get("MKWMP_GAME", "game")) / "exefs")
     ap.add_argument("--db", type=Path, default=ROOT / "build/bindb.sqlite", help="1.8.0: build/bindb-180.sqlite")
     a = ap.parse_args()
     mod, off = a.addr.split("+")

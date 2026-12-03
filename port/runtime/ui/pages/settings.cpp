@@ -71,7 +71,7 @@ class RuntimeSettings final : public SettingsSource {
             t.title = name;
             t.icon = SetTabIcon(i);
             t.index = i;
-            t.quiet = i >= SETTINGS_TAB_DIM;   // (Port World) the PS5 has no Advanced tab
+            t.quiet = i >= SETTINGS_TAB_DIM;   // (MKWMP) the PS5 has no Advanced tab
             if (t.quiet) mods();
             out.push_back(std::move(t));
         }
@@ -133,7 +133,7 @@ void pages::settings(kit::Ui &ui, const ShellCtx &ctx, PageRect r) {
     static SettingsText text;
     static std::string text_lang = "?";
     // the recorder's start-screen rules (opt_start_screen); in the game the menu's own stay
-#ifndef __PROSPERO__   // (Port World) no start screen on the console
+#ifndef __PROSPERO__   // (MKWMP) no start screen on the console
     if (ctx.entered && !g_in_game) opt_look(&launcher_look_rows);
 #endif
     if (text_lang != menu_lang()) { // the menu language is one of these settings: it follows a change at once

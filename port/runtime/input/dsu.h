@@ -1,6 +1,6 @@
 // Cemuhook / DSU (DualShock UDP) motion client (dsu.c): the gyro and accelerometer a DSU server serves for a
-// controller whose own driver has none (an XInput pad, a phone, a Joy-Con through BetterJoy...). PW_DSU=1 (Settings >
-// Controls, live) turns it on; PW_DSU_SERVER (host:port, 127.0.0.1:26760 by default) and PW_DSU_SLOT (the server's
+// controller whose own driver has none (an XInput pad, a phone, a Joy-Con through BetterJoy...). MKWMP_DSU=1 (Settings >
+// Controls, live) turns it on; MKWMP_DSU_SERVER (host:port, 127.0.0.1:26760 by default) and MKWMP_DSU_SLOT (the server's
 // slot for player 1; player N takes slot + N - 1) say where. input.c's motion thread uses a player's DSU sample when
 // that player's gamepad has no sensors of its own.
 #pragma once
@@ -9,9 +9,9 @@
 
 enum { DSU_SLOTS = 4 };   // the protocol's slots, 0-3
 
-void dsu_start(void);   // input.c: the client's thread, once; it idles while PW_DSU=0
+void dsu_start(void);   // input.c: the client's thread, once; it idles while MKWMP_DSU=0
 // The newest sample of server slot `slot`, converted to the Switch controller frame motion_feed takes (dsu_axes);
-// 1 when it is newer than 200 ms (the fusion's own staleness), 0 otherwise or while PW_DSU=0.
+// 1 when it is newer than 200 ms (the fusion's own staleness), 0 otherwise or while MKWMP_DSU=0.
 int dsu_motion(int slot, double acc_g[3], double gyro_rad_s[3]);
 // DSU axes and units to the Switch controller frame (acceleration in G as gravity reads it, rate in rad/s).
 void dsu_axes(const float acc_g[3], const float gyro_deg_s[3], double acc[3], double gyro[3]);

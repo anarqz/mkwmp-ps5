@@ -1,4 +1,4 @@
-// Diagnosis (PW_FS_SOLID, vk_pipeline.c): stands in for a fragment shader and writes magenta to its first two outputs,
+// Diagnosis (MKWMP_FS_SOLID, vk_pipeline.c): stands in for a fragment shader and writes magenta to its first two outputs,
 // so a render target that stays zero is a pipeline or attachment problem, not the shader's arithmetic.
 #version 460
 layout(location = 0) out vec4 o0;

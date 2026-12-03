@@ -8,8 +8,8 @@
 //
 // Overlays: files listed in a directory's manifest.tsv are served in place of the originals. Each line names a RomFS
 // path, the overlay's size and SHA-256 and the original's SHA-256 ("-" adds a file the RomFS lacks; it is numbered
-// after the RomFS's own files, file_count + k in path order). The directories, in this order: PW_ROMFS_PATCHES and
-// PW_ROMFS_MODS; unset or "0" = none; then <game dir>/lang/<code>/ for a language the game does not ship
+// after the RomFS's own files, file_count + k in path order). The directories, in this order: MKWMP_ROMFS_PATCHES and
+// MKWMP_ROMFS_MODS; unset or "0" = none; then <game dir>/lang/<code>/ for a language the game does not ship
 // (ov_text_language: its texts rebuilt by the setup, tools/i18n/game_texts.py). A missing path, a size or hash mismatch
 // or a changed original stops the start.
 // An overlay file is opened when the game opens it; its identity (volume, file id, size, last write) is kept from the
@@ -71,14 +71,14 @@ static const char *entry_name(Entry e) { return (const char *)index_bytes + stri
 
 static double now_s(void) { return (double)plat_now_ns() / 1e9; }
 
-// (Port World) PW_ROMFS_RACE=1, a diagnostic (off by default; auditar.md 4.3): after a RomFS copy into guest memory,
+// (MKWMP) MKWMP_ROMFS_RACE=1, a diagnostic (off by default; auditar.md 4.3): after a RomFS copy into guest memory,
 // the pages whose soft write-watch mark (set before the copy by mem_thaw -> ps5_ww_prepare) a texture check consumed
 // before the copy ended. A page checked while the copy was writing it may have gone up with old bytes, and nothing marks
 // it again. It only peeks at the marks (reset 0): nothing changes. One log line for each of the first 64 events, then
 // one every 256.
 static void race_check(const char *how, uint64_t a, uint64_t n) {
     static int on = -1;
-    if (on < 0) on = cfg_get("PW_ROMFS_RACE") && atoi(cfg_get("PW_ROMFS_RACE")) != 0;
+    if (on < 0) on = cfg_get("MKWMP_ROMFS_RACE") && atoi(cfg_get("MKWMP_ROMFS_RACE")) != 0;
     if (!on || !n) return;
     uint64_t pg[512], p0 = a / 4096, p1 = (a + n + 4095) / 4096, total = p1 - p0, marked = 0;
     for (uint64_t at = p0 * 4096; at < p1 * 4096; at += sizeof pg / sizeof *pg * 4096) {
@@ -355,16 +355,16 @@ int romfs_original_sha(const char *rel, char hex[65]) {
 }
 
 static void overlay_init(void) {
-    // PW_ROMFS_PATCHES (the scripts' build/romfs-res) goes first, as before the mods; else the resolution setting
+    // MKWMP_ROMFS_PATCHES (the scripts' build/romfs-res) goes first, as before the mods; else the resolution setting
     // writes its own last, over whatever the mods left of its archive (a mod that ships general_format, as Classic
     // GP does, replaced the resolution's copy and the setting did nothing)
-    const char *patches = cfg_get("PW_ROMFS_PATCHES");
+    const char *patches = cfg_get("MKWMP_ROMFS_PATCHES");
     if (patches && *patches && strcmp(patches, "0")) {
         romfs_resolution_external();
         load_seq++;
         overlay_load(patches);
     }
-    const char *legacy = cfg_get("PW_ROMFS_MODS");
+    const char *legacy = cfg_get("MKWMP_ROMFS_MODS");
     if (legacy && *legacy && strcmp(legacy, "0")) {
         load_seq++;
         overlay_load(legacy);
@@ -373,7 +373,7 @@ static void overlay_init(void) {
     const char *game = cfg_game_dir();
     char mods[4096], seen[64][64];
     size_t nseen = 0;
-    const char *list = cfg_get("PW_MODS");
+    const char *list = cfg_get("MKWMP_MODS");
     // a bug report's log says which mods were on (tools/github/classify.py mods_enabled asks for a run without them)
     if (list && *list) rt_log("mods: enabled %s", list);
     if (list && *list) {
@@ -396,7 +396,7 @@ static void overlay_init(void) {
     // the Mods page's merge of the enabled mods' shared archives (tools/mod/merge.py); missing when
     // nothing is shared, and then this is a no-op log line like a missing legacy dir. Gated on MODS so a
     // stale .merged from an earlier enablement never applies after the last mod is toggled off.
-    const char *mods_on = cfg_get("PW_MODS");
+    const char *mods_on = cfg_get("MKWMP_MODS");
     if (mods_on && *mods_on) {
         char merged[PLAT_PATH_MAX * 2 + 16];
         snprintf(merged, sizeof merged, "%s/mods/.merged/romfs", game);
@@ -503,7 +503,7 @@ static int loose_order(const void *a, const void *b) {
     return strcmp(((const LooseFile *)a)->name, ((const LooseFile *)b)->name);
 }
 
-// The index (PW_RFS1 layout: header, sorted entries, names), built from a walk of the loose directory.
+// The index (MKWMP_RFS1 layout: header, sorted entries, names), built from a walk of the loose directory.
 static void load_loose_index(const char *dir) {
     need(snprintf(loose_root, sizeof loose_root, "%s", dir) < (int)sizeof loose_root, "RomFS path");
 #ifndef _WIN32
@@ -522,7 +522,7 @@ static void load_loose_index(const char *dir) {
     index_size = (size_t)strings_offset + strings;
     index_bytes = malloc(index_size);
     need(index_bytes != NULL, "loose index memory");
-    memcpy(index_bytes, "PW_RFS1", 8);
+    memcpy(index_bytes, "MKWMP_RFS1", 8);
     memcpy(index_bytes + 8, &file_count, 8);
     memcpy(index_bytes + 16, &strings_offset, 8);
     uint32_t at = 0;
@@ -551,7 +551,7 @@ static void load_package_index(const char *path) {
     index_size = (size_t)strings_offset + strings;
     index_bytes = malloc(index_size);
     need(index_bytes != NULL, "package index memory");
-    memcpy(index_bytes, "PW_RFS1", 8);
+    memcpy(index_bytes, "MKWMP_RFS1", 8);
     memcpy(index_bytes + 8, &file_count, 8);
     memcpy(index_bytes + 16, &strings_offset, 8);
     uint32_t at = 0;

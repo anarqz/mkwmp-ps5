@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 3: the PS5 toolchain, in the mkwps5-toolchain container (ps5/container/Dockerfile.toolchain).
+# Phase 3: the PS5 toolchain, in the mkwmp-toolchain container (ps5/container/Dockerfile.toolchain).
 #
 #   ps5/toolchain/run.sh            (from the Mac: starts the container and runs this script)
 #

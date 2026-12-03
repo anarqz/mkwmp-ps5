@@ -1,6 +1,6 @@
-// portworld.ini: file-backed defaults for the PW_* environment variables (docs/controls.md, portworld.ini.example).
+// mkwmp.ini: file-backed defaults for the MKWMP_* environment variables (docs/controls.md, mkwmp.ini.example).
 // Format: "key = value" lines, '#' or ';' at the start of a line begins a comment, [sections] only group. A key is a
-// variable name without "PW_" (an optional PW_ prefix is accepted), case-insensitive. A value is the rest of the
+// variable name without "MKWMP_" (an optional MKWMP_ prefix is accepted), case-insensitive. A value is the rest of the
 // line, trimmed, optionally in double quotes; an empty value counts as unset. The environment wins over the file.
 //
 // Live settings: cfg_set changes a value in memory (readers see the new pointer; the old string is kept, so a pointer
@@ -18,7 +18,7 @@
 #include "utf16.h"
 #endif
 
-#define PREFIX "PW_"
+#define PREFIX "MKWMP_"
 #define PREFIX_LEN (sizeof PREFIX - 1)
 #define CFG_MAX_KEYS 512
 
@@ -46,11 +46,11 @@ static const char *const known[] = {
     "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MEM_WATCH_SLOW", "MIRROR_GAP", "MODS", "MODS_ACK", "MODS_PLAYED", "MOTION",
     "MOUSE_SENS", "PLAYER",   // PLAYER: the launcher's choice (core/base/players.h), no row: Reset all leaves it
     "ONE_PER_CORE", "OOM_COOLDOWN_MS", "OPERATION_MODE",
-    "OVERLAY_GUARD",   // (Port World) 0: a mod's UI callback that faults ends the game where it faulted (plugin/ui_ext.c)
-    "UI",              // (Port World) native (default): the native UI's overlay as the in-game menu; classic: the old one
-    "UI_THEME", "UI_CONTRAST",   // (Port World) the native UI's look (ui/shell/shell_look.cpp), from the fork
+    "OVERLAY_GUARD",   // (MKWMP) 0: a mod's UI callback that faults ends the game where it faulted (plugin/ui_ext.c)
+    "UI",              // (MKWMP) native (default): the native UI's overlay as the in-game menu; classic: the old one
+    "UI_THEME", "UI_CONTRAST",   // (MKWMP) the native UI's look (ui/shell/shell_look.cpp), from the fork
     "PAD_LAYOUT", "PERF_OVERLAY", "PERF_OVERLAY_TEST", "PERF_SLOW_MS", "PICTURE_FIT", "PLAYER_MODE", "PIPELINE_CACHE", "PIPE_AUTOSAVE_S", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_STALL", "PIPE_SYNC", "PIPE_TRACE", "POOL_SPILL", "PIPE_WAIT", "PRESSURE_SYNC", "PIPE_WORKERS",
-    "DEPTH_CLEAR_ALL", "GPU_MEM_LIMIT_HEAP0", "GPU_MEM_LIMIT_HEAP1", "IMG_DEDICATED_KIB", "PS5_BIGCOMMIT", "PS5_BALLAST_MIB", "PS5_BALLAST_FREE_S", "FAIL_ALLOC", "PS5_INCOMP_PARK", "PS5_SWAP_BENCH_MIB", "PS5_SWAP", "PS5_SWAP_MIB", "PS5_SWAP_FREE_MIB", "PS5_SWAP_ONCE", "PS5_SWAP_AGE_S", "PS5_SWAP_SHM", "PS5_SWAP_PACKED", "PS5_SHM_PROBE", "PS5_ZPOOL_FLEX_MIB", "PS5_ZPOOL_FLEX_FLOOR_MIB","PS5_HEAP_PROFILE", "PS5_TEXHEAP_CENSUS", "PS5_HEAP_CENSUS", "PS5_REGION_CENSUS", "PS5_TEXFREE", "PS5_TEXFREE_TAIL", "PS5_TEXFREE_DISCARD", "PS5_TEXFREE_SWAP_S", "PS5_HEAPFREE", "COPY_SWEEP", "COPY_STORE", "COPY_COLD", "COPY_BYADDR", "COPY_NEVER_AGE", "SPIRV_TRIM", "GEN_RELEASE", "CMDMEM_PROBE", "LEDGER", "PIN_DEDUP", "PS5_MEM_PROBE", "PS5_RECLAIM", "PS5_UNIT_BLOCKS", "PS5_DISPLAY", "PS5_GPU_ACCESS", "PS5_HZ", "PS5_LOG_FSYNC_MS", "PS5_RESERVE_MB", "PS5_RADV_PIECES", "PS5_SPARE_MIB", "PS5_STACK_MB", "PS5_STATS_S", "PS5_STATS_SYNC", "PS5_TSC", "PS5_UNIT_TOP", "PS5_WRITE_WATCH", "PS5_ZERO_SCAN", "REPLAY_PAR", "REPLAY_PAR_DRAWS", "REPLAY_PAR_THREADS", "SEQ_WATCH", "SPARSE_MAX_DIM", "SPARSE_MIN_DIM", "TARGET_REAP", "WW_CHECK",   // (Port World) ours, kept through base updates
+    "DEPTH_CLEAR_ALL", "GPU_MEM_LIMIT_HEAP0", "GPU_MEM_LIMIT_HEAP1", "IMG_DEDICATED_KIB", "PS5_BIGCOMMIT", "PS5_BALLAST_MIB", "PS5_BALLAST_FREE_S", "FAIL_ALLOC", "PS5_INCOMP_PARK", "PS5_SWAP_BENCH_MIB", "PS5_SWAP", "PS5_SWAP_MIB", "PS5_SWAP_FREE_MIB", "PS5_SWAP_ONCE", "PS5_SWAP_AGE_S", "PS5_SWAP_SHM", "PS5_SWAP_PACKED", "PS5_SHM_PROBE", "PS5_ZPOOL_FLEX_MIB", "PS5_ZPOOL_FLEX_FLOOR_MIB","PS5_HEAP_PROFILE", "PS5_TEXHEAP_CENSUS", "PS5_HEAP_CENSUS", "PS5_REGION_CENSUS", "PS5_TEXFREE", "PS5_TEXFREE_TAIL", "PS5_TEXFREE_DISCARD", "PS5_TEXFREE_SWAP_S", "PS5_HEAPFREE", "COPY_SWEEP", "COPY_STORE", "COPY_COLD", "COPY_BYADDR", "COPY_NEVER_AGE", "SPIRV_TRIM", "GEN_RELEASE", "CMDMEM_PROBE", "LEDGER", "PIN_DEDUP", "PS5_MEM_PROBE", "PS5_RECLAIM", "PS5_UNIT_BLOCKS", "PS5_DISPLAY", "PS5_GPU_ACCESS", "PS5_HZ", "PS5_LOG_FSYNC_MS", "PS5_RESERVE_MB", "PS5_RADV_PIECES", "PS5_SPARE_MIB", "PS5_STACK_MB", "PS5_STATS_S", "PS5_STATS_SYNC", "PS5_TSC", "PS5_UNIT_TOP", "PS5_WRITE_WATCH", "PS5_ZERO_SCAN", "REPLAY_PAR", "REPLAY_PAR_DRAWS", "REPLAY_PAR_THREADS", "SEQ_WATCH", "SPARSE_MAX_DIM", "SPARSE_MIN_DIM", "TARGET_REAP", "WW_CHECK",   // (MKWMP) ours, kept through base updates
     "PROBE", "QUEUE_WAITS", "PROFILE", "PROFILE_CHAINS", "PROFILE_DIR", "PROFILE_FRAMES",
     "PROFILE_MAIN", "PROFILE_RENDER", "PUSH_SKIP", "PUSH_STAGE", "RDOC", "RDOC_DIR", "RDOC_DLL", "REEXEC", "ROMFS_RACE",
     "BIND_XF", "DRAIN_HELD", "FLK", "REG_COW", "SLOT_PIN", "REG_LATE", "REG_QUEUED", "REPLAY_ASYNC", "USNAP_CMP",
@@ -58,20 +58,20 @@ static const char *const known[] = {
     "RUMBLE", "RUMBLE_CURVE", "RUMBLE_STRENGTH", "RUMBLE_TRIGGERS",
     "SHADER_MEMO", "SHADOW_SIZE", "SHARED_FONTS", "SHARPNESS", "SHORTCUT_ASKED", "SHOTS", "SHOTS_DIR", "SHOTS_FULL", "SPARSE_IMAGES", "SPARSE_MIB", "SPARSE_NO_BUFFER", "SPIN", "SPIN_HANDOFF_US", "SPLIT_DRAWS", "SPLIT_DRAWS_FIRST", "SPLIT_US", "SPLIT_US_FIRST", "STEAM_X11", "STICK_DEADZONE", "SWITCH2", "SWKBD_ANSWER",
     "SKIP_PROGRAMS", "SWKBD_TEST", "TEX_ALIAS", "TEX_MEMO", "TEX_WB_BYTES", "TRIM_CAP_MIB", "TRIM_EMPTY_MS", "TRIM_GUARD", "TRIM_KEEP_GPU", "UP_CHUNK_MIB", "TRIM_OLDEST", "TEX_QUALITY", "TEX_OVERWRITTEN", "TEX_RELEASED_MIB", "TIMER_1MS", "TRACE", "TURBO", "TURBO_SPEED", "SKIP_MOVIES", "SEED", "UNLOCK_ALL", "QUICK_RACE", "FREEZE_KEYS", "QUALITY", "TRACE_UBO", "TRACE_UBO_OUT", "UBO_SNAPSHOT", "USNAP_PAR", "USNAP_SPLIT", "UPSCALER", "VRR", "VK_DYN_A2C", "VK_DYN_VERTEX", "VK_NO_FLOAT64",
-    "SHADOW", "SYS_FREE_MIN_MIB", "TEX_ARRAY_MAX", "TEX_MAX", "TEX_SPARSE_2D_MAX", "ZBLOCK",   // (Port World) ours, kept through base updates
+    "SHADOW", "SYS_FREE_MIN_MIB", "TEX_ARRAY_MAX", "TEX_MAX", "TEX_SPARSE_2D_MAX", "ZBLOCK",   // (MKWMP) ours, kept through base updates
     "TEXPRE", "TEXPRE_ASYNC", "TEXPRE_JOBS", "TEXPRE_MAX_MIB", "TEXPRE_RECORD", "TEXPRE_WRITEBACK",   // gfx/vk/tex/vk_texpre.c
-    "TEXPRE_FSYNC", "TEXPRE_WB_PAUSE",   // (Port World) its write-back's pacing on the PS5's slow drive
+    "TEXPRE_FSYNC", "TEXPRE_WB_PAUSE",   // (MKWMP) its write-back's pacing on the PS5's slow drive
     "VK_PRESENT", "VK_RECORDER", "VK_SSBO_ALIGN", "VK_SUBGROUP", "VK_SUBGROUP_PIN", "VK_TEX_POOL_BLOCK_MIB", "VK_TEX_POOL_MIN", "VK_VALIDATION", "VOLUME", "VRAM_HEADROOM", "VRAM_LOG", "VRAM_MARGIN", "VS_OUTS",
     "UPDATE_AS", "UPDATE_CHECK", "UPDATE_REPO", "START_SCREEN", "WINDOW_SIZE", "ZSTD_CHECK", "ZSTD_NATIVE",
 };
 
-// The portworld.ini section a key cfg_set may write goes to when the file lacks it (portworld.ini.example's sections).
+// The mkwmp.ini section a key cfg_set may write goes to when the file lacks it (mkwmp.ini.example's sections).
 static const struct { const char *key, *section; } sections[] = {
     {"FULLSCREEN", "display"}, {"WINDOW_SIZE", "display"}, {"PERF_OVERLAY", "display"}, {"VK_PRESENT", "display"},
     {"GPU_INDEX", "display"}, {"UPSCALER", "display"}, {"HDR", "display"}, {"SHARPNESS", "display"}, {"PICTURE_FIT", "display"},
     {"DEVICE_PROFILE", "display"}, {"RESOLUTION", "display"}, {"ASPECT", "display"}, {"FPS", "display"}, {"FRAMEGEN", "display"}, {"VRR", "display"}, {"LOW_LATENCY", "display"},
     {"QUALITY", "graphics"}, {"ANISO", "graphics"}, {"TEX_QUALITY", "graphics"}, {"DETAIL_DISTANCE", "graphics"}, {"SHADOW_SIZE", "graphics"},
-    {"UI_THEME", "display"}, {"UI_CONTRAST", "display"},   // (Port World)
+    {"UI_THEME", "display"}, {"UI_CONTRAST", "display"},   // (MKWMP)
     {"MENU_LANG", "language"}, {"LANG", "language"}, {"OPERATION_MODE", "language"}, {"LAN", "language"}, {"LAN_PEERS", "language"},
     {"VOLUME", "audio"}, {"AUDIO_CHANNELS", "audio"}, {"BACKGROUND_MUTE", "audio"},
     {"MOTION", "input"}, {"RUMBLE_STRENGTH", "input"}, {"RUMBLE_CURVE", "input"}, {"RUMBLE_TRIGGERS", "input"},
@@ -140,7 +140,7 @@ static const CfgMeta metas[] = {
     {"DSU", "0", "0|1", LIVE}, {"DSU_SERVER", "127.0.0.1:26760", NULL, LIVE}, {"DSU_SLOT", "0", "0..3", LIVE},
     {"MENU_LANG", "", "en|ja|fr|de|it|es|nl|pt|pt-BR|ru|zh-Hans|zh-Hant|ko|es-419|ca|gl|eu|pl|tr|uk|th", LIVE}, {"UPDATE_CHECK", "1", "0|1", LIVE},
     {"START_SCREEN", "auto", "auto|always|skip", LIVE},   // ui/launcher/launcher.cpp console_start
-    {"UI_THEME", "light", "light|dark", LIVE}, {"UI_CONTRAST", "normal", "low|normal|high|higher", LIVE},   // (Port World) the native UI's look
+    {"UI_THEME", "light", "light|dark", LIVE}, {"UI_CONTRAST", "normal", "low|normal|high|higher", LIVE},   // (MKWMP) the native UI's look
     {"DISCORD", "0", "0|1", LIVE},   // Discord Rich Presence (core/presence): off by default, the player's friends see it
     {"MODS", "", NULL, RESTART},   // the Mods page's enabled mods, comma-separated in load order; not a menu row
     {"MODS_ACK", "0", "0|1", LIVE},   // the player ticked the Mods page's "I understand" once
@@ -155,10 +155,10 @@ static const CfgMeta metas[] = {
     // textures and memory
     {"ASTC", "auto", "auto|gpu|native|cpu", RESTART}, {"MEMORY", "auto", "auto|import|mirror|verify", RESTART},
     {"TEX_ALIAS", "1", "0|1", RESTART}, {"ZSTD_NATIVE", "1", "0|1", RESTART}, {"ZSTD_CHECK", "0", "0|1", RESTART},
-    // (Kart World, mkw-recomp 8381e246 / f0529143) the ASTC texture cache (gfx/vk/tex/vk_texpre.c): off unless TEXPRE
+    // (MKWMP, mkw-recomp 8381e246 / f0529143) the ASTC texture cache (gfx/vk/tex/vk_texpre.c): off unless TEXPRE
     // names a folder (1: <data folder>/texpre); with it the GPU encoder's blocks are kept there (WRITEBACK), read on
     // threads of their own (ASYNC), up to MAX_MIB (0: no cap; 8192 here, mkw-recomp 40960: the PS5's drive is shared).
-    // RECORD unset follows WRITEBACK (on without it). FSYNC and WB_PAUSE (Port World) pace the writer on a slow drive.
+    // RECORD unset follows WRITEBACK (on without it). FSYNC and WB_PAUSE (MKWMP) pace the writer on a slow drive.
     {"TEXPRE", "", NULL, RESTART}, {"TEXPRE_WRITEBACK", "1", "0|1", RESTART}, {"TEXPRE_ASYNC", "1", "0|1", RESTART},
     {"TEXPRE_MAX_MIB", "8192", "0..1048576", RESTART}, {"TEXPRE_RECORD", "", "0|1", RESTART},
     {"TEXPRE_FSYNC", "1", "0|1", RESTART}, {"TEXPRE_WB_PAUSE", "100", "0..1000", RESTART},
@@ -168,7 +168,7 @@ static const CfgMeta metas[] = {
     {"DESC_TEMPLATE", "1", "0|1", RESTART},
     {"PUSH_SKIP", "1", "0|1", RESTART}, {"SPLIT_DRAWS", "64", "0..1000", RESTART},
     {"SPLIT_US", "2000", "0..20000", RESTART},
-    // (Kart World, mkw-recomp a2b01e00) a submission's first part: its own draws and minimum, so the GPU starts sooner
+    // (MKWMP, mkw-recomp a2b01e00) a submission's first part: its own draws and minimum, so the GPU starts sooner
     {"SPLIT_DRAWS_FIRST", "16", "0..1000", RESTART}, {"SPLIT_US_FIRST", "0", "0..20000", RESTART},
     // Vulkan
     {"VK_VALIDATION", "0", "0|1", RESTART}, {"VK_DYN_VERTEX", "", "0|1", RESTART}, {"VK_DYN_A2C", "", "0|1", RESTART},
@@ -218,7 +218,7 @@ static void add(char *key, char *value, int line) {
     key = norm_key(key);
     value = unquote(value);
     if (!*key) return;
-    if (!is_known(key)) rt_log("cfg: portworld.ini line %d: unknown key '%s'", line, key);
+    if (!is_known(key)) rt_log("cfg: mkwmp.ini line %d: unknown key '%s'", line, key);
     if (!*value) return;   // "key =" leaves the setting at its default
     for (int i = 0; i < n_entries; i++)
         if (!strcmp(entries[i].key, key)) {   // a repeated key: the later line wins
@@ -247,7 +247,7 @@ static int read_ini(const char *path, void (*visit)(char *, char *, int, void *)
         char *s = trim(p);
         char *eq = strchr(s, '=');
         if (*s && *s != '#' && *s != ';' && *s != '[') {
-            if (!eq) rt_log("cfg: portworld.ini line %d: no '=' in '%s'", line, s);
+            if (!eq) rt_log("cfg: mkwmp.ini line %d: no '=' in '%s'", line, s);
             else {
                 *eq = 0;
                 visit(trim(s), trim(eq + 1), line, ctx);
@@ -276,10 +276,10 @@ static void read_key(char *key, char *value, int line, void *ctx) {
     r->value = strdup(value);   // as at startup, the last nonempty value wins
 }
 
-// The settings file of a folder: portworld.ini. A folder that still has only the port's earlier portworld.ini keeps its
+// The settings file of a folder: mkwmp.ini. A folder that still has only the port's earlier mkwmp.ini keeps its
 // settings: the file is renamed to the new name, or, when the rename fails, read and written where it is.
 static void ini_in(const char *dir, char *out, size_t n) {
-    snprintf(out, n, "%s/portworld.ini", dir);
+    snprintf(out, n, "%s/mkwmp.ini", dir);
     if (plat_file_exists(out)) return;
     char old[PLAT_PATH_MAX * 2];
     snprintf(old, sizeof old, "%s/mkw.ini", dir);
@@ -323,15 +323,15 @@ int cfg_reload_key(const char *name) {
     return 1;
 }
 
-// ---- device profiles: defaults for a known machine, below the environment and portworld.ini and above the table, so any
-// key the player sets wins and resetting a key in the menu returns to the profile's value. PW_DEVICE_PROFILE = auto
+// ---- device profiles: defaults for a known machine, below the environment and mkwmp.ini and above the table, so any
+// key the player sets wins and resetting a key in the menu returns to the profile's value. MKWMP_DEVICE_PROFILE = auto
 // (default: the Steam Deck when the firmware says so), desktop (none) or deck.
 //
 // The Steam Deck (LCD Jupiter, OLED Galileo; 1280x800, 16:10, 4 Zen 2 cores, RDNA 2 with 8 CUs sharing 16 GB): a
 // window at the screen's 1280x800, fullscreen and vsync, as gamescope composes Game Mode.
 // RESOLUTION 720: with "original" the output already shrinks to the 720 lines a 16:9 picture gets on the 800-line
 // screen (patches.c output_size), but the 3D scene still renders at the console's docked 2560x1440 (romfs_res.c),
-// passes of that size taking 16 of the GPU's 42 ms a frame (PW_PASS_TIMING with PW_VK_RECORDER=0). With 720 they
+// passes of that size taking 16 of the GPU's 42 ms a frame (MKWMP_PASS_TIMING with MKWMP_VK_RECORDER=0). With 720 they
 // go: race median 36.3 -> 23.4 ms (time trial, low quality preset, UMA 1 GB, 13/11/2026), 35.7 -> 24.6 ms without the
 // timing; a docked Deck on a large screen can pick a higher one in the menu.
 static const struct { const char *key, *value; } DECK[] = {
@@ -396,7 +396,7 @@ int cfg_steam_console(void) {
 
 const char *cfg_steam_video_driver(void) {
     const char *own = getenv("SDL_VIDEODRIVER"), *wl = getenv("WAYLAND_DISPLAY"), *x = getenv("DISPLAY"),
-               *gs = getenv("GAMESCOPE_WAYLAND_DISPLAY"), *off = cfg_get("PW_STEAM_X11");
+               *gs = getenv("GAMESCOPE_WAYLAND_DISPLAY"), *off = cfg_get("MKWMP_STEAM_X11");
     if ((own && *own) || (gs && *gs) || (off && !strcmp(off, "0")) || !cfg_steam_started()) return NULL;
     return wl && *wl && x && *x ? "x11" : NULL;
 }
@@ -410,14 +410,14 @@ int rt_fail_site(const char *site) {
         while (__atomic_exchange_n(&fail_once_lock, 1, __ATOMIC_ACQUIRE)) {}
         if (fail_n < 0) {
             int n = 0;
-            const char *e = cfg_get("PW_FAIL_ALLOC");
+            const char *e = cfg_get("MKWMP_FAIL_ALLOC");
             while (e && *e && n < 8) {
                 const char *c = strchr(e, ':');
                 if (!c) break;
                 size_t l = (size_t)(c - e) < sizeof fail_tab[0].site - 1 ? (size_t)(c - e) : sizeof fail_tab[0].site - 1;
                 memcpy(fail_tab[n].site, e, l), fail_tab[n].site[l] = 0;
                 fail_tab[n].at = strtol(c + 1, (char **)&e, 10);
-                rt_log("fail_alloc: call %ld of %s will fail on purpose (PW_FAIL_ALLOC)", fail_tab[n].at, fail_tab[n].site);
+                rt_log("fail_alloc: call %ld of %s will fail on purpose (MKWMP_FAIL_ALLOC)", fail_tab[n].at, fail_tab[n].site);
                 n++;
                 while (*e == ',' || *e == ' ') e++;
             }
@@ -625,7 +625,7 @@ static void put(Out *o, const char *s, size_t n) {
     if (o->n + n + 1 > o->cap) {
         o->cap = (o->n + n + 1) * 2;
         o->buf = realloc(o->buf, o->cap);
-        if (!o->buf) rt_fatal("cfg: out of memory writing portworld.ini");
+        if (!o->buf) rt_fatal("cfg: out of memory writing mkwmp.ini");
     }
     memcpy(o->buf + o->n, s, n);
     o->n += n;
@@ -682,7 +682,7 @@ int cfg_save_to(const char *path) {
     // after[i]: entries to write after line i (-1 = none); replace[i]: the entry whose value line i now carries
     int *replace = malloc(sizeof(int) * ((size_t)nl + 1)), *after_key = malloc(sizeof(int) * (size_t)(n + 1));
     char *drop = calloc((size_t)nl + 1, 1);   // lines of a reset key
-    if (!lines || !replace || !after_key || !drop) rt_fatal("cfg: out of memory writing portworld.ini");
+    if (!lines || !replace || !after_key || !drop) rt_fatal("cfg: out of memory writing mkwmp.ini");
     for (int i = 0, at = 0; i < nl; i++) {
         size_t start = (size_t)at;
         while ((uint64_t)at < size && text[at] != '\n') at++;
@@ -840,7 +840,7 @@ int cfg_game_dir_invalid(void) { return game_dir_invalid; }
 // caller restarts it after success so no DLL, shader cache or settings from the old installation survive the switch.
 int cfg_select_game_dir(const char *path) {
     cfg_game_dir();
-    if (cfg_from_env("PW_GAME_DIR")) return 0;
+    if (cfg_from_env("MKWMP_GAME_DIR")) return 0;
     char resolved[CFG_GAME_DIR_MAX + 1];
     game_dir_invalid = !resolve_game_dir(path, resolved, sizeof resolved);
     if (game_dir_invalid) {
@@ -855,7 +855,7 @@ int cfg_select_game_dir(const char *path) {
     int i = 0, old_n = n_entries;
     while (i < n_entries && strcmp(entries[i].key, "GAME_DIR")) i++;
     CfgEntry old = i < n_entries ? entries[i] : (CfgEntry){0};
-    cfg_set("PW_GAME_DIR", resolved);
+    cfg_set("MKWMP_GAME_DIR", resolved);
     if (cfg_save_to(launcher_ini)) return 1;
     // A failed selector write must not leak into the current installation on the next settings save.
     if (i < old_n) entries[i] = old;
@@ -873,7 +873,7 @@ static void load_ini(void) {
     for (int i = 0; i < n_entries; i++) {
         char var[128];
         snprintf(var, sizeof var, PREFIX "%s", entries[i].key);
-        if (getenv(var)) rt_log("cfg: %s is set in the environment and overrides portworld.ini", var);
+        if (getenv(var)) rt_log("cfg: %s is set in the environment and overrides mkwmp.ini", var);
     }
 }
 
@@ -882,7 +882,7 @@ void cfg_init(void) {
     if (initialized) return;
     initialized = 1;
     load_ini();
-    const char *selected = cfg_get("PW_GAME_DIR");
+    const char *selected = cfg_get("MKWMP_GAME_DIR");
     if (selected && *selected) {
         char dir[CFG_GAME_DIR_MAX + 1];
         game_dir_invalid = !resolve_game_dir(selected, dir, sizeof dir);
@@ -906,6 +906,6 @@ void cfg_init(void) {
         }
     }
     if (profile_of())
-        rt_log("cfg: device profile Steam Deck: defaults for the keys portworld.ini does not set (PW_DEVICE_PROFILE=desktop "
+        rt_log("cfg: device profile Steam Deck: defaults for the keys mkwmp.ini does not set (MKWMP_DEVICE_PROFILE=desktop "
                "turns it off)");
 }

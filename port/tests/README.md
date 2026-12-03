@@ -11,7 +11,7 @@ Each folder holds the tests of one part of the repo, with the C sources they bui
 | [launcher/](launcher/README.md) | The setup, the installation selector and Add to Steam |
 | [runtime/](runtime/README.md) | Pieces of `runtime/` built alone: audio, controllers, memory caps, settings, menu texts |
 | [widescreen/](widescreen/README.md) | Window aspect, FOV and UI fitting |
-| [ui/](ui/README.md) | (Port World) The native UI's widget kit against golden images, as in anarqz/mkw-recomp |
+| [ui/](ui/README.md) | (MKWMP) The native UI's widget kit against golden images, as in anarqz/mkw-recomp |
 | [github/](github/README.md) | The issue moderation bot |
 
 Usage: `uv run pytest tests` (one worker per core through pytest-xdist; `-n 0` runs them in series)

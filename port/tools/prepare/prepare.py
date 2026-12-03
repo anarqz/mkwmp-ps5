@@ -10,7 +10,7 @@ Steps, into --game (by default the folder of mkw / mkw.exe):
   check     exefs/main is a version of MKW the port knows (NSO build id, recomp/versions.py: 1.0.0, 1.8.0, 1.9.0), the RomFS
             has at least 95 % of that version's files (1.0.0: 205 660)
   exefs     exefs/ copied (40 MB)
-  romfs     romfs/ copied (23 GB), or --romfs link: its path written to portworld.ini (romfs = ...)
+  romfs     romfs/ copied (23 GB), or --romfs link: its path written to mkwmp.ini (romfs = ...)
   generate  recomp/gen.py: the game code as C, in <game>/setup-work
   compile   that C with the package's zig (or clang) into mkwgame.so / mkwgame.dll
   shaders   the SM86 spec built here from NVIDIA's nvdisasm (sm86/spec/spec.py, into sm86/; never shipped), then
@@ -118,19 +118,19 @@ WARM_TIMEOUT = 1800  # mkw --prewarm: ~10 000 shader libraries compiled cold on 
 
 
 def ini_set(ini: Path, key: str, value: str) -> None:
-    """key = value in portworld.ini (runtime/core/base/cfg.c format), replacing a line with that key."""
+    """key = value in mkwmp.ini (runtime/core/base/cfg.c format), replacing a line with that key."""
     lines = ini.read_text(encoding="utf-8").splitlines() if ini.is_file() else []
-    norm = key.upper().removeprefix("PW_")
-    keep = [ln for ln in lines if ln.split("=", 1)[0].strip().upper().removeprefix("PW_") != norm]
+    norm = key.upper().removeprefix("MKWMP_")
+    keep = [ln for ln in lines if ln.split("=", 1)[0].strip().upper().removeprefix("MKWMP_") != norm]
     ini.write_text("\n".join([*keep, f"{key} = {value}"]) + "\n", encoding="utf-8")
 
 
 def ini_get(ini: Path, key: str) -> str:
-    """key's value in portworld.ini, "" when it has none."""
-    norm = key.upper().removeprefix("PW_")
+    """key's value in mkwmp.ini, "" when it has none."""
+    norm = key.upper().removeprefix("MKWMP_")
     for ln in ini.read_text(encoding="utf-8").splitlines() if ini.is_file() else []:
         k, sep, v = ln.partition("=")
-        if sep and k.strip().upper().removeprefix("PW_") == norm:
+        if sep and k.strip().upper().removeprefix("MKWMP_") == norm:
             return v.strip()
     return ""
 
@@ -139,7 +139,7 @@ def code_mods(game: Path) -> tuple[list[dict], str]:
     """The enabled mods' code bytes (mod.json "image", tools/mod/ips.py), each with its mod's name, for gen.py --image;
     and a key over them and every installed mod's switchable "patches" (gen.py compiles those in, recomp/patches.py
     load_mods): "" without any, so a setup without code mods keeps its keys."""
-    enabled = [m.strip() for m in ini_get(game / "portworld.ini", "mods").split(",") if m.strip()]
+    enabled = [m.strip() for m in ini_get(game / "mkwmp.ini", "mods").split(",") if m.strip()]
     image, switchable = [], {}
     mods = game / "mods"
     for mj in sorted(mods.glob("*/mod.json")) if mods.is_dir() else []:
@@ -214,12 +214,12 @@ def warm(game: Path, work: Path, runtime: Path | None = None, out: Path | None =
     it pushed the player's last run out of the file reports attach). A driver that crashes or hangs here does not fail
     the setup: the prewarm's mark (pipeline-keys.prewarm) then skips it at every start on that GPU and driver, and the
     game builds its pipelines as it draws, as before. out: an update's setup-next/ (--next), whose SPIR-V it reads
-    and where its caches go; the game folder's portworld.ini still picks the GPU."""
+    and where its caches go; the game folder's mkwmp.ini still picks the GPU."""
     exe = (runtime or game) / ("mkw.exe" if os.name == "nt" else "mkw")
-    env = dict(os.environ, PW_LOG_NAME="warm", PW_GAME_DIR=str(game))
+    env = dict(os.environ, MKWMP_LOG_NAME="warm", MKWMP_GAME_DIR=str(game))
     if out:  # its own spirv/ when the update translated (nextsetup.seed)
         spirv = out / "spirv" if (out / "spirv").is_dir() else game / "spirv"
-        env |= {"PW_SPIRV": str(spirv), "PW_PIPELINE_CACHE": str(out / "pipeline-cache.bin")}
+        env |= {"MKWMP_SPIRV": str(spirv), "MKWMP_PIPELINE_CACHE": str(out / "pipeline-cache.bin")}
     emit("progress", 0, 1)
     try:
         p = subprocess.run([str(exe), "--prewarm"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -373,7 +373,7 @@ def main() -> None:
         exefs_src, romfs_src, version = check(src, game, runtime)
         romfs = game / "romfs" if args.romfs == "copy" else romfs_src
         # The version (from exefs/main's build id) says which game a step built from; the folder only matters to the
-        # steps that copy from it or point portworld.ini at it. With the folder in every key, moving or renaming it redid
+        # steps that copy from it or point mkwmp.ini at it. With the folder in every key, moving or renaming it redid
         # generate, compile and the shaders (#188: 16 min on Linux, 31 on Windows)
         # code mods: their key joins generate's and compile's only when there are some (a mod enabled, disabled,
         # imported or deleted builds the game code again; tools/mod/ips.py)
@@ -476,12 +476,12 @@ def main() -> None:
                 if args.romfs == "copy" and is_nx(romfs_src):
                     clear_dir(romfs, romfs_src)
                     unpack(runtime, romfs_src, game, "romfs")
-                    ini_set(game / "portworld.ini", "romfs", "romfs")
+                    ini_set(game / "mkwmp.ini", "romfs", "romfs")
                 elif args.romfs == "copy" and romfs_src.is_file():
                     nup = Nup(romfs_src)
                     nup.extract("romfs", romfs, lambda d, t: emit("progress", d, t))
                     remove_stale(romfs, romfs_src, set(nup.files("romfs")), version.name)
-                    ini_set(game / "portworld.ini", "romfs", "romfs")
+                    ini_set(game / "mkwmp.ini", "romfs", "romfs")
                 elif args.romfs == "copy":
                     previous = state.get("romfs_copy_in_progress", state["done"].get("romfs", key))
                     verify_existing = previous != key
@@ -491,10 +491,10 @@ def main() -> None:
                     state["done"].pop("romfs", None)
                     save_state(game, state)
                     copy_tree(romfs_src, romfs, version.romfs_files, version.name, verify_existing=verify_existing)
-                    ini_set(game / "portworld.ini", "romfs", "romfs")
+                    ini_set(game / "mkwmp.ini", "romfs", "romfs")
                     del state["romfs_copy_in_progress"]
                 else:
-                    ini_set(game / "portworld.ini", "romfs", str(romfs_src))
+                    ini_set(game / "mkwmp.ini", "romfs", str(romfs_src))
             elif step == "generate":
                 generate(game / "exefs", work, gen_jobs, version, image)
             elif step == "compile":

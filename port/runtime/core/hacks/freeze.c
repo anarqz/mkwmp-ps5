@@ -1,5 +1,5 @@
 // Freeze: stops the game on a frame to look at it, and steps one frame at a time. F3 freezes and
-// unfreezes, F4 lets one more frame through, with PW_FREEZE_KEYS=1; tools/run/ctl.sh NAME pause | step [N] | resume do
+// unfreezes, F4 lets one more frame through, with MKWMP_FREEZE_KEYS=1; tools/run/ctl.sh NAME pause | step [N] | resume do
 // the same from a script. The game thread waits in its present (nvn_api_obj.c nvnQueuePresentTexture), after the frame
 // went to the back end, so the window holds that frame; the game's other threads (audio, loading) go on.
 #include <stdatomic.h>
@@ -21,7 +21,7 @@ void freeze_set(int on, int64_t n) {
 }
 
 static void keys(void) {
-    if (!cfg_bool("PW_FREEZE_KEYS") || hacks_locked()) return;   // (Port World) a plugin's lock (lock.c)
+    if (!cfg_bool("MKWMP_FREEZE_KEYS") || hacks_locked()) return;   // (MKWMP) a plugin's lock (lock.c)
     int f3 = input_hack_key(HACK_KEY_FREEZE), f4 = input_hack_key(HACK_KEY_STEP);
     if (f3 && !f3_was) freeze_set(!atomic_load(&frozen), 0);
     if (f4 && !f4_was && atomic_load(&frozen)) atomic_fetch_add(&steps, 1);

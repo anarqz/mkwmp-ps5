@@ -2,10 +2,10 @@
 // the controller, as swkbd_sdl.c does in a window (no sceImeDialog: the console's own keyboard is a later step). A
 // request for a number or a code (numeric mode, or only download-code characters in at most 12 units: a Room ID)
 // opens the native overlay's number pad (ui/overlay, the UI kit's); any other request opens its keyboard, starting
-// from the game's initial text, else the default name. Without the native overlay (PW_UI=classic, or its fonts could
+// from the game's initial text, else the default name. Without the native overlay (MKWMP_UI=classic, or its fonts could
 // not be made) a request for text has no keyboard: the starting text is taken at once, and a code is asked on the
-// menu's own keypad. PW_SWKBD_TEST=cancel stands for Cancel pressed.
-// (Port World) Before, every request was answered "cancelled". After anarqz/mkw-recomp's swkbd_sdl.c (native-ui,
+// menu's own keypad. MKWMP_SWKBD_TEST=cancel stands for Cancel pressed.
+// (MKWMP) Before, every request was answered "cancelled". After anarqz/mkw-recomp's swkbd_sdl.c (native-ui,
 // 1e8bfb49), whose logic this is.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <string.h>
@@ -22,7 +22,7 @@ static int wants_keypad(const SwkbdRequest *req) {
 }
 
 int text_entry_run(const SwkbdRequest *req, uint16_t *out, size_t cap, size_t *n) {
-    const char *test = cfg_get("PW_SWKBD_TEST");
+    const char *test = cfg_get("MKWMP_SWKBD_TEST");
     if (test && !strcmp(test, "cancel")) { *n = 0; return 0; }
     int keypad = wants_keypad(req);
     if (keypad || text_entry_has_keyboard()) {

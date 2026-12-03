@@ -5,7 +5,7 @@
 // The guest thread that called ShowKeyboard posts the request and sleeps on g_cond (its virtual core given up by
 // swkbd.c); the present path draws it and hands the answer back. Two front ends draw: the native overlay (ui/overlay)
 // takes the request with text_entry_pending and shows the UI kit's number pad, or its keyboard for a request for text,
-// answering with text_entry_answer; when it did not draw (PW_UI=classic, or its fonts could not be made) the keypad
+// answering with text_entry_answer; when it did not draw (MKWMP_UI=classic, or its fonts could not be made) the keypad
 // below is laid out in the menu overlay's ImGui frame (menu.cpp gives it the window's input and the gamepad while it
 // is up), and a request for text, which it cannot draw, is handed back unanswered. A request no frame picks up within
 // 3 s (no window: probes, a headless run) is withdrawn and the caller answers it as before.
@@ -138,7 +138,7 @@ extern "C" void text_entry_answer(unsigned serial, int confirmed, const char *te
     plat_mutex_unlock(&g_lock);
 }
 
-// PW_KEYPAD_TEST=<frame>: at that presented frame a thread of the runtime asks for a 6-digit code, as a game's code
+// MKWMP_KEYPAD_TEST=<frame>: at that presented frame a thread of the runtime asks for a 6-digit code, as a game's code
 // request does, and logs the answer: the pad tried with a controller (tools/run/vpad.py) without a game that asks.
 static void test_main(void *arg) {
     (void)arg;
@@ -152,7 +152,7 @@ static void test_main(void *arg) {
 extern "C" void text_entry_test(uint64_t frame) {
     static uint64_t at = ~0ull;
     if (at == ~0ull) {
-        const char *v = cfg_get("PW_KEYPAD_TEST");
+        const char *v = cfg_get("MKWMP_KEYPAD_TEST");
         at = v && *v ? strtoull(v, nullptr, 10) : 0;
     }
     if (!at || frame < at) return;

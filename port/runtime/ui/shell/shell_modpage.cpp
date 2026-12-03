@@ -152,7 +152,7 @@ bool ModPage::Draw(kit::Ui &ui, const UiReg &reg, PageRect r, bool entered, Text
     info.host = host_;
     info.scale = ui.Scale();
     info.language = menu_lang();
-#ifdef __PROSPERO__   // (Port World) the game is the only host on the console
+#ifdef __PROSPERO__   // (MKWMP) the game is the only host on the console
     info.profile_name = profile_.c_str();
 #else
     info.profile_name = host_ == MKW_UI_HOST_GAME ? profile_.c_str() : launcher_player_name();
@@ -539,7 +539,7 @@ bool ModPage::Canvas(kit::Ui &ui, UiPass *pass, int index, const UiItem &it, flo
     const float alpha = ui.Alpha();
     for (uint32_t c = 0; c < out.n_cmd; ++c) {
         const MkwDrawCmd &cmd = out.cmd[c];
-        // texture 0: plain colour, ImGui's own white texel (a runtime that makes no textures of a plugin's, Port World's,
+        // texture 0: plain colour, ImGui's own white texel (a runtime that makes no textures of a plugin's, MKWMP's,
         // still draws a mod's shapes: a QR code, a bar)
         const bool plain = cmd.texture == 0;
         const ImTextureID tex = plain ? dl->_CmdHeader.TextureId : texture ? texture(cmd.texture) : 0;

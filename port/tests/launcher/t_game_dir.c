@@ -68,7 +68,7 @@ int plat_file_write_atomic(const char *path, const void *data, size_t size) {
     snprintf(selector, sizeof selector, "%s", exe);
     char *cut = plat_last_sep(selector);
     if (!cut) return 0;
-    strcpy(cut + 1, "portworld.ini");
+    strcpy(cut + 1, "mkwmp.ini");
     if (fail_selector && !strcmp(selector, path)) return 0;
     FILE *f = open_file(path, "wb");
     if (!f) return 0;
@@ -101,19 +101,19 @@ static int run(int argc, char **argv) {
     // Discovery happens before mem_init/cfg_init in a player's build.
     printf("ready=%d\n", rt_game_present());
     printf("dir=%s\n", cfg_game_dir());
-    printf("romfs=%s\n", cfg_get("PW_ROMFS") ? cfg_get("PW_ROMFS") : "");
-    printf("volume=%s\n", cfg_value("PW_VOLUME"));
+    printf("romfs=%s\n", cfg_get("MKWMP_ROMFS") ? cfg_get("MKWMP_ROMFS") : "");
+    printf("volume=%s\n", cfg_value("MKWMP_VOLUME"));
     if (argc > 2 && !strcmp(argv[1], "save")) {
-        cfg_set("PW_VOLUME", argv[2]);
+        cfg_set("MKWMP_VOLUME", argv[2]);
         return cfg_save() ? 0 : 1;
     }
     if (argc > 2) {
         fail_selector = !strcmp(argv[1], "fail");
         printf("selected=%d\n", cfg_select_game_dir(argv[2]));
         printf("invalid=%d\n", cfg_game_dir_invalid());
-        printf("value=%s\n", cfg_get("PW_GAME_DIR") ? cfg_get("PW_GAME_DIR") : "");
+        printf("value=%s\n", cfg_get("MKWMP_GAME_DIR") ? cfg_get("MKWMP_GAME_DIR") : "");
         if (fail_selector) {
-            cfg_set("PW_VOLUME", "37");
+            cfg_set("MKWMP_VOLUME", "37");
             return cfg_save() ? 0 : 1;
         }
     }

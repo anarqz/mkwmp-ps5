@@ -333,7 +333,7 @@ class Lifter:
         if op0 == 1:  # SYS
             if not L and op1 == 3 and crn == 7 and crm == 4 and op2 == 1:  # DC ZVA
                 return Insn('op', f'{{ uint64_t wa = {X(rt)} & ~63ull; memset((void*)(uintptr_t)wa, 0, 64); '
-                                  f'WW_MARK(wa, 64); }}')  # (Port World) the soft write watch (cpu.h)
+                                  f'WW_MARK(wa, 64); }}')  # (MKWMP) the soft write watch (cpu.h)
             return Insn('op', '/* cache maintenance */')
         key = (op0, op1, crn, crm, op2)
         if L:  # MRS
@@ -477,7 +477,7 @@ class Lifter:
         else:
             fn = ('smax', 'smin', 'umax', 'umin')[opc - 4]
             expr = f'atomic_{fn}{nbits}({XS(rn)}, {v})'
-        # (Port World) the soft write watch (cpu.h): the address kept, Rt may be Rn
+        # (MKWMP) the soft write watch (cpu.h): the address kept, Rt may be Rn
         return Insn('op', f'{{ uint64_t wa = {XS(rn)}; {set_reg(size == 3, rt, expr)} WW_MARK(wa, {nbits // 8}); }}')
 
     def ldst_pair(self, w):

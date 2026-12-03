@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One console run with no hand on the console: launch Port World through the agent, watch the UDP log's heartbeat
+# One console run with no hand on the console: launch MKWMP through the agent, watch the UDP log's heartbeat
 # ([ps5] alive …, frames N), stop when the frames have not moved for STALL seconds, when the title ended itself, or after
 # MAX seconds; close it if it is still there; keep the logs.
 #   ps5/agent/run_test.sh <name> [MAX=300] [STALL=30]
@@ -20,7 +20,7 @@ ps5ip=${PS5:-192.168.1.100}; klogpid=""
 # (26/11) the Mac's address may change with the network: before each run the title's log_udp (where it sends
 # its log) is set to the address of the interface that reaches the console, when it differs
 ifc=$(route -n get "$ps5ip" 2>/dev/null | awk '/interface:/{print $2}'); macip=$(ipconfig getifaddr "${ifc:-en0}" 2>/dev/null)
-dud=/mnt/ext1/homebrew/PPSA99180/mkwps5/log_udp; fu=ftp://$ps5ip:2121
+dud=/mnt/ext1/homebrew/PPSA99180/mkwmp/log_udp; fu=ftp://$ps5ip:2121
 if [ -n "$macip" ] && [ "$(curl -s --max-time 10 "$fu$dud")" != "$macip:18194" ]; then
     t=$(mktemp "$here/work/scratch/log_udp.XXXXXX"); echo "$macip:18194" > "$t"
     curl -s --max-time 20 -Q "DELE $dud" "$fu/" -o /dev/null; curl -sS --max-time 20 -T "$t" "$fu$dud"; rm -f "$t"
@@ -38,14 +38,14 @@ else
 fi
 # the pictures of earlier runs out of the way (each run numbers its own from f00060 and downloads them at its end): the
 # still-picture rule below compared leftovers with higher numbers (run 54)
-data=ftp://${PS5:-192.168.1.100}:2121/mnt/ext1/homebrew/PPSA99180/mkwps5
-lftp -e "set cmd:fail-exit no; set net:timeout 15; set net:max-retries 2; rm -r /mnt/ext1/homebrew/PPSA99180/mkwps5/shots; mkdir -p /mnt/ext1/homebrew/PPSA99180/mkwps5/shots; quit" ftp://${PS5:-192.168.1.100}:2121 >/dev/null 2>&1 || true
+data=ftp://${PS5:-192.168.1.100}:2121/mnt/ext1/homebrew/PPSA99180/mkwmp
+lftp -e "set cmd:fail-exit no; set net:timeout 15; set net:max-retries 2; rm -r /mnt/ext1/homebrew/PPSA99180/mkwmp/shots; mkdir -p /mnt/ext1/homebrew/PPSA99180/mkwmp/shots; quit" ftp://${PS5:-192.168.1.100}:2121 >/dev/null 2>&1 || true
 # ShadowMountPlus takes ~5 s to release the previous title's mount: launching sooner shows CE-105773-3 on screen
 # ("launch mount unavailable: status=16 (Device busy)") until it retries (25/11)
 sleep 6
 echo "launching ($(date +%T)): $("$con" launch)"
 gave=(); t0=$(date +%s); last_frames=-1; last_move=$t0; last_shot_check=$t0; why=""
-data=ftp://${PS5:-192.168.1.100}:2121/mnt/ext1/homebrew/PPSA99180/mkwps5
+data=ftp://${PS5:-192.168.1.100}:2121/mnt/ext1/homebrew/PPSA99180/mkwmp
 while :; do
     sleep 5; now=$(date +%s)
     # (the heartbeat's count only: other lines say "N frames" too; run 54 read "frames 0" from one)
@@ -97,10 +97,10 @@ echo "end ($(date +%T)): $why"
 st=$("$con" status); [[ $st == *PPSA99180* ]] && echo "closing: $("$con" kill PPSA99180)"
 cp "$L" "$out/udp.log"
 [ -n "$klogpid" ] && { sleep 2; kill "$klogpid" 2>/dev/null; }
-data=ftp://${PS5:-192.168.1.100}:2121/mnt/ext1/homebrew/PPSA99180/mkwps5
+data=ftp://${PS5:-192.168.1.100}:2121/mnt/ext1/homebrew/PPSA99180/mkwmp
 curl -s "$data/logs/mkw.log" -o "$out/mkw.log"
-# the run's pictures (portworld.ini: shots = w0-900:5, shots_dir = …/mkwps5/shots): to the Mac, then off the console
-lftp -e "set cmd:fail-exit no; set net:timeout 15; set net:max-retries 2; mirror /mnt/ext1/homebrew/PPSA99180/mkwps5/shots '$out/shots'; rm -r /mnt/ext1/homebrew/PPSA99180/mkwps5/shots; mkdir -p /mnt/ext1/homebrew/PPSA99180/mkwps5/shots; quit" ftp://${PS5:-192.168.1.100}:2121 >/dev/null 2>&1
+# the run's pictures (mkwmp.ini: shots = w0-900:5, shots_dir = …/mkwmp/shots): to the Mac, then off the console
+lftp -e "set cmd:fail-exit no; set net:timeout 15; set net:max-retries 2; mirror /mnt/ext1/homebrew/PPSA99180/mkwmp/shots '$out/shots'; rm -r /mnt/ext1/homebrew/PPSA99180/mkwmp/shots; mkdir -p /mnt/ext1/homebrew/PPSA99180/mkwmp/shots; quit" ftp://${PS5:-192.168.1.100}:2121 >/dev/null 2>&1
 echo "screenshots: $(ls "$out/shots" 2>/dev/null | wc -l | tr -d ' ')"
 {
     echo "test $name, $(date '+%F %T'): $why"

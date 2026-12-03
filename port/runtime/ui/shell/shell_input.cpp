@@ -5,7 +5,7 @@
 
 extern "C" {
 #include "cfg.h"
-#include "platform/platform.h"   // (Port World) plat_now_ms
+#include "platform/platform.h"   // (MKWMP) plat_now_ms
 #include "input.h"
 #include "input_map.h"
 }
@@ -142,14 +142,14 @@ void InputMap::Event(const SDL_Event &e) {
 
 kit::Input InputMap::Take(bool typing) {
     kit::Input in;
-    in.now_ms = plat_now_ms();   // (Port World) the runtime's clock: no SDL timer on the PS5
+    in.now_ms = plat_now_ms();   // (MKWMP) the runtime's clock: no SDL timer on the PS5
     if (last_ms_ && in.now_ms > last_ms_) in.dt = std::min(0.1f, static_cast<float>(in.now_ms - last_ms_) / 1000.0f);
     last_ms_ = in.now_ms;
 
     // the controllers: every pad drives the start screen, each by its own labels
     uint32_t held = 0;
     float sx = 0, sy = 0, scroll = 0;
-    const char *setting = cfg_value("PW_PAD_LAYOUT");
+    const char *setting = cfg_value("MKWMP_PAD_LAYOUT");
     for (int i = 0; i < kPads; i++) {
         SDL_Gamepad *g = pads_[i];
         if (!g) continue;

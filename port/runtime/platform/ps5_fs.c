@@ -138,7 +138,7 @@ int plat_file_write_atomic(const char *path, const void *data, size_t n) {
     char tmp[PATH_MAX + 48];
     int len = snprintf(tmp, sizeof tmp, "%s.%u.%u.tmp", path, plat_process_id(), plat_thread_id());
     if (len < 0 || len >= (int)sizeof tmp) return 0;
-    // A read-only file stays as it is, as on Windows: rename() alone would replace it (a portworld.ini set read-only).
+    // A read-only file stays as it is, as on Windows: rename() alone would replace it (a mkwmp.ini set read-only).
     if (access(path, W_OK) && errno != ENOENT) return 0;
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0) return 0;
@@ -362,7 +362,7 @@ int plat_file_fsync(PlatFile *f) { return fsync(fd_of(f)) == 0; }
 
 int plat_temp_dir(char *out, size_t cap) {
     const char *t = getenv("TMPDIR");
-    if (!t || !*t) t = "/mnt/usb0/mkwps5/tmp";   // (ps5) the USB drive, not the internal SSD
+    if (!t || !*t) t = "/mnt/usb0/mkwmp/tmp";   // (ps5) the USB drive, not the internal SSD
     size_t n = strlen(t);
     while (n > 1 && t[n - 1] == '/') n--;
     return snprintf(out, cap, "%.*s", (int)n, t) < (int)cap;

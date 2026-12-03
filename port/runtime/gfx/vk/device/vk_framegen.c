@@ -1,4 +1,4 @@
-// Frame generation (PW_FRAMEGEN=off|auto|2|3|4|120, off by default: the console does not do it): frames made between
+// Frame generation (MKWMP_FRAMEGEN=off|auto|2|3|4|120, off by default: the console does not do it): frames made between
 // the game's, from its last two, so a game at 30 fps is shown at 60 (2x) and one at 60 at 120 on a fast display.
 // MKW hands out no motion vectors, so the motion comes from the pictures (optical flow), on the present thread and the
 // GPU only: nothing on the game thread or the replay thread (docs/project/roadmap.md).
@@ -62,7 +62,7 @@ static struct {
     float lambda, bias;
     // pacing (the present thread)
     uint64_t last_at, interval, frames, made_total;
-    int logged_mult, auto_m;   // auto_m: PW_FRAMEGEN=auto's factor now (mult_now)
+    int logged_mult, auto_m;   // auto_m: MKWMP_FRAMEGEN=auto's factor now (mult_now)
 } F;
 
 static VkPipeline make_pipeline(VkCtx *c, const uint32_t *code, size_t size, const int *spec, int nspec) {
@@ -83,7 +83,7 @@ static VkPipeline make_pipeline(VkCtx *c, const uint32_t *code, size_t size, con
     return p;
 }
 
-// PW_FG_LAMBDA, PW_FG_BIAS (tuning, with --probe-framegen): the search's cost per pixel of motion and for leaving
+// MKWMP_FG_LAMBDA, MKWMP_FG_BIAS (tuning, with --probe-framegen): the search's cost per pixel of motion and for leaving
 // zero, in mean luma difference per patch texel
 static float knob(const char *name, float def) {
     const char *e = cfg_get(name);
@@ -151,8 +151,8 @@ static int init(VkCtx *c) {
     if (vkAllocateCommandBuffers(c->device, &ai, F.cb) != VK_SUCCESS) return 0;
     for (int i = 0; i < SLOTS; i++)
         if (vkCreateFence(c->device, &fi, NULL, &F.fence[i]) != VK_SUCCESS) return 0;
-    F.lambda = knob("PW_FG_LAMBDA", 0.0001f);
-    F.bias = knob("PW_FG_BIAS", 0.003f);
+    F.lambda = knob("MKWMP_FG_LAMBDA", 0.0001f);
+    F.bias = knob("MKWMP_FG_BIAS", 0.003f);
     F.interval = 1000000000ull / 60;
     return F.ok = 1;
 }
@@ -247,7 +247,7 @@ static void img_layout(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkIm
 }
 
 // PS5_MihawkGen (vk_mihawkgen.cpp): the made frames from its network when its weights load, else from the flow below.
-// PW_FG_NEURAL=0 keeps the flow. The weights: <game dir>/framegen/network.fgw (ps5/toolchain/ftp_install.sh puts them).
+// MKWMP_FG_NEURAL=0 keeps the flow. The weights: <game dir>/framegen/network.fgw (ps5/toolchain/ftp_install.sh puts them).
 int mg_prepare(VkDevice dev, VkPhysicalDevice pd, uint32_t w, uint32_t h, const char *net_path);
 void mg_generate(VkCommandBuffer cb, VkImageView prev, VkImageView next, float t, VkImageView out);
 void mg_release(void);
@@ -255,7 +255,7 @@ static int neural_ready(VkCtx *c, int w, int h) {
     static int on = -1;
     static char path[1024];
     if (on < 0) {
-        const char *e = cfg_get("PW_FG_NEURAL");
+        const char *e = cfg_get("MKWMP_FG_NEURAL");
         on = !(e && *e == '0');
         snprintf(path, sizeof path, "%s/framegen/network.fgw", cfg_game_dir());
     }
@@ -388,10 +388,10 @@ static int fits(int m) {
     return k >= 0.97 && fabs(k - round(k)) < 0.03 * round(k);
 }
 
-static int vrr(void) { return cfg_bool("PW_VRR"); }
+static int vrr(void) { return cfg_bool("MKWMP_VRR"); }
 
 static int mult_now(void) {
-    const char *v = cfg_value("PW_FRAMEGEN");
+    const char *v = cfg_value("MKWMP_FRAMEGEN");
     if (!strcmp(v, "off") || turbo_speed() > 1 || ov_movie_playing()) return 0;
     int m;
     if (!strcmp(v, "120")) {
@@ -430,25 +430,25 @@ static int mult_now(void) {
     return m < 1 ? 1 : m;
 }
 
-int vk_fg_wanted(void) { return strcmp(cfg_value("PW_FRAMEGEN"), "off") != 0; }
+int vk_fg_wanted(void) { return strcmp(cfg_value("MKWMP_FRAMEGEN"), "off") != 0; }
 
 // The menu's note: the selected factor does not split this screen's refreshes evenly at the game's rate now.
 int vk_fg_uneven(void) {
-    const char *v = cfg_value("PW_FRAMEGEN");
+    const char *v = cfg_value("MKWMP_FRAMEGEN");
     if (!strcmp(v, "off") || !strcmp(v, "auto") || vrr() || !F.frames) return 0;
     int m = mult_now();
     return m >= 2 && !fits(m);
 }
 
-// PW_FG_DUMP=<game frame> (checking, with PW_FG_DUMP_DIR, default "."): from that game frame of frame generation on,
+// MKWMP_FG_DUMP=<game frame> (checking, with MKWMP_FG_DUMP_DIR, default "."): from that game frame of frame generation on,
 // four in a row as g<n>.png and the first frame made before each as m<n>.png, read back on the present thread (it
 // waits for the GPU then): tools/image/fg_check.py takes three g in a row (the made frame between the first and the
-// third against the second). PW_SHOTS reads the game's pictures, black on some machines; these are what is shown.
+// third against the second). MKWMP_SHOTS reads the game's pictures, black on some machines; these are what is shown.
 static struct { uint64_t at; VkBuffer buf; VmaAllocation alloc; void *map; VkDeviceSize size; } D;
 
 static int dump_record(VkCommandBuffer cb, const VkImage *out, int n, int w, int h) {
     if (!D.at) {
-        const char *e = cfg_get("PW_FG_DUMP");
+        const char *e = cfg_get("MKWMP_FG_DUMP");
         D.at = e && atoll(e) > 0 ? (uint64_t)atoll(e) : UINT64_MAX;
     }
     if (F.frames < D.at || F.frames >= D.at + 4 || (D.buf && D.size < (VkDeviceSize)w * h * 8)) return 0;
@@ -479,7 +479,7 @@ static void dump_write(VkFence fence, int n, int w, int h) {
     VkCtx *c = vk_ctx();
     vkWaitForFences(c->device, 1, &fence, VK_TRUE, 5000000000ull);
     vmaInvalidateAllocation(c->vma, D.alloc, 0, VK_WHOLE_SIZE);
-    const char *dir = cfg_get("PW_FG_DUMP_DIR") ? cfg_get("PW_FG_DUMP_DIR") : ".";
+    const char *dir = cfg_get("MKWMP_FG_DUMP_DIR") ? cfg_get("MKWMP_FG_DUMP_DIR") : ".";
     char path[1024];
     for (int k = 0; k < (n > 1 ? 2 : 1); k++) {
         snprintf(path, sizeof path, "%s/%c%llu.png", dir, k ? 'm' : 'g', (unsigned long long)F.frames);

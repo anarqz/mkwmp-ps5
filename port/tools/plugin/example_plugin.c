@@ -24,14 +24,14 @@ static void loaded(void *user) {
     api->overlay_show(draw, 1);
 }
 
-PW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *a, uint32_t version, const char **message) {
+MKWMP_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *a, uint32_t version, const char **message) {
     // notice and the overlay came with the table's last fields: an older runtime's table is shorter
     if (version < 1 || a->size < sizeof(MkwPluginApi)) {
-        *message = "needs a newer Port World";
+        *message = "needs a newer MKWMP";
         return 1;
     }
     api = a;
-    snprintf(line, sizeof line, "Example plugin - Port World %s, game %s", api->port_version, api->game_version);
+    snprintf(line, sizeof line, "Example plugin - MKWMP %s, game %s", api->port_version, api->game_version);
     api->overlay_set(draw, 0);
     api->on_game_loaded(loaded, 0);
     api->log("example plugin: init in %s", api->mod_dir);

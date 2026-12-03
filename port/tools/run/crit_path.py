@@ -1,7 +1,7 @@
-"""Critical path of each frame from a PW_CRIT recording (runtime/core/kernel/kernel_diag.c, with PW_TRACE=sched).
+"""Critical path of each frame from a MKWMP_CRIT recording (runtime/core/kernel/kernel_diag.c, with MKWMP_TRACE=sched).
 
 Why: whether waiting for a virtual core or any other wait lies on the frame's
-chain: the per-thread shares of PW_TRACE=sched do not say which waits delay the present.
+chain: the per-thread shares of MKWMP_TRACE=sched do not say which waits delay the present.
 Copyright (c) 2026 Valiantsin Dzerakh. MIT License.
 
 Walks back from every present on the presenting thread to the previous one. While the thread runs, waits for a
@@ -10,7 +10,7 @@ the wake that ended the wait names the waker: the time from that signal to the e
 the walk goes on on the waker at the moment it signalled. A wait no guest thread ended (a timeout, a host signal)
 counts whole. The sums per frame add up to the frame interval.
 
-Usage: uv run tools/run/crit_path.py <crit.bin> [--top N]   (PW_CRIT=w8-20 PW_CRIT_OUT=... tools/run/race.sh NAME)
+Usage: uv run tools/run/crit_path.py <crit.bin> [--top N]   (MKWMP_CRIT=w8-20 MKWMP_CRIT_OUT=... tools/run/race.sh NAME)
 """
 
 import argparse

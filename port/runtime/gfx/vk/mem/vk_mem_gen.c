@@ -34,7 +34,7 @@ uint32_t reg_max[RT_ADDRESS_LIMIT >> REG_SHIFT];
 uint64_t ww_bytes, ww_pages;
 static uint64_t ww_calls, ww_ticks, ww_dirty_calls, ww_dirty_ticks;
 
-int ww_peek;   // gen_lock: ww_query leaves the written pages unprotected (a hot shadow pool, PW_SHADOW_HOT)
+int ww_peek;   // gen_lock: ww_query leaves the written pages unprotected (a hot shadow pool, MKWMP_SHADOW_HOT)
 
 static uint64_t ww_query(uint64_t addr, uint64_t size) {
     uint64_t t0 = qpc();
@@ -71,7 +71,7 @@ static uint32_t gen_chunks_n, cpu_gen_chunks_n;
 // memory there is gone), under gen_lock exclusive like gen_reset. What reads them afterwards sees the generation of the
 // release, not 0 (freed_gen): a stamp newer than any check made before it, so anything that still compares against
 // that range takes it as written (re-uploads, never a stale texture); a table made again for the chunk starts filled
-// with it. PW_GEN_RELEASE=0: tables kept for good (before p251).
+// with it. MKWMP_GEN_RELEASE=0: tables kept for good (before p251).
 static uint32_t freed_gen[GEN_CHUNKS];     // 0: never released
 static uint32_t chunk_ep[GEN_CHUNKS];      // p252: ww_ep of the chunk's last stamp
 static uint32_t gen_released_n;
@@ -117,7 +117,7 @@ static void stamp_range(uint64_t lo, uint64_t hi, uint32_t g, int cpu) {
 
 // Stamps that found gen_lock taken wait here (gstamp_lock) and go in before anyone reads stamps: every taker of gen_lock
 // goes through gen_lock_x or gen_lock_s. The completion thread stamped each GPU write under gen_lock at the fence and
-// waited ~1.3 ms there while a shadow sync queried the write watch, 1.47 s in a 12 s race (rt-n3, PW_LOCK_PROF), so
+// waited ~1.3 ms there while a shadow sync queried the write watch, 1.47 s in a 12 s race (rt-n3, MKWMP_LOCK_PROF), so
 // the fence was done that much later. A stamp applied later is one made after the wait the lock would have cost.
 typedef struct { uint64_t lo, hi; int cpu; } GStamp;
 static GStamp *gstamp;
@@ -300,7 +300,7 @@ void freeze_pass(void) {
     }
 }
 
-// With PW_TRACE=perf, beside the mirror summary (vk_mem_census): what every write-watch consumer cost since the last.
+// With MKWMP_TRACE=perf, beside the mirror summary (vk_mem_census): what every write-watch consumer cost since the last.
 void ww_log(uint64_t frame) {
     static uint64_t ww_last;
     gen_lock_x();
@@ -326,9 +326,9 @@ void gen_release_unused(uint64_t frame) {
     static int on = -1;
     static uint64_t last;
     if (on < 0) {
-        const char *e = cfg_get("PW_GEN_RELEASE");
+        const char *e = cfg_get("MKWMP_GEN_RELEASE");
         on = (!e || !*e || atoi(e) != 0) && !mirror_verify;   // (the mirror check reads tables without gen_lock)
-        rt_log("mem: page generation tables of address chunks without memory released %s (PW_GEN_RELEASE, phase 4)",
+        rt_log("mem: page generation tables of address chunks without memory released %s (MKWMP_GEN_RELEASE, phase 4)",
                on ? "on" : "off");
     }
     if (!on || frame - last < 3600) return;

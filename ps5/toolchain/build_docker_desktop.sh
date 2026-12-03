@@ -18,22 +18,22 @@ if ! docker info >/dev/null 2>&1; then
     open -g -a Docker || true
     for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
 fi
-if ! docker image inspect mkwps5-toolchain:latest >/dev/null 2>&1; then
-    docker build -t mkwps5-toolchain -f "$here/ps5/container/Dockerfile.toolchain" "$here/ps5/container"
+if ! docker image inspect mkwmp-toolchain:latest >/dev/null 2>&1; then
+    docker build -t mkwmp-toolchain -f "$here/ps5/container/Dockerfile.toolchain" "$here/ps5/container"
 fi
-for v in mkwps5-rw-obj mkwps5-rw-ps5 mkwps5-rw-vkbuild mkwps5-ccache; do
+for v in mkwmp-rw-obj mkwmp-rw-ps5 mkwmp-rw-vkbuild mkwmp-ccache; do
     docker volume inspect "$v" >/dev/null 2>&1 || docker volume create "$v" >/dev/null
 done
-docker run --rm -v /Volumes/MKWBUILD:/ro:ro -v mkwps5-rw-obj:/dst_obj -v mkwps5-rw-vkbuild:/dst_vk mkwps5-toolchain bash -c '
+docker run --rm -v /Volumes/MKWBUILD:/ro:ro -v mkwmp-rw-obj:/dst_obj -v mkwmp-rw-vkbuild:/dst_vk mkwmp-toolchain bash -c '
     [ -f /dst_obj/build.ninja ] || cp -a /ro/port-build/obj-ps5/. /dst_obj/
     [ -x /dst_vk/host/ps5-native-tool ] || cp -a /ro/ps5tc/projects/PS5_Vulkan/build/. /dst_vk/
 '
 mkdir -p "$(dirname "$out_eboot")"
 rel_out=${out_eboot#"$here/"}
 docker run --rm -v "$here:/work" -v /Volumes/MKWBUILD/ps5tc:/tc:ro -v /Volumes/MKWBUILD/port-build:/work/port/build:ro \
-    -v /Volumes/MKWBUILD:/out:ro -v mkwps5-rw-obj:/work/port/build/obj-ps5 -v mkwps5-rw-ps5:/work/port/build/ps5 \
-    -v mkwps5-rw-vkbuild:/tc/projects/PS5_Vulkan/build -v mkwps5-ccache:/root/.cache \
-    mkwps5-toolchain bash -c "
+    -v /Volumes/MKWBUILD:/out:ro -v mkwmp-rw-obj:/work/port/build/obj-ps5 -v mkwmp-rw-ps5:/work/port/build/ps5 \
+    -v mkwmp-rw-vkbuild:/tc/projects/PS5_Vulkan/build -v mkwmp-ccache:/root/.cache \
+    mkwmp-toolchain bash -c "
         set -euo pipefail
         ninja -f /work/port/build/obj-ps5/build.ninja -j 6
         RADV_ARCHIVE=/tc/projects/PS5_Vulkan/.deps/native/radv-release/lib/$radv_name bash /work/ps5/toolchain/link_title.sh

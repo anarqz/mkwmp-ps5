@@ -1,5 +1,5 @@
 // The start screen's players (ui/launcher/launcher_players.cpp): the Profiles page and the profile row of the main
-// page. The folders and names are core/base/players.h; the one the next start plays is portworld.ini's PW_PLAYER.
+// page. The folders and names are core/base/players.h; the one the next start plays is mkwmp.ini's MKWMP_PLAYER.
 #pragma once
 #include <stddef.h>
 

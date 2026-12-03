@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Valiantsin Dzerakh. MIT License.
-// The game code's fma for an x86-64-v2 build (tools/prepare/gamecode.py, PW_SETUP_CPU=v2).
+// The game code's fma for an x86-64-v2 build (tools/prepare/gamecode.py, MKWMP_SETUP_CPU=v2).
 
 // Correctly rounded fma/fmaf for x86-64 builds without FMA3: the -march=x86-64-v2 build (docs/building.md).
 //

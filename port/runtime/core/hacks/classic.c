@@ -1,4 +1,4 @@
-// Classic Grand Prix (PW_CLASSIC_GP, Hacks tab): every race of a Grand Prix cup is laps on one course.
+// Classic Grand Prix (MKWMP_CLASSIC_GP, Hacks tab): every race of a Grand Prix cup is laps on one course.
 //
 // A cup (Gyml/GrandprixCupSettingGParam/<cup>...bgyml in the RomFS archive general_format.Product_<version>.sarc.zs,
 // its CourseList of 4 dictionaries) races a 3-lap course first and then three intermissions (CourseGParam
@@ -18,7 +18,7 @@
 // (classic4) and switched on, off and on again during the Mushroom Cup's first race (classiclive2), the second race is
 // Crown City for 3 laps; switched in the archive only after start (classiclive1), it stays the intermission.
 //
-// Classic VS (PW_CLASSIC_VS, Hacks tab): a VS race after the first, whatever the Courses rule (Tour, Choose,
+// Classic VS (MKWMP_CLASSIC_VS, Hacks tab): a VS race after the first, whatever the Courses rule (Tour, Choose,
 // Random), drives the route from the course before to the next one: an intermission from that course's area's
 // CourseEx list (its routes to its neighbours, 202 in 1.8.0). Classic VS puts in each route's place its destination's
 // course, as for the cups, so every VS race is laps on one course. The loading screen then shows the next course
@@ -161,8 +161,8 @@ static const ClassicCourse *classic_dest(const ClassicCourse *c, int nc, const C
 }
 
 // The intermissions in s (the decompressed archive, n bytes) and their destinations' courses, into rec
-// (CLASSIC_SLOTS entries): their number. Those of the Grand Prix cups (PW_CLASSIC_GP) and every area's routes to its
-// neighbours (CourseAreaGParam CourseEx, PW_CLASSIC_VS: a VS race after the first drives the route from the course
+// (CLASSIC_SLOTS entries): their number. Those of the Grand Prix cups (MKWMP_CLASSIC_GP) and every area's routes to its
+// neighbours (CourseAreaGParam CourseEx, MKWMP_CLASSIC_VS: a VS race after the first drives the route from the course
 // before to the one chosen). write[kind]: those courses go into s too.
 static int classic_patch(uint8_t *s, size_t n, ClassicSlot *rec, const int write[2]) {
     ClassicCourse *course = calloc(CLASSIC_COURSES, sizeof *course);
@@ -268,11 +268,11 @@ static int classic_patch(uint8_t *s, size_t n, ClassicSlot *rec, const int write
 static struct {
     ClassicSlot slot[CLASSIC_SLOTS];
     int nslot, busy;
-    int on[2];     // what the game's copies hold: PW_CLASSIC_GP, PW_CLASSIC_VS
+    int on[2];     // what the game's copies hold: MKWMP_CLASSIC_GP, MKWMP_CLASSIC_VS
     int want[2];   // what the running scan writes
 } g_live;
 
-static const char *const kKey[2] = {"PW_CLASSIC_GP", "PW_CLASSIC_VS"};
+static const char *const kKey[2] = {"MKWMP_CLASSIC_GP", "MKWMP_CLASSIC_VS"};
 
 // The number of slots in the group that starts at slot i, 0 when i does not start one of at least LIVE_MIN.
 static int live_group(const ClassicSlot *sl, int n, int i) {

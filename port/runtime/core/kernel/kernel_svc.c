@@ -188,7 +188,7 @@ int kern_svc(Cpu *c, uint32_t imm) {
         RtThread *t = h_get((uint32_t)x[2], O_THREAD);
         x[0] = t ? R_OK : R_BAD_HANDLE;
         if (t) {
-            // (Kart World) mkw-recomp de5c3101: the guest's ideal core, not our hint: Atmosphère's KThread::GetCoreMask
+            // (MKWMP) mkw-recomp de5c3101: the guest's ideal core, not our hint: Atmosphère's KThread::GetCoreMask
             // returns the virtual ideal core, -1 after SetThreadCoreMask(-1, ...); the hint (0 for a thread created with
             // -1) next to a mask without it made a pair the game copies to its network thread and SetThreadCoreMask
             // refuses (upstream #343). Console run 2026-12-02: 11 min online, no slow call, no kick.
@@ -228,7 +228,7 @@ int kern_svc(Cpu *c, uint32_t imm) {
     }
     case 0x10: {   // GetCurrentProcessorNumber: the virtual core held
         RtThread *t = cur(imm);
-        if (t->cur_core < 0) {   // PW_CORE_NUM_GATE: a core of its own while it uses the number
+        if (t->cur_core < 0) {   // MKWMP_CORE_NUM_GATE: a core of its own while it uses the number
             lock();
             core_take_num(t);
             unlock();

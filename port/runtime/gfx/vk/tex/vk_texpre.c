@@ -7,21 +7,21 @@
 //   exists it holds the BC7 blocks of every region of the upload, in its order (levels, then layers; slices of a 3D level
 //   one after the other), zstd-compressed, and goes to the image as is.
 // - Otherwise the upload goes on through the GPU encoder, and a writer thread stores the storage with its descriptor and
-//   regions in <dir>/src/<hash>.astc.zst (PW_TEXPRE_RECORD=0: not).
+//   regions in <dir>/src/<hash>.astc.zst (MKWMP_TEXPRE_RECORD=0: not).
 // - build/mkw --texpre encodes every src file into its .bc7.zst on all cores, with the runtime's own deswizzle and ASTC
 //   decoder (bit-exact with the GPU decoder: --probe-astc), and deletes the src file; a .bc7.zst of one frame (written
 //   before CHUNK) is split into frames.
-// PW_TEXPRE=1 (directory <exe dir>/texpre) or =<dir>; off by default: in the menus up to frame 1400 the uploads took
+// MKWMP_TEXPRE=1 (directory <exe dir>/texpre) or =<dir>; off by default: in the menus up to frame 1400 the uploads took
 // the render thread 3 088 ms with it against 1 543 ms without (live21 / live22, 31/10/2026; tools/run/texms.sh), as the
 // BC7 is 4 times the bytes of the ASTC and the GPU encoder costs the CPU little. What it gives is quality (every BC7
 // mode). The directory listing is read once at the first upload.
 //
-// (Kart World) The GPU encoder's write-back (PW_TEXPRE_WRITEBACK, below) is mkw-recomp 8381e246 + bbd47714 + f0529143,
-// ported by hand. What the PS5 changes: PW_TEXPRE stays off unless set (the folder is the player's choice); one writer
-// thread writes one file at a time, in WB_CHUNK pieces, each synced (PW_TEXPRE_FSYNC) and followed by a pause as long
-// as it took when it was slow (PW_TEXPRE_WB_PAUSE), so the drive the game reads from is never saturated by it; less
-// staging waits for that writer (WB_PENDING_MAX); and the cap defaults to 8 GiB (PW_TEXPRE_MAX_MIB), the console's
-// drive being shared with its games. On the PS5 PW_TEXPRE=1 is <data folder>/texpre (ps5_sys.c ps5_boot: PW_GAME_DIR).
+// (MKWMP) The GPU encoder's write-back (MKWMP_TEXPRE_WRITEBACK, below) is mkw-recomp 8381e246 + bbd47714 + f0529143,
+// ported by hand. What the PS5 changes: MKWMP_TEXPRE stays off unless set (the folder is the player's choice); one writer
+// thread writes one file at a time, in WB_CHUNK pieces, each synced (MKWMP_TEXPRE_FSYNC) and followed by a pause as long
+// as it took when it was slow (MKWMP_TEXPRE_WB_PAUSE), so the drive the game reads from is never saturated by it; less
+// staging waits for that writer (WB_PENDING_MAX); and the cap defaults to 8 GiB (MKWMP_TEXPRE_MAX_MIB), the console's
+// drive being shared with its games. On the PS5 MKWMP_TEXPRE=1 is <data folder>/texpre (ps5_sys.c ps5_boot: MKWMP_GAME_DIR).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,15 +62,15 @@ static struct {
     PlatCond wb_cv;            // wb_active fell to 0
     volatile int32_t nbad, nfailed;   // entries in bad and in failed (read without the lock while 0)
     uint32_t enc;              // vk_astc_encoder_id: part of a raw file's name
-    uint64_t cap;              // PW_TEXPRE_MAX_MIB in bytes (0: none)
+    uint64_t cap;              // MKWMP_TEXPRE_MAX_MIB in bytes (0: none)
     uint64_t disk;             // bytes of the raw files of earlier runs, once wb_pass has added them up (disk_known)
     int disk_known;
-    // (Port World) the one write-back writer (wb_thread), under lock
+    // (MKWMP) the one write-back writer (wb_thread), under lock
     struct VkTexpreWb *wq_head, *wq_tail;   // files waiting for it, oldest first (counted in wb_active)
     int wq_thread;             // 1 it runs, 0 not started or gone, -1 it could not be started
     PlatCond wq_cv;            // a file queued, or closing
-    int fsync;                 // PW_TEXPRE_FSYNC: each piece on the disk before the next (default 1)
-    int pause;                 // PW_TEXPRE_WB_PAUSE: percent of a slow piece's time paused after it (default 100)
+    int fsync;                 // MKWMP_TEXPRE_FSYNC: each piece on the disk before the next (default 1)
+    int pause;                 // MKWMP_TEXPRE_WB_PAUSE: percent of a slow piece's time paused after it (default 100)
     uint64_t wr_ns, pause_ns, slowest_ns;   // the writer's time writing and paused, its slowest piece (logged)
 } T ={.have = {.klen = 8}, .raw = {.klen = 8}, .seen = {.klen = 8}, .wb_seen = {.klen = 8}, .bad = {.klen = 8}, .failed = {.klen = 8}};
 static PlatOnce t_once = PLAT_ONCE_INIT;
@@ -133,16 +133,16 @@ static int parse_mib(const char *e, uint64_t *out) {
     return ok;
 }
 
-// PW_TEXPRE_MAX_MIB in bytes. Anything but a whole number of MiB warns and keeps the default: a typo must not lift the
-// cap, as strtoull's 0 for "off" would. (Port World) The default is the settings table's (cfg.c metas: 8192, where
+// MKWMP_TEXPRE_MAX_MIB in bytes. Anything but a whole number of MiB warns and keeps the default: a typo must not lift the
+// cap, as strtoull's 0 for "off" would. (MKWMP) The default is the settings table's (cfg.c metas: 8192, where
 // mkw-recomp has 40960; wb_pass says why).
 static uint64_t cap_bytes(void) {
-    const char *e = cfg_get("PW_TEXPRE_MAX_MIB");
+    const char *e = cfg_get("MKWMP_TEXPRE_MAX_MIB");
     const CfgMeta *m = cfg_meta("TEXPRE_MAX_MIB");
     uint64_t v = 0, def = 8192;
     if (m) parse_mib(m->def, &def);
     int ok = parse_mib(e, &v);
-    if (e && *e && !ok) rt_log("vk: texture cache: PW_TEXPRE_MAX_MIB=%s is not a whole number of MiB: default used", e);
+    if (e && *e && !ok) rt_log("vk: texture cache: MKWMP_TEXPRE_MAX_MIB=%s is not a whole number of MiB: default used", e);
     return (ok ? v : def) << 20;
 }
 
@@ -154,18 +154,18 @@ static const char *cap_text(char *out, size_t n) {
 
 static void t_init(void *arg) {
     (void)arg;
-    const char *e = cfg_get("PW_TEXPRE");
+    const char *e = cfg_get("MKWMP_TEXPRE");
     if (!e || !*e || !strcmp(e, "0")) return;
     if (strcmp(e, "1") && strlen(e) < sizeof T.dir) {
         strcpy(T.dir, e);
     } else {
         snprintf(T.dir, sizeof T.dir, "%s/texpre", cfg_game_dir());
     }
-    const char *r = cfg_get("PW_TEXPRE_RECORD");
-    T.writeback = cfg_bool("PW_TEXPRE_WRITEBACK");
+    const char *r = cfg_get("MKWMP_TEXPRE_RECORD");
+    T.writeback = cfg_bool("MKWMP_TEXPRE_WRITEBACK");
     T.record = r && *r ? strcmp(r, "0") != 0 : !T.writeback;   // the source files only feed --texpre
-    T.fsync = cfg_bool("PW_TEXPRE_FSYNC");
-    T.pause = cfg_int("PW_TEXPRE_WB_PAUSE");
+    T.fsync = cfg_bool("MKWMP_TEXPRE_FSYNC");
+    T.pause = cfg_int("MKWMP_TEXPRE_WB_PAUSE");
     if (T.pause < 0) T.pause = 0;
     if (T.pause > 1000) T.pause = 1000;
     T.enc = vk_astc_encoder_id();
@@ -182,7 +182,7 @@ static void t_init(void *arg) {
            cap_text(cap, sizeof cap), T.fsync ? "on" : "off", T.pause);
     // T.raw is complete and no longer written: the pass reads it
     if (T.writeback && !plat_thread_spawn(wb_pass, NULL, "texpre-pass", 0))
-        rt_log("vk: texture cache: no thread for its start pass: PW_TEXPRE_MAX_MIB is not enforced in this run");
+        rt_log("vk: texture cache: no thread for its start pass: MKWMP_TEXPRE_MAX_MIB is not enforced in this run");
 }
 
 int vk_texpre_on(void) {
@@ -217,7 +217,7 @@ typedef struct { const uint8_t *src; size_t sn; uint8_t *dst; size_t dn; } Frame
 typedef struct { Frame *f; int n; volatile int32_t next, bad; } FrameJob;
 
 static void frame_worker(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     FrameJob *j = arg;
     for (int i; (i = plat_inc32(&j->next) - 1) < j->n;)
         if (ZSTD_decompress(j->f[i].dst, j->f[i].dn, j->f[i].src, j->f[i].sn) != j->f[i].dn) plat_inc32(&j->bad);
@@ -304,7 +304,7 @@ static int read_raw_at(uint64_t h, int bc, void *dst, uint64_t off, uint64_t n, 
 
 static int load_raw(uint64_t h, int bc, void *dst, uint64_t size) { return read_raw_at(h, bc, dst, 0, size, size); }
 
-// ---- cache reads off the replay thread (PW_TEXPRE_ASYNC, default on, 0 off): a hit records its copy at once and a
+// ---- cache reads off the replay thread (MKWMP_TEXPRE_ASYNC, default on, 0 off): a hit records its copy at once and a
 // reader thread fills the staging; vk_upload_flush waits for the batch's reads before it submits it
 // (vk_texpre_reads_wait). The race's remaining 50-110 ms frames held 14-73 ms of texture uploads on the replay thread:
 // many small cache reads in the frame where the course opens up, the same place in every run (q45, 24/11/2026), with
@@ -380,12 +380,12 @@ static void rd_worker(void *arg) {
 
 static void rd_init(void *arg) {
     (void)arg;
-    if (!cfg_bool("PW_TEXPRE_ASYNC")) return;
+    if (!cfg_bool("MKWMP_TEXPRE_ASYNC")) return;
     plat_cond_init(&R.work), plat_cond_init(&R.idle);
     int n = 0;
     for (int i = 0; i < RD_THREADS; i++) n += plat_thread_spawn(rd_worker, NULL, "texpre-reader", 0) != 0;
     rd_on = n > 0;
-    rt_log("vk: texture cache reads on %d threads of their own (PW_TEXPRE_ASYNC)", n);
+    rt_log("vk: texture cache reads on %d threads of their own (MKWMP_TEXPRE_ASYNC)", n);
 }
 
 // 1: h has a raw write-back file of size bytes (read with vk_texpre_read_at); counted as a hit.
@@ -503,23 +503,23 @@ void vk_texpre_record(uint64_t h, const nvn_texdesc *d, const VkTexpreRegion *rg
     if (!plat_thread_spawn(writer, j, "texpre", 0)) writer(j);
 }
 
-// ---- PW_TEXPRE_WRITEBACK (default on with PW_TEXPRE): the BC7 or BC1 blocks the GPU encoder made of an ASTC texture
+// ---- MKWMP_TEXPRE_WRITEBACK (default on with MKWMP_TEXPRE): the BC7 or BC1 blocks the GPU encoder made of an ASTC texture
 // are read back (vk_astc_bc_readback) and stored as <hash>.<encoder id>.bc7.raw / .bc1.raw (raw_path), so the next launch
 // uploads them as they are instead of decoding and encoding again on the GPU. On the Steam Deck (no native ASTC) that work came in upload
 // batches of up to 121 ms on the single queue during the first lap of every race after a launch (q29-tl, 24/11/2026:
 // 2.4 G texels decoded in the race's first part, none after): the stutter the player saw. The blocks stored are the GPU
 // encoder's own, so the picture does not change. Files of earlier runs are listed once, at the first upload.
-// Staging held by write-backs not yet on disk; past it a texture waits for a later run. (Port World) 128 MiB, where
+// Staging held by write-backs not yet on disk; past it a texture waits for a later run. (MKWMP) 128 MiB, where
 // mkw-recomp has 256: the console's memory is the GPU's too, and its one paced writer (wb_thread) drains the queue more
 // slowly than the Deck's threads. Still above the largest file seen (121 MiB, a terrain array's BC7), so none is
 // refused for its size alone.
 #define WB_PENDING_MAX (128ull << 20)
-// One part per upload group (vk_tex_upload.c, PW_UP_CHUNK_MIB): no staging buffer the size of a whole texture (#821).
+// One part per upload group (vk_tex_upload.c, MKWMP_UP_CHUNK_MIB): no staging buffer the size of a whole texture (#821).
 #define WB_PARTS 64
 struct VkTexpreWb {
     uint64_t h, size, got;
     int bc, n, bad;
-    struct VkTexpreWb *next;   // (Port World) the writer's queue
+    struct VkTexpreWb *next;   // (MKWMP) the writer's queue
     struct { VkBuffer buf; VmaAllocation alloc; const void *map; uint64_t size; } p[WB_PARTS];
 };
 
@@ -535,7 +535,7 @@ static int wb_claim(uint64_t h, int bc, uint64_t size) {
     if (ok) nvn_hm_put(&T.wb_seen, &k, (void *)1), T.wb_pending += size;
     static int full_logged;
     if (!room && !full_logged++)
-        rt_log("vk: texture cache at its cap (%.0f of %llu MiB, PW_TEXPRE_MAX_MIB): textures not in it are not stored and "
+        rt_log("vk: texture cache at its cap (%.0f of %llu MiB, MKWMP_TEXPRE_MAX_MIB): textures not in it are not stored and "
                "go through the GPU encoder at every launch", (T.disk + T.wb_bytes) / 1048576.0, (unsigned long long)(T.cap >> 20));
     plat_mutex_unlock(&T.lock);
     return ok;
@@ -547,9 +547,9 @@ static int wb_claim(uint64_t h, int bc, uint64_t size) {
 // - A raw file whose name carries another encoder id, or none (written before the id was part of the name), is deleted:
 //   it would never be read again. New files have other names, so this cannot race with this run's writers.
 // - The files of earlier runs (the ones t_init listed) are added up, and the write-back stops storing once they and
-//   this run's files reach PW_TEXPRE_MAX_MIB (0: no cap). mkw-recomp's default, 40960, is above what the game can
+//   this run's files reach MKWMP_TEXPRE_MAX_MIB (0: no cap). mkw-recomp's default, 40960, is above what the game can
 //   fill: the whole romfs in BC7 is 34.5 GiB (top of this file), and a Deck's folder after every cup held 30 GiB in
-//   56 904 files (28/11/2026). (Port World) 8192 here (cfg.c metas): the PS5's drive is shared with the console's
+//   56 904 files (28/11/2026). (MKWMP) 8192 here (cfg.c metas): the PS5's drive is shared with the console's
 //   games, and what a session loads most (menus, the courses raced) is stored first; a player with room raises it.
 // - A folder over the cap (the cap was lowered) loses the files written longest ago until it fits, together with what
 //   this run stored while the pass ran: the total is published in the same lock as that check, so wb_claim holds the
@@ -607,7 +607,7 @@ static int by_when(const void *a, const void *b) {
 
 static void wb_pass(void *arg) {
     (void)arg;
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     uint64_t t0 = plat_now_ns(), cut_bytes = 0;
     WbPass P = {0};
     int cut = 0, at = 0, sorted = 0, listed = plat_file_list(T.dir, ".raw", pass_cb, &P);
@@ -637,12 +637,12 @@ static void wb_pass(void *arg) {
     }
     free(P.f);
     if (!listed || P.oom) {   // not added up: said, as the cap is then not checked in this run
-        rt_log("vk: texture cache: %s: PW_TEXPRE_MAX_MIB is not enforced in this run",
+        rt_log("vk: texture cache: %s: MKWMP_TEXPRE_MAX_MIB is not enforced in this run",
                P.oom ? "out of memory adding its folder up" : "its folder could not be listed");
         return;
     }
     if (P.stop) return;   // closing
-    rt_log("vk: texture cache: %d files of earlier runs, %.0f MiB (cap %s, PW_TEXPRE_MAX_MIB); deleted %d of another "
+    rt_log("vk: texture cache: %d files of earlier runs, %.0f MiB (cap %s, MKWMP_TEXPRE_MAX_MIB); deleted %d of another "
            "encoder (%.0f MiB) and %d over the cap (%.0f MiB), %d could not be deleted; %.0f ms on a thread of its own",
            P.n - cut, (P.bytes + P.stuck) / 1048576.0, cap_text(cap, sizeof cap), P.stale, P.stale_bytes / 1048576.0, cut,
            cut_bytes / 1048576.0, P.stuck_n, (plat_now_ns() - t0) / 1e6);
@@ -665,22 +665,22 @@ static void wb_done(VkTexpreWb *j, int written, int writer) {
     free(j);
 }
 
-// ---- (Port World) the write-back's writer: one thread, one file at a time, in pieces, paced.
+// ---- (MKWMP) the write-back's writer: one thread, one file at a time, in pieces, paced.
 // mkw-recomp starts a thread per texture, each writing its whole file and syncing it at the end. The PS5's drive is
 // slow to write: one 75 MB pipeline cache write with its fsync took up to 42 s (01/12/2026), and the game's own reads
 // waited behind it, freezing the picture. So here:
 // - one thread (texpre-wb, background priority where the platform has one; the PS5's plat_thread_priority does
 //   nothing yet) takes the files in the order their batches finished, one at a time;
-// - a file goes in WB_CHUNK pieces, each flushed and, with PW_TEXPRE_FSYNC (default 1), synced before the next, so the
+// - a file goes in WB_CHUNK pieces, each flushed and, with MKWMP_TEXPRE_FSYNC (default 1), synced before the next, so the
 //   drive never holds more than a piece of ours in its queue: a read of the game's waits behind one piece at most;
-// - after a piece that took WB_SLOW_NS or more (the drive was busy), the writer pauses PW_TEXPRE_WB_PAUSE percent of
+// - after a piece that took WB_SLOW_NS or more (the drive was busy), the writer pauses MKWMP_TEXPRE_WB_PAUSE percent of
 //   that time (default 100: as long as it took), so it uses the drive at most half the time while the drive is slow,
 //   and at full speed while it is fast. The rename into place (plat_file_replace syncs the folder too) is paced alike.
 // Why the sync stays on by default: without it, the pieces only reach the kernel's cache, the measured time is a
 // memcpy and the pacing sees nothing; the kernel then writes them out in bursts of its own choosing, the saturation
 // this avoids. It also keeps mkw-recomp's guarantee: a crash or power loss cannot leave a file of the right size
 // holding zeros, which the size check would take for good blocks (a texture shown as garbage until the file goes).
-// Its cost is the writer's own time, on its own thread; PW_TEXPRE_FSYNC=0 trades that guarantee for fewer syncs.
+// Its cost is the writer's own time, on its own thread; MKWMP_TEXPRE_FSYNC=0 trades that guarantee for fewer syncs.
 #define WB_CHUNK (1u << 20)
 #define WB_SLOW_NS (4ull * 1000000u)
 
@@ -737,7 +737,7 @@ static int wb_write(VkTexpreWb *j) {
 
 static void wb_thread(void *arg) {
     (void)arg;
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     plat_thread_priority(PLAT_PRIO_LOWEST);
     plat_mutex_lock(&T.lock);
     for (;;) {
@@ -927,7 +927,7 @@ static int rechunk_one(const char *name) {
 }
 
 static void enc_worker(void *arg) {
-    plat_thread_background();   // off the frame's fast cores (PW_FAST_CORES)
+    plat_thread_background();   // off the frame's fast cores (MKWMP_FAST_CORES)
     EncList *L = arg;
     uint64_t in_b = 0, out_b = 0, tx = 0;
     int failed = 0;
@@ -941,14 +941,14 @@ static void enc_worker(void *arg) {
 }
 
 int vk_texpre_encode(void) {
-    if (!vk_texpre_on()) { printf("texpre: off (set PW_TEXPRE=1 or PW_TEXPRE=<dir>)\n"); return 1; }
+    if (!vk_texpre_on()) { printf("texpre: off (set MKWMP_TEXPRE=1 or MKWMP_TEXPRE=<dir>)\n"); return 1; }
     bc7enc_c_init();
     char dir[PLAT_PATH_MAX + 8];
     snprintf(dir, sizeof dir, "%s/src", T.dir);
     EncList L = {0};
     plat_file_list(dir, ".zst", src_cb, &L);
     plat_file_list(T.dir, ".bc7.zst", src_cb, &L);
-    const char *j = cfg_get("PW_TEXPRE_JOBS");
+    const char *j = cfg_get("MKWMP_TEXPRE_JOBS");
     int jobs = j && atoi(j) > 0 ? atoi(j) : plat_cpu_count();
     printf("texpre: %d files in %s (to encode) and %s (to check for frames) with %d threads\n", L.n, dir, T.dir, jobs), fflush(stdout);
     uint64_t t0 = kern_now_ns();

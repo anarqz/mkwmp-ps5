@@ -97,12 +97,12 @@ def test_installed_dir_forms_take_zigs_forward_slashes_on_windows() -> None:
 
 
 def test_cpu_level(monkeypatch: pytest.MonkeyPatch) -> None:
-    """PW_SETUP_CPU picks the x86-64 level (CPUs without AVX2, discussion #82): v3 by default, v2 on request, and
+    """MKWMP_SETUP_CPU picks the x86-64 level (CPUs without AVX2, discussion #82): v3 by default, v2 on request, and
     anything else stops the setup instead of building for a CPU nobody asked for."""
-    monkeypatch.delenv("PW_SETUP_CPU", raising=False)
+    monkeypatch.delenv("MKWMP_SETUP_CPU", raising=False)
     assert gamecode.cpu_level() == "v3"
-    monkeypatch.setenv("PW_SETUP_CPU", "v2")
+    monkeypatch.setenv("MKWMP_SETUP_CPU", "v2")
     assert gamecode.cpu_level() == "v2"
-    monkeypatch.setenv("PW_SETUP_CPU", "v4")
+    monkeypatch.setenv("MKWMP_SETUP_CPU", "v4")
     with pytest.raises(SystemExit):
         gamecode.cpu_level()

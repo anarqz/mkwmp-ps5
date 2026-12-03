@@ -3,19 +3,19 @@
 //   mkw [--exefs DIR] [--romfs DIR|FILE.nup|FILE.nx] [--nup FILE] [--profile DIR] <mode>
 //   mkw --unpack PACKAGE DEST [PREFIX...]   a .nup or .nx dump's files written out (sdk/fs/pack_unpack.c)
 //     --selftest        layout, dispatch table and host-function registry; needs no game files
-//     --replay DIR      a frame capture (PW_CAPTURE, runtime/gfx/cap) replayed through the back end, no game
+//     --replay DIR      a frame capture (MKWMP_CAPTURE, runtime/gfx/cap) replayed through the back end, no game
 //     --probe-loader    load and relocate the modules, check them against the measured 1.2.1 values
 //     --probe-kernel, --probe-audio, --probe-services, --probe-fs    host probes
 //     --probe-gfx-abi   NVN object layouts against nvn.h's reserved sizes; needs no game files
 //     --probe-nvn, --probe-nvn-tex, --probe-window, --probe-vkmem, --probe-vkexec    graphics probes
 //     --probe-astc      the compute ASTC decoder against astc_decode_ldr; needs no game files
-//     --probe-framegen  frame generation's passes on two pictures (PW_FG_PROBE=DIR); needs no game files
-//     --probe-gpu-clocks  whether the driver lowers the GPU clock in idle gaps (PW_CLK_FILL, PW_GPU_CLOCKS); no game files
+//     --probe-framegen  frame generation's passes on two pictures (MKWMP_FG_PROBE=DIR); needs no game files
+//     --probe-gpu-clocks  whether the driver lowers the GPU clock in idle gaps (MKWMP_CLK_FILL, MKWMP_GPU_CLOCKS); no game files
 
 //     --boot            run the game to the first NVN call
 //     --seconds S       run the game (implies --boot's start-up) until the world clock (game time since the loaded
 //                       save's first frame) passed S seconds, then exit 0 at that present
-//     --shot PNG        with --seconds: save that frame; env PW_GPU=null|vulkan selects the back end
+//     --shot PNG        with --seconds: save that frame; env MKWMP_GPU=null|vulkan selects the back end
 //     (no mode)         run the game
 //
 // Also here: the runtime services the generated code calls besides rt_dispatch and rt_svc (rt_brk, rt_udf,
@@ -47,7 +47,7 @@
 #include "players.h"
 #include "platform/platform.h"
 #include "sha256.h"
-#ifndef __PROSPERO__   // (ps5) no start screen on the console: portworld.ini on the USB drive (docs/PHASE4_DESIGN.md §5)
+#ifndef __PROSPERO__   // (ps5) no start screen on the console: mkwmp.ini on the USB drive (docs/PHASE4_DESIGN.md §5)
 #include "ui/launcher/launcher.h"
 #endif
 
@@ -59,7 +59,7 @@ unsigned rt_trace;
 // Log file. A game run whose stderr is not a file already (started from Explorer, a shortcut or a console) also
 // writes its log to logs\mkw.log in the selected game folder, so a player has one to attach to a report; run_game.py and
 // `2> file` keep their own file. Each start moves the earlier logs to mkw.1.log .. mkw.4.log. A file stops at 64 MiB
-// (PW_TRACE can write that much). Lines from before log_open wait in a static buffer: mem_init runs first so that
+// (MKWMP_TRACE can write that much). Lines from before log_open wait in a static buffer: mem_init runs first so that
 // nothing else lands in the guest address space, and an earlier open would put the CRT's heap there.
 #define LOG_KEEP 5
 #define LOG_CAP (64ull << 20)
@@ -87,7 +87,7 @@ static void log_write(const char *p, size_t n);
 // one thread writes to the drive. A write there can stall for seconds (run 66: twice 2.1 s in an hour; run 65 stopped
 // for good 21 s in, every thread that logged waiting behind stderr's lock, game threads too). A full queue drops lines
 // and says how many. rt_log_drain writes what is queued on the calling thread: the fatal and exit paths, last.
-// (Kart World) Two buffers of 2 MiB, swapped under the lock: the writer used to copy up to 256 KiB out and move up to
+// (MKWMP) Two buffers of 2 MiB, swapped under the lock: the writer used to copy up to 256 KiB out and move up to
 // 4 MiB down while it held g_logq_lock, and a writer taken off the CPU there held every game thread that logs behind
 // it (2026-12-02, online: the mod's lines into rt_log from game threads stalled 0.3-1.8 s; none once they left those
 // threads). The lock is now held for a pointer swap; a line is still a copy into the filling buffer.
@@ -172,7 +172,7 @@ void rt_log_raw(const char *p, size_t n) {
         if (g_logq_n + n <= LOGQ_CAP) memcpy(g_logq + g_logq_n, p, n), g_logq_n += n;
         else g_logq_dropped += n;
         plat_mutex_unlock(&g_logq_lock);
-        plat_cond_signal(&g_logq_cv);   // (Kart World) after the unlock: the woken writer does not find the lock taken
+        plat_cond_signal(&g_logq_cv);   // (MKWMP) after the unlock: the woken writer does not find the lock taken
         return;
     }
     plat_mutex_unlock(&g_logq_lock);
@@ -200,7 +200,7 @@ static void log_write(const char *p, size_t n) {
     if (!was) __atomic_store_n(&rt_log_write_since, 0, __ATOMIC_RELAXED);
 }
 
-// Player mode (PW_PLAYER_MODE=1, mkw.ini/portworld.ini player_mode = 1; the FPKG builder's player ini sets it): the
+// Player mode (MKWMP_PLAYER_MODE=1, mkw.ini/mkwmp.ini player_mode = 1; the FPKG builder's player ini sets it): the
 // game as it should run, nothing that measures it. The log formats and writes only FATAL lines (no vsnprintf for the
 // rest), and the PS5 layer drops its heartbeat, its UDP copy and its memory reports (ps5_log.c, ps5_mem.c). Read
 // once the configuration answers; until then (the boot's first lines) it behaves as before.
@@ -208,7 +208,7 @@ int rt_player_mode(void) {
     static int pm = -1;
     if (pm < 0) {
         const char *cfg_get(const char *name);
-        const char *e = cfg_get("PW_PLAYER_MODE");
+        const char *e = cfg_get("MKWMP_PLAYER_MODE");
         if (e) pm = *e && atoi(e) != 0;
     }
     return pm == 1;
@@ -245,10 +245,10 @@ const char *rt_log_path(void) {
     return __atomic_load_n(&g_log_state, __ATOMIC_ACQUIRE) == LOG_FILE ? g_log_path : NULL;
 }
 
-// PW_LOG_NAME: the log file's name without .log for a run that is not the player's, NULL for the player's mkw.log.
+// MKWMP_LOG_NAME: the log file's name without .log for a run that is not the player's, NULL for the player's mkw.log.
 // Only letters, digits, '-' and '_' (a name, never a path), and never "mkw" or "mkw.N", which would clobber the rotation.
 static const char *log_name_own(void) {
-    const char *n = getenv("PW_LOG_NAME");
+    const char *n = getenv("MKWMP_LOG_NAME");
     if (!n || !*n || strlen(n) > 32 || !strncmp(n, "mkw", 3)) return NULL;
     for (const char *p = n; *p; p++)
         if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_'))
@@ -297,11 +297,11 @@ static void log_open(int game) {
     // the port's version as git describe gave it at build time (tools/build/build.py port_version): "-dirty" or a
     // commit no release has tells a report from a build with local changes (#88 on 11/11/2026: a log line of a
     // transcoder that is in no commit)
-    rt_log("log: %s (Port World %s)", g_log_path, rt_port_version);
+    rt_log("log: %s (MKWMP %s)", g_log_path, rt_port_version);
 }
 
 static void parse_trace(void) {
-    const char *e = cfg_get("PW_TRACE");   // no default: nothing is traced when unset
+    const char *e = cfg_get("MKWMP_TRACE");   // no default: nothing is traced when unset
     if (!e) return;
     static const struct { const char *name; unsigned bit; } names[] = {
         {"svc", RT_TRACE_SVC}, {"host", RT_TRACE_HOSTCALL}, {"fs", RT_TRACE_FS},
@@ -312,7 +312,7 @@ static void parse_trace(void) {
         int known = 0;
         for (unsigned i = 0; i < sizeof names / sizeof *names; i++)
             if (strlen(names[i].name) == n && !strncmp(p, names[i].name, n)) rt_trace |= names[i].bit, known = 1;
-        if (!known && n) rt_log("PW_TRACE: unknown item '%.*s' (svc, host, fs, gfx, perf, sched, audio, present, draw, all)", (int)n, p);
+        if (!known && n) rt_log("MKWMP_TRACE: unknown item '%.*s' (svc, host, fs, gfx, perf, sched, audio, present, draw, all)", (int)n, p);
         p += n + (p[n] == ',');
     }
 }
@@ -324,7 +324,7 @@ static RtConfig cfg;
 const RtConfig *rt_config(void) { return &cfg; }
 
 // ---- runtime services the generated code calls (cpu.h)
-// fnprof_hit: seqwatch.c (PW_SEQ_WATCH, PW_IMPORT_CENSUS)
+// fnprof_hit: seqwatch.c (MKWMP_SEQ_WATCH, MKWMP_IMPORT_CENSUS)
 
 // The guest's frame chain (x29) before a fatal stop at a guest instruction: the lr alone names only the last caller
 // (1.8.0's first boot stopped in CentralHeap::Free with nothing about who freed).
@@ -361,10 +361,10 @@ void rt_udf(Cpu *c, uint64_t pc) {
 __attribute__((constructor(101), target("arch=x86-64"))) static void require_x86_64_v3(void) {
     __builtin_cpu_init();
     if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("bmi2")) return;
-    const char *msg = "This processor lacks AVX2, which Port World needs for now (for example an AMD FX or an Intel "
+    const char *msg = "This processor lacks AVX2, which MKWMP needs for now (for example an AMD FX or an Intel "
                       "Core older than the 4th generation).";
     fprintf(stderr, "cpu: %s\n", msg);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Port World", msg, NULL);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MKWMP", msg, NULL);
     _Exit(3);
 }
 #endif
@@ -651,7 +651,7 @@ static int usage(const char *argv0) {
     return 2;
 }
 
-// Paths for a copied folder (tools/package_build.py). Per path: PW_EXEFS, PW_ROMFS, PW_PROFILE_DIR, else the
+// Paths for a copied folder (tools/package_build.py). Per path: MKWMP_EXEFS, MKWMP_ROMFS, MKWMP_PROFILE_DIR, else the
 // selected game folder (exefs, romfs, profile) if it exists, else the path baked in at build time. A relative
 // value is relative to the selected game folder.
 static char pp_exefs[PLAT_PATH_MAX * 2], pp_romfs[PLAT_PATH_MAX * 2], pp_profile[PLAT_PATH_MAX * 2];
@@ -674,11 +674,11 @@ static const char *portable_path(const char *dir, const char *var, const char *s
 
 static void portable_paths(RtConfig *c) {
     const char *exe = cfg_game_dir();
-    c->exefs = portable_path(exe, "PW_EXEFS", "exefs", "main.npdm", pp_exefs, sizeof pp_exefs, c->exefs);
-    // The RomFS: a romfs/ folder of loose files in the selected game folder, as exefs/ (PW_ROMFS, portworld.ini's romfs and
+    c->exefs = portable_path(exe, "MKWMP_EXEFS", "exefs", "main.npdm", pp_exefs, sizeof pp_exefs, c->exefs);
+    // The RomFS: a romfs/ folder of loose files in the selected game folder, as exefs/ (MKWMP_ROMFS, mkwmp.ini's romfs and
     // --romfs may also name a .nup package, romfs.c).
-    c->romfs = portable_path(exe, "PW_ROMFS", "romfs", NULL, pp_romfs, sizeof pp_romfs, c->romfs);
-    c->profile = portable_path(exe, "PW_PROFILE_DIR", "profile", ".", pp_profile, sizeof pp_profile, c->profile);
+    c->romfs = portable_path(exe, "MKWMP_ROMFS", "romfs", NULL, pp_romfs, sizeof pp_romfs, c->romfs);
+    c->profile = portable_path(exe, "MKWMP_PROFILE_DIR", "profile", ".", pp_profile, sizeof pp_profile, c->profile);
     if (!*c->profile) {   // the player's build bakes no path in: saves go to profile/ in the selected game folder
         snprintf(pp_profile, sizeof pp_profile, "%s/profile", exe);
         plat_file_mkdir_p(pp_profile);
@@ -687,12 +687,12 @@ static void portable_paths(RtConfig *c) {
 }
 
 // The start screen (ui/launcher/launcher.cpp) comes first in the player's build (no linked game code) on a plain start, and in
-// build/mkw with --launcher. --play, PW_NO_LAUNCHER=1 or any other mode skip it; Play runs the process again with
-// PW_LAUNCHED=1, so the game claims its address space in a fresh process (and on Windows the window's libraries are
+// build/mkw with --launcher. --play, MKWMP_NO_LAUNCHER=1 or any other mode skip it; Play runs the process again with
+// MKWMP_LAUNCHED=1, so the game claims its address space in a fresh process (and on Windows the window's libraries are
 // gone).
 #ifndef __PROSPERO__
 static int want_launcher(int argc, char **argv) {
-    const char *done = getenv("PW_LAUNCHED"), *off = getenv("PW_NO_LAUNCHER");
+    const char *done = getenv("MKWMP_LAUNCHED"), *off = getenv("MKWMP_NO_LAUNCHER");
     if ((done && *done) || (off && !strcmp(off, "1"))) return 0;
     int asked = 0;
     for (int i = 1; i < argc; i++) {
@@ -713,20 +713,20 @@ static const char *launcher_romfs_arg;
 void launcher_refresh_romfs(void) {
     const char *romfs = launcher_romfs_arg;
     if (!romfs)
-        romfs = portable_path(cfg_game_dir(), "PW_ROMFS", "romfs", NULL, pp_romfs, sizeof pp_romfs,
+        romfs = portable_path(cfg_game_dir(), "MKWMP_ROMFS", "romfs", NULL, pp_romfs, sizeof pp_romfs,
                               rt_default_romfs);
     launcher_set_romfs(romfs ? romfs : "");
 }
 
 static int run_launcher(int argc, char **argv) {
-    cfg_init();   // portworld.ini: the settings pages read and write it
-    // the Mods page merges against the same romfs the game will boot: argv wins, else PW_ROMFS / portworld.ini,
+    cfg_init();   // mkwmp.ini: the settings pages read and write it
+    // the Mods page merges against the same romfs the game will boot: argv wins, else MKWMP_ROMFS / mkwmp.ini,
     // else the selected installation, else the baked-in default
     for (int i = 1; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--romfs") || !strcmp(argv[i], "--nup")) launcher_romfs_arg = argv[i + 1];
     launcher_refresh_romfs();
-    // the players (Profiles page) live in the profile folder the game will use: --profile, else PW_PROFILE_DIR /
-    // portworld.ini, else profile/ in the selected installation
+    // the players (Profiles page) live in the profile folder the game will use: --profile, else MKWMP_PROFILE_DIR /
+    // mkwmp.ini, else profile/ in the selected installation
     const char *profile = NULL;
     for (int i = 1; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--profile")) profile = argv[i + 1];
@@ -741,13 +741,13 @@ static int run_launcher(int argc, char **argv) {
     for (int i = 1; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--exefs")) exefs = argv[i + 1];
     if (!exefs)
-        exefs = portable_path(cfg_game_dir(), "PW_EXEFS", "exefs", "main.npdm", pp_exefs, sizeof pp_exefs,
+        exefs = portable_path(cfg_game_dir(), "MKWMP_EXEFS", "exefs", "main.npdm", pp_exefs, sizeof pp_exefs,
                               rt_default_exefs);
     if (exefs) launcher_set_exefs(exefs);
     for (int i = 1; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--gb-install")) launcher_gb_install(argv[i + 1]);
     if (launcher_run() != LAUNCHER_PLAY) return 0;
-    plat_setenv("PW_LAUNCHED", "1");
+    plat_setenv("MKWMP_LAUNCHED", "1");
     plat_reexec();
 }
 #endif
@@ -767,11 +767,11 @@ int main(int argc, char **argv) {
     if (want_launcher(argc, argv)) return run_launcher(argc, argv);
 #endif
 #ifdef __linux__
-    // PW_ALLOW_PTRACE=1: let a debugger attach (tools/run/stacks.py) under yama ptrace_scope 1, without root.
-    const char *pt = getenv("PW_ALLOW_PTRACE");
+    // MKWMP_ALLOW_PTRACE=1: let a debugger attach (tools/run/stacks.py) under yama ptrace_scope 1, without root.
+    const char *pt = getenv("MKWMP_ALLOW_PTRACE");
     if (pt && !strcmp(pt, "1")) prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
 #endif
-    mem_init();   // first: claim the guest address space before anything else can land there; reads portworld.ini
+    mem_init();   // first: claim the guest address space before anything else can land there; reads mkwmp.ini
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     plat_crash_hook(crash_handler);
@@ -781,24 +781,24 @@ int main(int argc, char **argv) {
 #endif
     prof_start();
     // Timed guest waits (kernel.c block_inner) sleep in whole milliseconds; at the default 15.6 ms tick a 1 ms wait
-    // costs a full tick. PW_TIMER_1MS=0 keeps the default for comparison.
-    if (cfg_bool("PW_TIMER_1MS")) plat_timer_1ms();
+    // costs a full tick. MKWMP_TIMER_1MS=0 keeps the default for comparison.
+    if (cfg_bool("MKWMP_TIMER_1MS")) plat_timer_1ms();
     cfg = (RtConfig){.exefs = rt_default_exefs, .romfs = rt_default_romfs, .profile = rt_default_profile,
-                     .gpu = cfg_get("PW_GPU")};
+                     .gpu = cfg_get("MKWMP_GPU")};
     portable_paths(&cfg);   // command-line paths below still win
     if (cfg.gpu && strcmp(cfg.gpu, "null") && strcmp(cfg.gpu, "vulkan")) {
-        rt_logf("PW_GPU must be null or vulkan, not '%s'\n", cfg.gpu);
+        rt_logf("MKWMP_GPU must be null or vulkan, not '%s'\n", cfg.gpu);
         return 2;
     }
 #ifdef __PROSPERO__
-    // (ps5) No command line on the console: replay_dir = DIR in portworld.ini (PW_REPLAY_DIR) replays that capture instead of
+    // (ps5) No command line on the console: replay_dir = DIR in mkwmp.ini (MKWMP_REPLAY_DIR) replays that capture instead of
     // starting the game, its pictures to DIR/out (18/11/2026: short tests, the same frames each time, in seconds)
     {
-        const char *rd = cfg_get("PW_REPLAY_DIR");
+        const char *rd = cfg_get("MKWMP_REPLAY_DIR");
         if (rd && *rd) {
             log_open(0);
             char *rargv[] = {(char *)rd, NULL};
-            rt_log("replay: %s instead of the game (PW_REPLAY_DIR)", rd);
+            rt_log("replay: %s instead of the game (MKWMP_REPLAY_DIR)", rd);
             return cap_replay_main(1, rargv);
         }
     }
@@ -841,14 +841,14 @@ int main(int argc, char **argv) {
         }
     }
     if (cfg.shot && !cfg.seconds) return usage(argv[0]);
-    if (*extra_mods) {   // another launcher starts the game with its mod on, without touching the player's portworld.ini
-        const char *on = cfg_get("PW_MODS");
+    if (*extra_mods) {   // another launcher starts the game with its mod on, without touching the player's mkwmp.ini
+        const char *on = cfg_get("MKWMP_MODS");
         char list[4096];
         snprintf(list, sizeof list, "%s%s%s", on && *on ? on : "", on && *on ? "," : "", extra_mods);
-        plat_setenv("PW_MODS", list);
+        plat_setenv("MKWMP_MODS", list);
     }
     if (cfg.seconds && mode) return usage(argv[0]);
-    // the setup's warm step (--prewarm) keeps its log too, as logs/warm.log (PW_LOG_NAME): until 18/11/2026 it went
+    // the setup's warm step (--prewarm) keeps its log too, as logs/warm.log (MKWMP_LOG_NAME): until 18/11/2026 it went
     // nowhere, and prepare.py drops its output, so a prewarm that failed on a player's PC left no trace. Only with its
     // own name: a --prewarm by hand must not rotate the player's mkw.log
     log_open(!mode || (!strcmp(mode, "--prewarm") && log_name_own()));

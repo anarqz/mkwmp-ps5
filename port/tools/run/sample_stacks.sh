@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Poor man's profiler for build/mkw when perf cannot record call graphs (perf_event_paranoid 2; with 1, as on this
 # machine since 06/11/2026, `perf record -g` works and tools/run/kstacks.py names the kernel side): N gdb batch
-# backtraces of every thread, GAP seconds apart, into DIR. Needs the game started with PW_ALLOW_PTRACE=1.
+# backtraces of every thread, GAP seconds apart, into DIR. Needs the game started with MKWMP_ALLOW_PTRACE=1.
 # Usage: sample_stacks.sh DIR [N] [GAP]
 set -euo pipefail
 dir=$1; n=${2:-12}; gap=${3:-2}

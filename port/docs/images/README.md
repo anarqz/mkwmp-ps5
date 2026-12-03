@@ -1,9 +1,9 @@
 # docs/images
 
 Images for the main README: the logo, and screenshots taken from the start screen itself with its test hooks (`runtime/ui/launcher`):
-`PW_LAUNCHER_SHOT=<frame>:<page>` saves the window at that frame to `PW_LAUNCHER_SHOT_OUT`, and `PW_MENU_LANG=en`
+`MKWMP_LAUNCHER_SHOT=<frame>:<page>` saves the window at that frame to `MKWMP_LAUNCHER_SHOT_OUT`, and `MKWMP_MENU_LANG=en`
 sets the language. At 1280 x 720, compressed with `pngquant` and `oxipng`; the game folder shown is a neutral path
-(`/mnt/MarioKartWorld`, a bind mount), not a personal one.
+(`/mnt/Mariomkwmp-ps5`, a bind mount), not a personal one.
 
 | File | What it shows |
 |---|---|

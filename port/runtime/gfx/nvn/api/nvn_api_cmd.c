@@ -137,7 +137,7 @@ void *cmd_rec(cmd_t *o, uint32_t op, size_t payload) {
 
 // Only what the view sets: the game builds views on its stack, and the fields of a part it does not set (and the
 // padding) hold whatever was there, different every frame. Every reader checks the set_ flags; caches that compare
-// views by their bytes (PW_REUSE's key: 1.5 % of render-target states repeated two frames later, ru10) need the rest
+// views by their bytes (MKWMP_REUSE's key: 1.5 % of render-target states repeated two frames later, ru10) need the rest
 // zero.
 void cmd_copy_view(view_t *dst, uint8_t *has, const NVNtextureView *v) {
     *has = v != NULL;
@@ -178,16 +178,16 @@ static uint64_t n_pins_freed;
 // an immutable copy of the object, and the back end already takes a texture initialized again over the same memory as
 // the same image (vk_exec_reuse.c tex_id), so every serial whose object bytes equal an earlier pin's, serial aside,
 // shares that pin: one per distinct texture, kept for the session. PIN_DEDUP_MAX bounds them; past it, the old path.
-// PW_PIN_DEDUP=0 restores the old path for an A/B.
+// MKWMP_PIN_DEDUP=0 restores the old path for an A/B.
 #define PIN_DEDUP_MAX 65536u
 static nvn_hmap pin_dedup = {.klen = sizeof(tex_t)};   // object bytes with serial 0 -> shared pin_t *
 static uint64_t n_pin_reused;
 static int pin_dedup_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_PIN_DEDUP");
+        const char *e = cfg_get("MKWMP_PIN_DEDUP");
         on = !e || !*e || atoi(e) != 0;
-        rt_log("nvn: texture pins shared by content %s (PW_PIN_DEDUP, S1)", on ? "on" : "off");
+        rt_log("nvn: texture pins shared by content %s (MKWMP_PIN_DEDUP, S1)", on ? "on" : "off");
     }
     return on;
 }
@@ -274,7 +274,7 @@ static uint64_t copy_gap_n[4], copy_gap_max;
 // p276 (phase 4): the FIRST use of a copy, submissions after it was made: < 6.000 / 60.000 / 600.000 / more, and the
 // longest. If no first use comes late, copies never used after some age could go (half the live ones are never used)
 static uint64_t first_use_n[4], first_use_max, first_use_all;
-static uint64_t sweep_never;   // p276: copies sent to the grave by PW_COPY_NEVER_AGE
+static uint64_t sweep_never;   // p276: copies sent to the grave by MKWMP_COPY_NEVER_AGE
 static void first_use_note(const copy_prefix *pf, uint64_t now) {
     if (__atomic_load_n(&pf->used_at, __ATOMIC_RELAXED)) return;
     uint64_t gap = now - pf->made_at;
@@ -304,7 +304,7 @@ static uint32_t nzombies, cap_zombies;
 // the heap gives once, each class with its free list. 2,5 million copies of varied sizes are made and freed every half
 // hour (p255), and from the general heap that churn left it ~0,6 MiB/min more mapped than used. Cells are reused by
 // later copies of their class and slabs never go back, so the store's footprint follows the peak of live copies.
-// Bigger than the largest class: the heap, as before. PW_COPY_STORE=0: the heap for all (before p259).
+// Bigger than the largest class: the heap, as before. MKWMP_COPY_STORE=0: the heap for all (before p259).
 static const uint32_t cs_size[] = {64, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048, 3072, 4096};
 enum { CS_N = sizeof cs_size / sizeof *cs_size, CS_SLAB = 1 << 20 };
 static void *cs_free[CS_N];
@@ -320,9 +320,9 @@ static uint64_t cs_slab_bytes, cs_cells_live[CS_N], cs_big_live;
 static int cs_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_COPY_STORE");   // off by default since p263: p262 mapped more with it (slabs)
+        const char *e = cfg_get("MKWMP_COPY_STORE");   // off by default since p263: p262 mapped more with it (slabs)
         on = e && *e && atoi(e) != 0;
-        rt_log("nvn: recording copies in their own size-class store %s (PW_COPY_STORE, phase 4)", on ? "on" : "off");
+        rt_log("nvn: recording copies in their own size-class store %s (MKWMP_COPY_STORE, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -409,7 +409,7 @@ static copy_prefix *copy_find(uint64_t handle) {   // copy_lock held
 // 1. do our records fit the command memory the game gives? (our bytes against the console's, recordings whose bytes
 // pass the memory's end); 2. does the game give command memory out again while a recording made there is still used?
 // (a generation per 64 KiB command page, bumped by AddCommandMemory; a copy remembers its page's generation; a use
-// after the generation moved is counted). PW_CMDMEM_PROBE=1; read once.
+// after the generation moved is counted). MKWMP_CMDMEM_PROBE=1; read once.
 static PlatMutex cm_lock = PLAT_MUTEX_INIT;
 static nvn_hmap cm_gen = {.klen = 8};   // command page -> generation (as a pointer value, from 1)
 static uint64_t cm_recs, cm_our, cm_hw, cm_over, cm_over_max_pct, cm_adds, cm_add_pages, cm_uses, cm_reused_uses,
@@ -420,9 +420,9 @@ static uint64_t cm_same_eq, cm_same_ne, cm_partial, cm_gone;
 static int cm_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_CMDMEM_PROBE");
+        const char *e = cfg_get("MKWMP_CMDMEM_PROBE");
         on = e && *e && atoi(e) != 0;
-        rt_log("nvn: command memory probe %s (PW_CMDMEM_PROBE, phase 4)", on ? "on" : "off");
+        rt_log("nvn: command memory probe %s (MKWMP_CMDMEM_PROBE, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -493,7 +493,7 @@ void nvn_cmdmem_stats(uint64_t out[16]) {
 // cold_ref (the handle, its address, stays the game's). A use thaws it into a separate block (hot), which the
 // asynchronous submission hands to the replay in place of the handle, as it does a clone; an idle hot body is dropped
 // again (the packed bytes stay). Only with the asynchronous replay (the synchronous one and CallCommands' callers read
-// the handle itself; CallCommands goes through copy_touch, which thaws) and without the copy store. PW_COPY_COLD=1.
+// the handle itself; CallCommands goes through copy_touch, which thaws) and without the copy store. MKWMP_COPY_COLD=1.
 #define COPY_COLD_BIT 0x100ull            // in copy_prefix.deferred: the body is packed; the block holds a cold_ref
 #define COPY_HOT_MAGIC 0x544f48594d43ull  // a thawed body: not a handle the game holds
 #define COLD_AGE 20000u
@@ -506,9 +506,9 @@ static int cs_on(void);
 static int cold_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_COPY_COLD");
+        const char *e = cfg_get("MKWMP_COPY_COLD");
         on = e && *e && atoi(e) != 0 && gfx_replay_async() && !cs_on();
-        rt_log("nvn: idle recording copies packed (cold) %s (PW_COPY_COLD, phase 4)", on ? "on" : "off");
+        rt_log("nvn: idle recording copies packed (cold) %s (MKWMP_COPY_COLD, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -740,7 +740,7 @@ static uint8_t *flatten_recording(const uint8_t *p, size_t n) {
 // and the handle); every COPY_SWEEP_EVERY recordings the marks are read back and the copies whose mark is gone are
 // released like AddControlMemory releases them (zombies while a queued submission still reads them). An age rule
 // would not do: p247 saw copies used again after 407.776 idle submissions. The idea is hookshot's (GPL-3; facts only,
-// no code taken). PW_COPY_SWEEP=0: no marks, no sweep (the behaviour before p248).
+// no code taken). MKWMP_COPY_SWEEP=0: no marks, no sweep (the behaviour before p248).
 #define COPY_MARK 0x4b52414d59504f43ull   // "COPYMARK"
 #define COPY_SWEEP_EVERY 25000u
 static uint64_t sweep_n, sweep_released, sweep_unreadable, sweep_last_us, sweep_max_us;
@@ -750,9 +750,9 @@ static int copy_sweep_on(void) {
     if (on < 0) {
         // off by default since p254: p251 and the 60-min GP of p252 closed on a handle the sweep had let go (marks
         // overwritten, recording called 7+ min later): in MKW a lost mark does not mean a dead handle.
-        const char *e = cfg_get("PW_COPY_SWEEP");
+        const char *e = cfg_get("MKWMP_COPY_SWEEP");
         on = e && *e && atoi(e) != 0;
-        rt_log("nvn: copies of recordings whose control memory the game reused are let go %s (PW_COPY_SWEEP, phase 4)",
+        rt_log("nvn: copies of recordings whose control memory the game reused are let go %s (MKWMP_COPY_SWEEP, phase 4)",
                on ? "on" : "off");
     }
     return on;
@@ -810,7 +810,7 @@ static void grave_expire_locked(uint64_t replayed) {
 // handle and gives it the new commands (as the console would run them); one that covers another's start sends that
 // one to the grave (brought back if used again; freed after GRAVE_SUBMITS). The handle is a stub, its body apart (the
 // split layout of p266, which every reader already follows). Only with the asynchronous replay and without the copy
-// store; no control-memory marks and no sweep. PW_COPY_BYADDR=1.
+// store; no control-memory marks and no sweep. MKWMP_COPY_BYADDR=1.
 #define BYADDR_PAGE_SHIFT 12
 #define BYADDR_EXPIRE_EVERY 4096u
 typedef struct { copy_prefix **v; uint32_t n, cap; } byaddr_bucket;
@@ -819,9 +819,9 @@ static uint64_t byaddr_recs, byaddr_new, byaddr_same, byaddr_over, byaddr_live;
 static int byaddr_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_COPY_BYADDR");
+        const char *e = cfg_get("MKWMP_COPY_BYADDR");
         on = e && *e && atoi(e) != 0 && gfx_replay_async() && !cs_on();
-        rt_log("nvn: recording copies by their place in command memory %s (PW_COPY_BYADDR, phase 4)", on ? "on" : "off");
+        rt_log("nvn: recording copies by their place in command memory %s (MKWMP_COPY_BYADDR, phase 4)", on ? "on" : "off");
     }
     return on;
 }
@@ -925,15 +925,15 @@ static void sweep_pass(void) {
     int peek_pass = sweep_peek_buf && sweep_n % SWEEP_PEEK_EVERY == SWEEP_PEEK_EVERY - 1;
     ncold = 0;
     uint64_t cold_now = __atomic_load_n(&nsubmits, __ATOMIC_RELAXED), cold_replayed = gfx_replayed_submits();
-    // p276: PW_COPY_NEVER_AGE=<submissions> (0 = off): a copy never used that many submissions after it was made goes
+    // p276: MKWMP_COPY_NEVER_AGE=<submissions> (0 = off): a copy never used that many submissions after it was made goes
     // to the grave as one whose mark went (brought back if used; freed after GRAVE_SUBMITS). Set it above the longest
     // first use measured (mem: copies first used) with margin.
     static int64_t never_age = -1;
     if (never_age < 0) {
-        const char *e = cfg_get("PW_COPY_NEVER_AGE");
+        const char *e = cfg_get("MKWMP_COPY_NEVER_AGE");
         never_age = e && *e ? atoll(e) : 0;
         if (never_age < 0) never_age = 0;
-        rt_log("nvn: copies never used after %lld submissions go to the grave (PW_COPY_NEVER_AGE, 0 = off)", (long long)never_age);
+        rt_log("nvn: copies never used after %lld submissions go to the grave (MKWMP_COPY_NEVER_AGE, 0 = off)", (long long)never_age);
     }
     int cold = cold_on() > 0;
     for (uint32_t i = 0;;) {
@@ -1364,10 +1364,10 @@ NVN_API(nvnCommandBufferPushComputeConstantsDeferred) { push_const(c, 1); }
 // their arguments too (p_draw_idx_ind.snap): the console's GPU reads them right after the submit, the replay later.
 static uint64_t def_reads, def_changed, n_clones;
 // What the submission being prepared holds (game thread, under the front end's submit lock): samples-passed counter
-// reports, other reports and event signals, for PW_SUBMIT_CATCHUP=report and its census (nvn_api_core.c).
+// reports, other reports and event signals, for MKWMP_SUBMIT_CATCHUP=report and its census (nvn_api_core.c).
 uint32_t nvn_sub_sp_reports, nvn_sub_reports, nvn_sub_events, nvn_sub_waits;
 
-// PW_REPORT_AT_SUBMIT (default 1; "ab"): counter reports other than samples passed (timestamps) are written
+// MKWMP_REPORT_AT_SUBMIT (default 1; "ab"): counter reports other than samples passed (timestamps) are written
 // at the submit, on the game thread, and not again at the fence. Ours went in at the fence with the host time, about a
 // frame late and with every report of a submission at nearly the same time; a game that times the GPU with them reads
 // old or equal ones (hypothesis for the dark trees, 06/11/2026: the CPU picks another instance set for one frame).
@@ -1377,15 +1377,15 @@ uint32_t nvn_sub_sp_reports, nvn_sub_reports, nvn_sub_events, nvn_sub_waits;
 int nvn_report_at_submit(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = cfg_get("PW_REPORT_AT_SUBMIT");
+        const char *e = cfg_get("MKWMP_REPORT_AT_SUBMIT");
         on = e && !strcmp(e, "2") ? 2 : rt_knob("REPORT_AT_SUBMIT", "1");
-        rt_log("nvn: timestamp reports written %s (PW_REPORT_AT_SUBMIT=%d)", on ? "at the submit" : "at the fence", on);
+        rt_log("nvn: timestamp reports written %s (MKWMP_REPORT_AT_SUBMIT=%d)", on ? "at the submit" : "at the fence", on);
     }
     return on;
 }
 volatile uint32_t *nvn_sub_event_val[64];   // the first 64 events the submission signals
 
-// PW_EARLY_READ (core/memory/memory_early.c): what this submit's GPU work writes in CPU-visible memory, listed by the walk
+// MKWMP_EARLY_READ (core/memory/memory_early.c): what this submit's GPU work writes in CPU-visible memory, listed by the walk
 // below and watched from the submit (nvnQueueSubmitCommands) with its fence. Under the submit lock.
 NvnEarlyDst nvn_sub_dst[NVN_EARLY_MAX];
 int nvn_sub_ndst;

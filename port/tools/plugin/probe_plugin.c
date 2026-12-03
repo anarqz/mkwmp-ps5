@@ -42,7 +42,7 @@ static void loaded(void *user) {
     if (tick_guest) api->override_address(tick_guest, tick_at);
 }
 
-PW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *a, uint32_t version, const char **message) {
+MKWMP_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *a, uint32_t version, const char **message) {
     if (version < 1 || a->size < sizeof(MkwPluginApi)) {
         *message = "needs plugin API 1";
         return 1;

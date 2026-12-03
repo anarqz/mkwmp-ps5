@@ -4,7 +4,7 @@
 #
 #   tools/run/verify.sh pNNN [V1 V2 V3 V4 V5 D ...]   (no list: V1 V3 V5; CONTINUE=1 carries on after a FAIL)
 #
-# Needs work/references/pNNN-mesa7523/{eboot.bin,portworld.ini.base}: the base ini is the one of that version's normal
+# Needs work/references/pNNN-mesa7523/{eboot.bin,mkwmp.ini.base}: the base ini is the one of that version's normal
 # test (autopilot, no vibration, flk = 1); each step adds its own lines to it. It does not reinstall any reference when
 # it finishes (23/11). Steps: V1 boot and 1 min of racing; V2 injected failures at the five points with relief
 # (phase 0h); V3 a race with 1,024 MiB of ballast; V4 the whole cup (4 tracks, 4 scenes) with 512 MiB of ballast,
@@ -15,8 +15,8 @@ cd "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 ver=${1:?usage: verify.sh pNNN [steps]}; shift
 steps=("$@"); [ ${#steps[@]} -eq 0 ] && steps=(V1 V3 V5)
 R=work/references/$ver-mesa7523
-D=/mnt/ext1/homebrew/PPSA99180/mkwps5; U=ftp://${PS5:-192.168.1.100}:2121
-[ -f "$R/eboot.bin" ] && [ -f "$R/portworld.ini.base" ] || { echo "missing $R/eboot.bin or $R/portworld.ini.base" >&2; exit 2; }
+D=/mnt/ext1/homebrew/PPSA99180/mkwmp; U=ftp://${PS5:-192.168.1.100}:2121
+[ -f "$R/eboot.bin" ] && [ -f "$R/mkwmp.ini.base" ] || { echo "missing $R/eboot.bin or $R/mkwmp.ini.base" >&2; exit 2; }
 pgrep -f udp_log.py >/dev/null || { echo "missing the receiver: python3 ps5/toolchain/udp_log.py work/scratch/ps5_udp.log &" >&2; exit 2; }
 mkdir -p work/reports
 tsv=work/reports/verify.tsv
@@ -33,10 +33,10 @@ run_step() {   # run_step <step> <seconds> <ledger args> -- <ini lines>
     local largs=()
     while [ $# -gt 0 ] && [ "$1" != -- ]; do largs+=("$1"); shift; done
     [ $# -gt 0 ] && shift
-    local name=$ver-$v ini=work/scratch/portworld.ini.$ver-$v
+    local name=$ver-$v ini=work/scratch/mkwmp.ini.$ver-$v
     # the step's lines go before the first section ([display]) so they stay general keys
     # (24/11: macOS awk does not accept newlines in -v and left the ini empty; it is done with Python)
-    python3 - "$R/portworld.ini.base" "$ini" "$@" <<'PY'
+    python3 - "$R/mkwmp.ini.base" "$ini" "$@" <<'PY'
 import sys
 base, out, add = sys.argv[1], sys.argv[2], sys.argv[3:]
 lines, done, res = open(base).read().splitlines(), False, []
@@ -51,8 +51,8 @@ PY
     # safety: an empty ini or one without the game is not uploaded (the test would be worthless)
     if ! grep -q '^romfs' "$ini" || [ "$(wc -l < "$ini")" -lt 20 ]; then echo "   ini $ini malformed: not uploaded" >&2; return 2; fi
     for l in "$@"; do case "$l" in \;*) ;; *) grep -qxF "$l" "$ini" || { echo "   '$l' missing from the ini" >&2; return 2; } ;; esac; done
-    curl -s --max-time 20 -Q "DELE $D/portworld.ini" "$U/" -o /dev/null
-    curl -sS --max-time 20 -T "$ini" "$U$D/portworld.ini" || return 2
+    curl -s --max-time 20 -Q "DELE $D/mkwmp.ini" "$U/" -o /dev/null
+    curl -sS --max-time 20 -T "$ini" "$U$D/mkwmp.ini" || return 2
     echo "== $v: $secs s; ini + [$*]"
     # every step stops at the first failure, as the roadmap requires (section 5): a test that fails is already a FAIL,
     # and the trend only matters when nothing fails (24/11, reverted the disabled cutoff in V4/V5)
@@ -60,7 +60,7 @@ PY
     local strict=1; case " ${largs[*]} " in *" --degradation "*) strict=0 ;; esac
     STRICT=$strict ps5/agent/run_test.sh "$name" "$secs" 30 > "work/scratch/runs/$name.out" 2>&1
     local log=work/scratch/runs/$name/udp.log
-    echo "   binary: $(grep -a -m1 'Port World' "$log" | sed 's/.*(Port World //; s/).*//') (eboot $sha)"
+    echo "   binary: $(grep -a -m1 'MKWMP' "$log" | sed 's/.*(MKWMP //; s/).*//') (eboot $sha)"
     # the STRICT cutoff reason (summary.txt) goes first in the verdict: at the edge of the race window ledger.py
     # could miss it (V5 of p226: F4 at 90 s and only a false reason)
     local cut; cut=$(grep -o 'STRICT: .*' "work/scratch/runs/$name/summary.txt" 2>/dev/null | head -1)

@@ -1,7 +1,7 @@
 # tools
 
 Analysis and preparation tools. They run with `uv run` from the repo root; they read the game copy (`game/` by
-default, or `PW_GAME=<dir>`, with `exefs/` and `romfs/` inside) and write to `build/` (ignored by git).
+default, or `MKWMP_GAME=<dir>`, with `exefs/` and `romfs/` inside) and write to `build/` (ignored by git).
 
 | Folder | Contents |
 |---|---|

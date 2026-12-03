@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run build/mkw under perf record (user space, flat) for up to $2 s (default 120) with the GPU memory cap; then the
 # 40 hottest symbols of the boot. Usage: run_perf.sh NAME [SECONDS]; WORLD_SECS (default 30): the game's own --seconds
-# limit, world clock. PW_RUN_BIN: another executable (a player folder's mkw, to compare its mkwgame.so).
+# limit, world clock. MKWMP_RUN_BIN: another executable (a player folder's mkw, to compare its mkwgame.so).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # GPU memory cap 4096 MiB: with 3072 both heaps fill and the race's 1280x720 targets are not created, so the scene is
@@ -15,20 +15,20 @@ trap 'echo "run_perf.sh: $n ended (rc $?)"' EXIT
 # 07/11/2026: four runs launched at 8000 to get past it).
 [ "${MIN_AVAIL:-8500}" -ge 8500 ] || { echo "MIN_AVAIL=${MIN_AVAIL} refused: the floor is 8500 MB; wait for memory instead"; exit 1; }
 tools/run/gpu_ok.sh || exit 1   # no run on a GPU left where the next fault can freeze the desktop
-# The pre-submit checks stop the run before a fault reaches the GPU (vk_guard.c); PW_GPU_GUARD=0 to measure without.
-export PW_GPU_GUARD=${PW_GPU_GUARD:-1}
+# The pre-submit checks stop the run before a fault reaches the GPU (vk_guard.c); MKWMP_GPU_GUARD=0 to measure without.
+export MKWMP_GPU_GUARD=${MKWMP_GPU_GUARD:-1}
 avail=$(tools/run/avail.sh --wait "${MIN_AVAIL:-8500}")   # WAIT_MEM=<min>: wait for it instead of refusing
 [ "$avail" -ge "${MIN_AVAIL:-8500}" ] || { echo "only $avail MB available (with the GPU page pool): not starting"; exit 1; }
 # Our runs open their window behind whatever is in use, without the focus; the game is told it has it (it pauses
-# otherwise). PW_BACKGROUND_WINDOW=0 brings the window to the front.
+# otherwise). MKWMP_BACKGROUND_WINDOW=0 brings the window to the front.
 # The control FIFO (runtime/core/base/ctl.c), as live.sh opens it: tools/run/at.sh and ctl.sh shot reach race.sh's runs
 # too (mz4-fp, 08/11/2026: the HUD shots of a race run went nowhere without it).
 mkdir -p build/run; rm -f "build/run/$n.ctl"; mkfifo "build/run/$n.ctl"
-export PW_CTL=${PW_CTL:-$PWD/build/run/$n.ctl}
-export PW_BACKGROUND_WINDOW=${PW_BACKGROUND_WINDOW:-1} PW_ASSUME_FOCUS=${PW_ASSUME_FOCUS:-1}
+export MKWMP_CTL=${MKWMP_CTL:-$PWD/build/run/$n.ctl}
+export MKWMP_BACKGROUND_WINDOW=${MKWMP_BACKGROUND_WINDOW:-1} MKWMP_ASSUME_FOCUS=${MKWMP_ASSUME_FOCUS:-1}
 tools/run/kwin-rule.sh --ensure >/dev/null   # the rule that keeps that window minimized and without focus
-PW_FLIGHT_DIR=${PW_FLIGHT_DIR:-$PWD/scratchpad/flight${n#run}} PW_GPU_MEM_LIMIT=${PW_GPU_MEM_LIMIT:-4096} PW_SPIRV_DUMP=$PWD/scratchpad/missing-$n PW_TRACE=${PW_TRACE:-gfx,present} JOB_MEM=${JOB_MEM:-7G} \
-  tools/run/job.sh run "$n" perf record ${PERF_ARGS:-} -F 499 -o "scratchpad/$n.perf" -- timeout -s KILL "$secs" "${PW_RUN_BIN:-build/mkw}" --seconds "${WORLD_SECS:-30}" \
+MKWMP_FLIGHT_DIR=${MKWMP_FLIGHT_DIR:-$PWD/scratchpad/flight${n#run}} MKWMP_GPU_MEM_LIMIT=${MKWMP_GPU_MEM_LIMIT:-4096} MKWMP_SPIRV_DUMP=$PWD/scratchpad/missing-$n MKWMP_TRACE=${MKWMP_TRACE:-gfx,present} JOB_MEM=${JOB_MEM:-7G} \
+  tools/run/job.sh run "$n" perf record ${PERF_ARGS:-} -F 499 -o "scratchpad/$n.perf" -- timeout -s KILL "$secs" "${MKWMP_RUN_BIN:-build/mkw}" --seconds "${WORLD_SECS:-30}" \
   > "$log" 2>&1 || true
 echo "nvn functions $(grep -c 'first call' "$log"), presents $(grep -c 'QueuePresentTexture' "$log"), last frame $(grep -o 'vk_exec: frame [0-9]*' "$log" | tail -1)"
 grep -n 'FATAL\|fatal signal' "$log" | head -3 || true

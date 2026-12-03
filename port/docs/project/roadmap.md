@@ -6,7 +6,7 @@ before races), then the frame rate, then the player's side. Updated 17/11/2026.
 ## 1. 60 fps in races: the serial frame
 
 A race frame takes 31-33 ms\* on the Radeon 660M at 720p, against the 16.7 ms the game asks for. The time does not go
-to one slow piece but to a chain where each step waits for the previous one (measured with `PW_TRACE_TL`):
+to one slow piece but to a chain where each step waits for the previous one (measured with `MKWMP_TRACE_TL`):
 
 | Step | Time\* |
 |---|---|
@@ -23,20 +23,20 @@ with the game (−2.4 ms), submits on their own thread (−1.2 to −1.6 ms), th
 (−0.8 ms), the replay thread on its own core (−1.1 ms), dynamic state recorded only when it changes (idea from
 totk-pc-recomp, MIT; −10.6 % recorder instructions on Steam Deck; no measurable frame-time change). Next:
 
-- **AMD GPU clocks on Linux** (done, `PW_GPU_CLOCKS`): amdgpu judges a GPU's clock by how busy it is, and this
+- **AMD GPU clocks on Linux** (done, `MKWMP_GPU_CLOCKS`): amdgpu judges a GPU's clock by how busy it is, and this
   chain keeps it half idle, so it stayed at its lowest clock (500 of 2855 MHz on an RX 6700 XT, 2560x1440: races at
   23-42 ms a frame). Held at the peak stable pstate: 16.7-17.2 ms, -15.1 ms a frame (medians, in-run A/B and its
   inverted twin, 17/11/2026). Integrated GPUs (Steam Deck, the 660M) are left to amdgpu: on the 660M the peak made the
   race 1.9 ms a frame slower, its GPU faster but the CPU, which shares the chip's power, slower (in-run A/B, 17/11/2026).
-  It also explains #496 (`PW_QUEUE_WAITS` costing 60 → 50 fps on a 7900 XT): +15.3 ms a frame with amdgpu's clock,
+  It also explains #496 (`MKWMP_QUEUE_WAITS` costing 60 → 50 fps on a 7900 XT): +15.3 ms a frame with amdgpu's clock,
   +0.01 ms with it held.
-- **Less work per draw**: descriptor sets kept across frames by their contents (`PW_DRAW_CACHE`). On a fast CPU
+- **Less work per draw**: descriptor sets kept across frames by their contents (`MKWMP_DRAW_CACHE`). On a fast CPU
   (i7-14700F, RADV) it changes nothing measurable: a race capture's recording thread ran the same instructions with
   it on and off, and its binds made ~20 % more descriptor work (sets are allocated) (16/11/2026); left for slower CPUs.
 - **Recording in parallel**: chunks of a submit on several threads; today they fight over the texture lock, which has
   to be split first.
 - **The kernel's global lock**: waits by address are done (−1.3 ms\*); the rest of the lock remains.
-- **Hybrid CPUs** (`PW_FAST_CORES`, #490 by @AngeloAscheri): on Linux the frame's threads stay on the fast cores
+- **Hybrid CPUs** (`MKWMP_FAST_CORES`, #490 by @AngeloAscheri): on Linux the frame's threads stay on the fast cores
   and background work (pipeline builds, prewarming, video) on all of them; on an i7-14700F at a fixed 60 fps, races
   went from 12 of 34 windows over 17.5 ms to none (in-run A/B and its inverted twin, 17/11/2026). Still to do:
   - **Windows**: off by default, never measured there. `SetProcessAffinityMask` bounds every thread, so the
@@ -45,22 +45,22 @@ totk-pc-recomp, MIT; −10.6 % recorder instructions on Steam Deck; no measurabl
   - **Few P-cores**: on by default only with 8 fast processors left besides the replay core, a hypothesis; no CPU
     with 2-4 P-cores (i5-1235U, Lunar Lake, Ryzen AI 9 HX 370) has been measured either way.
   - `vk submit` and `vk present` started on the replay thread after it pinned itself and shared its processor; now
-    with the frame's threads (`PW_SUBMIT_APART`): a part waits 11-13 us for its `vkQueueSubmit2` instead of 34-39,
+    with the frame's threads (`MKWMP_SUBMIT_APART`): a part waits 11-13 us for its `vkQueueSubmit2` instead of 34-39,
     and the replay thread sends 1.5-2.3 % of the parts itself instead of 9-10 % (in-run A/B and its inverted twin,
     i7-14700F, 18/11/2026). The frame the same there, at the 60 fps cap; a CPU-bound machine (the 660M) to measure.
 
   A warning for whoever measures this (16/11/2026): every race up to 17:31 took 38-41 ms a frame and every one from
   17:33 on 19-22 ms, with no change to the code; that was the GPU clock (the item above), and comparing a `taskset`
   run of one period with an unpinned run of the other first gave a 2x effect that was not there. Compare inside one
-  run (`PW_AB`).
+  run (`MKWMP_AB`).
 - **The game thread**: the generated C at `-O1`, with profile-guided optimization next (12-15 % in totk-pc-recomp).
 
 \* Our numbers (not the ones said to come from totk-pc-recomp) were measured on 07-09/11/2026 on our test machine:
 Radeon 660M APU (Ryzen 5 7535HS), Linux, 720p internal resolution.
 
 Two defaults of the test runs mislead on another machine (16/11/2026): `run_perf.sh` caps the GPU heap at 4096 MiB
-(`PW_GPU_MEM_LIMIT`, set for the 660M), and on a 12 GB RX 6700 XT the race then took 59 ms a frame against 39-43 ms
-without the cap (sl-base, sl-nocap: two separate runs, both with the GPU at its lowest clock, before `PW_GPU_CLOCKS`;
+(`MKWMP_GPU_MEM_LIMIT`, set for the 660M), and on a 12 GB RX 6700 XT the race then took 59 ms a frame against 39-43 ms
+without the cap (sl-base, sl-nocap: two separate runs, both with the GPU at its lowest clock, before `MKWMP_GPU_CLOCKS`;
 not measured with the clock held); and `race.sh`'s 720p needs the RomFS overlay `build/romfs-res`
 (`tools/romfs/resolution.py`): without it the log says "RomFS overlay: none" and a 1.8.0 race renders at 2560x1440
 with a 3840x2160 output. Players have neither: no cap, the game's resolution.
@@ -95,7 +95,7 @@ screen by screen against the console.
   GPU reads the storage from its mirror without a CPU copy. In the course load's peak (1.5 s, user call graphs of the
   replay thread, tl-fp1) the replay spent ~66 ms in the BC1/BC7 choice for ASTC textures (`astc_alpha_one`, at image
   creation) and ~44 ms in the deswizzle, both serial on the critical path. Both are now spread over the texture
-  workers (`tex_par.c`, `PW_TEX_PAR`): in a Grand Prix run from boot to the race, at the same 3 328 images, the scan
+  workers (`tex_par.c`, `MKWMP_TEX_PAR`): in a Grand Prix run from boot to the race, at the same 3 328 images, the scan
   took 215 -> 138 ms of the replay thread and the deswizzle of textures of 512 KiB or more 139 -> 77 ms (i7-14700F,
   17/11/2026, two runs). Left: the deswizzle of the smaller ones (~85 ms over ~9 000 uploads of ~140 KiB), too small
   to wake the workers for each; it needs uploads batched before they are split.

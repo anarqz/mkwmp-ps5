@@ -71,10 +71,10 @@ static int placed_pool(VkCtx *c, PoolRec *r, uint64_t addr, uint64_t size) {
         VkMemoryDedicatedAllocateInfo ded = {.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, .buffer = buf};
         VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &ded, .allocationSize = n,
                                    .memoryTypeIndex = (uint32_t)type};
-        extern _Thread_local int pw_vk_alloc_tag;
-        pw_vk_alloc_tag = 2;
+        extern _Thread_local int mkwmp_vk_alloc_tag;
+        mkwmp_vk_alloc_tag = 2;
         VkResult ar = vkAllocateMemory(c->device, &ai, NULL, &mem);
-        pw_vk_alloc_tag = 0;
+        mkwmp_vk_alloc_tag = 0;
         if (ar != VK_SUCCESS) why = "no memory";
         else if (vkBindBufferMemory(c->device, buf, mem, 0) != VK_SUCCESS) why = "bind failed";
     }
@@ -138,7 +138,7 @@ int import_pool(VkCtx *c, PoolRec *r, uint64_t addr, uint64_t size) {
     if (c->has_placed && placed_pool(c, r, addr, size)) return 1;
     int ready = plat_mem_gpu_ready(addr, size);
     if (ready == 1 && c->has_emh && host_import(c, r, addr, size)) return 1;
-    // A pool whose copy does not fit (MKW: one of 2.4 GB, flags 0x24, over PW_GPU_MEM_LIMIT; run77-run78 died on it)
+    // A pool whose copy does not fit (MKW: one of 2.4 GB, flags 0x24, over MKWMP_GPU_MEM_LIMIT; run77-run78 died on it)
     // is imported instead: the other paths check each pool's smap, so imported and shadowed pools mix.
     // (Importing every CPU_NO_ACCESS pool too was tried, run82-run86: the pinned pages count in the process's memory
     // and it died sooner, frame 97-103 against 130.)
@@ -213,10 +213,10 @@ static int host_import(VkCtx *c, PoolRec *r, uint64_t addr, uint64_t size) {
                                            .pHostPointer = (void *)(uintptr_t)r->import_lo};
     VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &im, .allocationSize = n,
                                .memoryTypeIndex = (uint32_t)type};
-    extern _Thread_local int pw_vk_alloc_tag;
-    pw_vk_alloc_tag = 2;
+    extern _Thread_local int mkwmp_vk_alloc_tag;
+    mkwmp_vk_alloc_tag = 2;
     res = vkAllocateMemory(c->device, &ai, NULL, &r->mem);
-    pw_vk_alloc_tag = 0;
+    mkwmp_vk_alloc_tag = 0;
     if (res != VK_SUCCESS ||
         (res = vkBindBufferMemory(c->device, r->buf, r->mem, 0)) != VK_SUCCESS) {
 #ifdef __PROSPERO__
@@ -236,7 +236,7 @@ static int host_import(VkCtx *c, PoolRec *r, uint64_t addr, uint64_t size) {
 // Physical pool: device-local memory that both buffers and optimal-tiling images can be bound to, in chunks of
 // phys_chunk() bytes made the first time a MapVirtual request (or a direct resolve) reaches them. MKW reserves 12 pools
 // of 1.1 GB with flags 0x18c (run93) and the whole of each did not fit: 46 pools failed, their MapVirtual requests were
-// refused and those textures had no memory. PW_PHYS_CHUNK=<MiB> (default 0 = the whole pool, at its first use). The
+// refused and those textures had no memory. MKWMP_PHYS_CHUNK=<MiB> (default 0 = the whole pool, at its first use). The
 // game maps nearly all of it (run94-run95: 1 131 MiB), so chunks saved nothing, and an image larger than a chunk or
 // across two could not be bound into the pool and got memory of its own: textures with own memory went from
 // 427-643 MiB to 1 496-1 600 MiB (run104), which filled the heap.
@@ -244,20 +244,20 @@ static uint64_t phys_chunk_bytes;
 
 uint64_t phys_chunk(void) {
     if (!phys_chunk_bytes) {
-        const char *e = cfg_get("PW_PHYS_CHUNK");
+        const char *e = cfg_get("MKWMP_PHYS_CHUNK");
         long mib = e && *e ? atol(e) : phys_lazy() ? 4 : 0;
         phys_chunk_bytes = mib > 0 ? (uint64_t)mib << 20 : UINT64_MAX;
     }
     return phys_chunk_bytes;
 }
 
-// PW_PHYS_LAZY (default 1; 0 off): a chunk gets memory when the GPU first resolves a virtual address over it, not at the
+// MKWMP_PHYS_LAZY (default 1; 0 off): a chunk gets memory when the GPU first resolves a virtual address over it, not at the
 // MapVirtual that names it. The 1.1 GB the game maps backs its sparse textures, whose tiles get slots of their own here
 // (vk_sparse.c): run114 still had 1 156 MiB of chunks with a full heap. With it the chunk size defaults
 // to 4 MiB.
 int phys_lazy(void) {
     static int v = -1;
-    if (v < 0) v = !(cfg_get("PW_PHYS_LAZY") && !atoi(cfg_get("PW_PHYS_LAZY")));   // default on
+    if (v < 0) v = !(cfg_get("MKWMP_PHYS_LAZY") && !atoi(cfg_get("MKWMP_PHYS_LAZY")));   // default on
     return v;
 }
 
@@ -298,7 +298,7 @@ static int alloc_chunk(VkCtx *c, uint64_t size, PhysChunk *out, int quiet, int a
     if (rb.alignment > align) align = rb.alignment;
     if (ri.memoryRequirements.alignment > align) align = ri.memoryRequirements.alignment;
     VkMemoryRequirements req = {.size = (rb.size + align - 1) & ~(align - 1), .alignment = align, .memoryTypeBits = bits};
-    // Chunks share VMA blocks; a pool taken whole (PW_PHYS_CHUNK=0) gets memory of its own as before.
+    // Chunks share VMA blocks; a pool taken whole (MKWMP_PHYS_CHUNK=0) gets memory of its own as before.
     VmaAllocationCreateInfo aci = {.flags = size > (64ull << 20) ? VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT : 0,
                                    .requiredFlags = anywhere ? 0 : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                                    .preferredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT};
@@ -339,13 +339,13 @@ void phys_back(PoolRec *r, uint32_t first, uint32_t last) {
     plat_mutex_lock(&phys_lock);
     for (uint32_t i = first; i <= last && i < r->nchunks; i++) {
         if (r->chunks[i].alloc) continue;
-        PhysChunk ch = {0};   // use 0: no part names it yet (PW_GPU_GUARD read garbage there: --probe-vkmem stopped)
+        PhysChunk ch = {0};   // use 0: no part names it yet (MKWMP_GPU_GUARD read garbage there: --probe-vkmem stopped)
         int got = alloc_chunk(c, chunk_len(r, i), &ch, !relieved, 0);
         // Out of memory: once per call, what an image or a transient buffer gets (vk_mem_relieve: released and idle
         // textures, the open upload batch sent, the GPU waited for), outside phys_lock as the GPU wait may be long.
         // Steam Deck (1 GB UMA carve-out, low preset, 1.8.0 time trial, 13/11/2026): chunks failed while released
         // render targets held 3 256 MiB, and still failed with a vk_texture_trim and retry alone.
-        // Once per call: with PW_PHYS_LAZY=0 a call backs a range of chunks, and the ones after the first that
+        // Once per call: with MKWMP_PHYS_LAZY=0 a call backs a range of chunks, and the ones after the first that
         // failed try the heap that relieve freed, without relieving again.
         if (got < 0) {
             relieved = 1;
@@ -384,7 +384,7 @@ void phys_back(PoolRec *r, uint32_t first, uint32_t last) {
 int vk_fix_zero(void) {
     static int on = -1;
     if (on < 0) {
-        on = cfg_bool("PW_FIX_ZERO");
+        on = cfg_bool("MKWMP_FIX_ZERO");
     }
     return on;
 }
@@ -433,13 +433,13 @@ void destroy_rec(VkCtx *c, PoolRec *r) {
     free(r);
 }
 
-// Lazy pools (PW_LAZY_POOLS, on by default): a CPU-visible pool gets its GPU storage (shadow copy or import) when
+// Lazy pools (MKWMP_LAZY_POOLS, on by default): a CPU-visible pool gets its GPU storage (shadow copy or import) when
 // the GPU first resolves an address in it. MKW sets up ~3.5 GB of such pools while loading a course (run82), the
 // 2.4 GB one among them, and the copies did not fit with the rest (run77-run89 died between frames 86 and 155).
 int lazy_on(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = cfg_get("PW_LAZY_POOLS");
+        const char *e = cfg_get("MKWMP_LAZY_POOLS");
         v = !e || !*e || strcmp(e, "0");
     }
     return v;

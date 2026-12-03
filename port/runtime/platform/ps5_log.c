@@ -119,7 +119,7 @@ static void *log_thread(void *arg) {
                 beat = t;
                 static int pm_reclaim;
                 if (!pm_reclaim && frame_now() > 120) pm_reclaim = 1, ps5_reclaim_start();
-                void ps5_zero_scan(double at_s);   // its own switch, PW_PS5_ZERO_SCAN (off by default)
+                void ps5_zero_scan(double at_s);   // its own switch, MKWMP_PS5_ZERO_SCAN (off by default)
                 static double pm_scan = 60.0;
                 if (t - t0 >= pm_scan) pm_scan += 60.0, ps5_zero_scan(t - t0);
                 goto beat_done;
@@ -153,7 +153,7 @@ static void *log_thread(void *arg) {
                               (unsigned long long)(us[3] - us_prev[3]), (unsigned long long)(us[4] - us_prev[4]),
                               (us[5] - us_prev[5]) / 1e6, (unsigned long long)ps5_largest_free_mib());
             memcpy(us_prev, us, sizeof us);
-            {   // (Port World) M1: the direct memory's fragmentation, once a minute (the beat comes every second)
+            {   // (MKWMP) M1: the direct memory's fragmentation, once a minute (the beat comes every second)
                 uint64_t ps5_direct_free_mib(uint64_t *pieces, uint64_t *guest_low_mib, uint64_t *guest_mib);
                 void ps5_mem_probe_log(void);
                 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -174,7 +174,7 @@ static void *log_thread(void *arg) {
                     ps5_reclaim_start();
                 }
             }
-            {   // (Port World) P27 visible: RADV's own stderr never reaches this log; its counters, every 10 s when they
+            {   // (MKWMP) P27 visible: RADV's own stderr never reaches this log; its counters, every 10 s when they
                 // move (radv_ps5_pieces_stats exists only in the RADV built with the P27 patch: weak, absent = no line)
                 extern void radv_ps5_pieces_stats(uint64_t out[11]) __attribute__((weak));
                 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // core/base/host.h
@@ -207,7 +207,7 @@ static void *log_thread(void *arg) {
             } else {
                 rt_log_raw(beat_line, (size_t)bn);
             }
-            { void ps5_zero_scan(double at_s);   // ps5_mem.c, PW_PS5_ZERO_SCAN=1: once a minute
+            { void ps5_zero_scan(double at_s);   // ps5_mem.c, MKWMP_PS5_ZERO_SCAN=1: once a minute
               static double next_scan = 60.0;
               if (t - t0 >= next_scan) next_scan += 60.0, ps5_zero_scan(t - t0); }
             { void ps5_threads_report(double at_s);   // ps5.c: the busiest threads every 30 s
@@ -235,15 +235,15 @@ static void *log_thread(void *arg) {
             }
         beat_done:;
         }
-        // PW_PS5_LOG_FSYNC_MS (default 200): how often the log is forced to the drive while lines come; 0 never (only at
+        // MKWMP_PS5_LOG_FSYNC_MS (default 200): how often the log is forced to the drive while lines come; 0 never (only at
         // the end and before a crash report). The drive also holds the game's data: a test of whether the periodic
         // fsync makes the regular frames over 33 ms (p92, 2026-11-19: 3.5 % of frames, ~2 a second, in every circuit).
         static double sync_every = -1, synced;
         if (sync_every < 0) {
             const char *cfg_get(const char *name);
-            const char *e = cfg_get("PW_PS5_LOG_FSYNC_MS");
+            const char *e = cfg_get("MKWMP_PS5_LOG_FSYNC_MS");
             sync_every = e && *e ? atof(e) / 1000.0 : 0.2;
-            rt_logf("ps5: log fsync %s (PW_PS5_LOG_FSYNC_MS)\n", sync_every > 0 ? "periodic" : "only at the end");
+            rt_logf("ps5: log fsync %s (MKWMP_PS5_LOG_FSYNC_MS)\n", sync_every > 0 ? "periodic" : "only at the end");
         }
         uint64_t w = __atomic_load_n(&g_sync_writes, __ATOMIC_RELAXED);
         if (w != g_sync_done && sync_every > 0 && t - synced >= sync_every) {

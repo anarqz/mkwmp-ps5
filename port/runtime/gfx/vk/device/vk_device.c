@@ -16,7 +16,7 @@
 static VkCtx g_vk;
 // (phase 2, mem: radv sites in platform/ps5_mem.c) who called vkAllocateMemory on this thread: 1 VMA (timed_alloc), 2 our
 // own pools (vk_mem_back.c), 0 neither (RADV's own buffers: shaders, descriptors, command streams, rings).
-_Thread_local int pw_vk_alloc_tag;
+_Thread_local int mkwmp_vk_alloc_tag;
 static int g_ready;
 static PlatMutex g_lock = PLAT_MUTEX_INIT;
 
@@ -27,9 +27,9 @@ static VKAPI_ATTR VkResult VKAPI_CALL timed_alloc(VkDevice d, const VkMemoryAllo
                                                   const VkAllocationCallbacks *cb, VkDeviceMemory *mem) {
     static int64_t n_slow, ns_all, bytes_all;
     uint64_t t0 = plat_now_ns();
-    pw_vk_alloc_tag = 1;   // (phase 2) RADV's buffer is VMA's (platform/ps5_mem.c, mem: radv sites)
+    mkwmp_vk_alloc_tag = 1;   // (phase 2) RADV's buffer is VMA's (platform/ps5_mem.c, mem: radv sites)
     VkResult r = vkAllocateMemory(d, info, cb, mem);
-    pw_vk_alloc_tag = 0;
+    mkwmp_vk_alloc_tag = 0;
     int64_t dt = (int64_t)(plat_now_ns() - t0);
     int64_t all = plat_add64(&ns_all, dt), bytes = plat_add64(&bytes_all, (int64_t)info->allocationSize);
     if (dt >= 5000000) {
@@ -100,14 +100,14 @@ static int create_instance(void) {
         g_vk.has_colorspace = 1, ext[n_ext++] = VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME;
     free(ie);
     const char *layers[] = {"VK_LAYER_KHRONOS_validation"};
-    int validate = cfg_bool("PW_VK_VALIDATION");
+    int validate = cfg_bool("MKWMP_VK_VALIDATION");
     if (validate && !layer_present(layers[0])) {
-        rt_log("vk: PW_VK_VALIDATION set but %s is not installed; continuing without", layers[0]);
+        rt_log("vk: MKWMP_VK_VALIDATION set but %s is not installed; continuing without", layers[0]);
         validate = 0;
     }
     if (validate) ext[n_ext++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
-    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "Port World",
-                             .pEngineName = "Port World", .apiVersion = VK_API_VERSION_1_3};
+    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "MKWMP",
+                             .pEngineName = "MKWMP", .apiVersion = VK_API_VERSION_1_3};
     VkInstanceCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app,
                                .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext,
                                .enabledLayerCount = validate ? 1 : 0, .ppEnabledLayerNames = layers};
@@ -163,17 +163,17 @@ static int name_has(const char *s, const char *sub) {
     return 0;
 }
 
-// First discrete GPU with Vulkan 1.3, the required extensions and a graphics+present queue; PW_GPU_INDEX (index) or
-// PW_GPU_NAME (case-insensitive part of the name) overrides.
+// First discrete GPU with Vulkan 1.3, the required extensions and a graphics+present queue; MKWMP_GPU_INDEX (index) or
+// MKWMP_GPU_NAME (case-insensitive part of the name) overrides.
 static int pick_device(void) {
     uint32_t n = 0;
     vkEnumeratePhysicalDevices(g_vk.instance, &n, NULL);
     if (!n) { rt_log("vk: no Vulkan device"); return 0; }
     VkPhysicalDevice *pd = calloc(n, sizeof *pd);
     vkEnumeratePhysicalDevices(g_vk.instance, &n, pd);
-    const char *e = cfg_get("PW_GPU_INDEX");   // no fixed default: the best device when unset
+    const char *e = cfg_get("MKWMP_GPU_INDEX");   // no fixed default: the best device when unset
     int want = e && *e ? atoi(e) : -1;
-    const char *name = cfg_get("PW_GPU_NAME");
+    const char *name = cfg_get("MKWMP_GPU_NAME");
     int best = -1, best_score = -1;
     for (uint32_t i = 0; i < n; i++) {
         VkPhysicalDeviceProperties p;
@@ -197,8 +197,8 @@ static int pick_device(void) {
         if (score > best_score) { best_score = score; best = (int)i; }
     }
     if (best < 0) {
-        if (want >= 0) rt_log("vk: PW_GPU_INDEX=%d is not usable (see above)", want);
-        else if (name && *name) rt_log("vk: no usable gpu matches PW_GPU_NAME=%s (see above)", name);
+        if (want >= 0) rt_log("vk: MKWMP_GPU_INDEX=%d is not usable (see above)", want);
+        else if (name && *name) rt_log("vk: no usable gpu matches MKWMP_GPU_NAME=%s (see above)", name);
         else rt_log("vk: no device with Vulkan 1.3 and the required extensions (see above)");
         free(pd);
         return 0;
@@ -286,9 +286,9 @@ static int create_device(void) {
     // (phase 4.5, p268) PS5: RADV draws task/mesh as compute passes (vk_mesh_cs.c: native mesh lost the device on RADV),
     // and the extension enabled made it reserve its task emulation buffer at device creation (radv_device.c
     // task_emu_bo, RADV_TASK_EMU_BYTES: 4 + 1 + 64 MiB in the 32-bit window, p267: «radv own buffer of 69 MiB at 0 s»)
-    // that nothing used. Left out there unless PW_MESH_COMPUTE=0 asks for native mesh shaders.
+    // that nothing used. Left out there unless MKWMP_MESH_COMPUTE=0 asks for native mesh shaders.
 #ifdef __PROSPERO__
-    const char *mc = cfg_get("PW_MESH_COMPUTE");
+    const char *mc = cfg_get("MKWMP_MESH_COMPUTE");
     if (mc && *mc && !atoi(mc))
 #endif
     OPTIONAL_EXT(has_mesh, VK_EXT_MESH_SHADER_EXTENSION_NAME, mesh, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT);
@@ -309,12 +309,12 @@ static int create_device(void) {
         CHAIN(fbl, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT);
         CHAIN(lr, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR);
     }
-    // Placed maps (vk_memory.c placed_pool): PW_VK_PLACED=1 only, an experiment. The write watch (userfaultfd,
+    // Placed maps (vk_memory.c placed_pool): MKWMP_VK_PLACED=1 only, an experiment. The write watch (userfaultfd,
     // PAGEMAP_SCAN) does not see writes into the driver's mapping, so every page there counts as written and its
     // textures would be uploaded again at every check.
     int has_placed = 0;
     if (has_ext(ep, ne, VK_EXT_MAP_MEMORY_PLACED_EXTENSION_NAME) && has_ext(ep, ne, VK_KHR_MAP_MEMORY_2_EXTENSION_NAME) &&
-        cfg_get("PW_VK_PLACED") && atoi(cfg_get("PW_VK_PLACED"))) {
+        cfg_get("MKWMP_VK_PLACED") && atoi(cfg_get("MKWMP_VK_PLACED"))) {
         has_placed = 1;
         ext[n_ext++] = VK_EXT_MAP_MEMORY_PLACED_EXTENSION_NAME;
         ext[n_ext++] = VK_KHR_MAP_MEMORY_2_EXTENSION_NAME;
@@ -343,9 +343,9 @@ static int create_device(void) {
         g_vk.has_calibrated = 1;
         ext[n_ext++] = VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME;
     }
-    // PW_SPEC_STATS=1 (vk_pipeline.c): the driver's statistics of each optimised graphics pipeline. A measurement only.
-    if (has_ext(ep, ne, VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME) && cfg_get("PW_SPEC_STATS") &&
-        atoi(cfg_get("PW_SPEC_STATS"))) {
+    // MKWMP_SPEC_STATS=1 (vk_pipeline.c): the driver's statistics of each optimised graphics pipeline. A measurement only.
+    if (has_ext(ep, ne, VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME) && cfg_get("MKWMP_SPEC_STATS") &&
+        atoi(cfg_get("MKWMP_SPEC_STATS"))) {
         g_vk.has_exec_stats = 1;
         ext[n_ext++] = VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME;
         CHAIN(pexe, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR);
@@ -358,7 +358,7 @@ static int create_device(void) {
         gpl_link = tail;
         CHAIN(gpl, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT);
     }
-    // PW_LATENCY only (vk_latency.c): when each picture reached the screen
+    // MKWMP_LATENCY only (vk_latency.c): when each picture reached the screen
     int want_pw = vk_lat_on() && has_ext(ep, ne, VK_KHR_PRESENT_ID_EXTENSION_NAME) &&
                   has_ext(ep, ne, VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
     if (want_pw) {
@@ -407,13 +407,13 @@ static int create_device(void) {
     c->placed.memoryMapRangePlaced = VK_FALSE;   // whole allocations only
     g_vk.has_astc_ldr = h->textureCompressionASTC_LDR;
     {
-        const char *e = cfg_get("PW_FEEDBACK");
+        const char *e = cfg_get("MKWMP_FEEDBACK");
         int layout_ok = has_fbl && has_lr && c->fbl.attachmentFeedbackLoopLayout && c->lr.dynamicRenderingLocalRead;
         g_vk.feedback = e && !strcmp(e, "0") ? VK_FEEDBACK_OFF
                       : layout_ok && !(e && !strcmp(e, "restart")) ? VK_FEEDBACK_LAYOUT : VK_FEEDBACK_RESTART;
         rt_log("vk: feedback loops: %s (attachmentFeedbackLoopLayout %d, dynamicRenderingLocalRead %d)",
                g_vk.feedback == VK_FEEDBACK_LAYOUT ? "feedback layout + by-region barrier"
-               : g_vk.feedback == VK_FEEDBACK_RESTART ? "pass restart + full barrier" : "off (PW_FEEDBACK=0)",
+               : g_vk.feedback == VK_FEEDBACK_RESTART ? "pass restart + full barrier" : "off (MKWMP_FEEDBACK=0)",
                has_fbl && c->fbl.attachmentFeedbackLoopLayout, has_lr && c->lr.dynamicRenderingLocalRead);
     }
 
@@ -431,14 +431,14 @@ static int create_device(void) {
                              .pQueueCreateInfos = qi, .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext};
     vk_guard_gpu_ok();
 #ifdef __PROSPERO__
-    // P27 (PW_PS5_RADV_PIECES=1; ps5/patches/radv-ps5-device-memory-pieces.patch): a device memory allocation whose
+    // P27 (MKWMP_PS5_RADV_PIECES=1; ps5/patches/radv-ps5-device-memory-pieces.patch): a device memory allocation whose
     // contiguous direct memory run fails is made of pieces (2 MiB down to 64 KiB) instead of failing. RADV reads the
     // switch at its first failed allocation.
     {
-        const char *pc = cfg_get("PW_PS5_RADV_PIECES");
+        const char *pc = cfg_get("MKWMP_PS5_RADV_PIECES");
         if (pc && *pc == '1') {
             plat_setenv("RADV_PS5_UNIT_BACKING", "1");
-            rt_log("vk: device memory made of pieces when no contiguous run is free (PW_PS5_RADV_PIECES)");
+            rt_log("vk: device memory made of pieces when no contiguous run is free (MKWMP_PS5_RADV_PIECES)");
         }
     }
 #endif
@@ -466,7 +466,7 @@ static int create_device(void) {
                                  .pDeviceMemoryCallbacks = vk_headroom_callbacks()};
     static const VmaVulkanFunctions vf = {.vkAllocateMemory = timed_alloc};   // the rest from VMA's static imports
     ai.pVulkanFunctions = &vf;
-    // PW_GPU_MEM_LIMIT=<MiB>: a cap on what VMA allocates, split over the heaps by size. On an integrated GPU this
+    // MKWMP_GPU_MEM_LIMIT=<MiB>: a cap on what VMA allocates, split over the heaps by size. On an integrated GPU this
     // memory is system RAM outside the process's cgroup (run47: the global OOM killer took other applications), so
     // unset there it is 4096, what every scripted run sets (3072 makes the race black), or more with more RAM, plus the
     // GPU's firmware carve-out (vk_default_mem_limit_mib); a player
@@ -475,7 +475,7 @@ static int create_device(void) {
     VkDeviceSize limits[VK_MAX_MEMORY_HEAPS];
     VkPhysicalDeviceProperties dp;
     vkGetPhysicalDeviceProperties(g_vk.phys, &dp);
-    const char *lim = cfg_get("PW_GPU_MEM_LIMIT");
+    const char *lim = cfg_get("MKWMP_GPU_MEM_LIMIT");
     char lim_ram[24];
     if (!lim && dp.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
         float used, total = 0, proc;
@@ -502,23 +502,23 @@ static int create_device(void) {
         for (uint32_t h = 0; h < g_vk.mem_props.memoryHeapCount; h++) {
             VkDeviceSize size = g_vk.mem_props.memoryHeaps[h].size;
             limits[h] = (counted >> h & 1) && total > cap ? (VkDeviceSize)((double)cap * (double)size / (double)total) : size;
-            // PW_GPU_MEM_LIMIT_HEAP<n>=<MiB> (diagnosis): one heap's cap alone. The split keeps the heaps' ratio, so a
+            // MKWMP_GPU_MEM_LIMIT_HEAP<n>=<MiB> (diagnosis): one heap's cap alone. The split keeps the heaps' ratio, so a
             // low limit fills them all at once; cap-race1 and cap-race6 died with heap0 at its cap and heap1 with room.
             char name[32];
-            snprintf(name, sizeof name, "PW_GPU_MEM_LIMIT_HEAP%u", h);
+            snprintf(name, sizeof name, "MKWMP_GPU_MEM_LIMIT_HEAP%u", h);
             const char *hl = cfg_get(name);
             if (hl && atoll(hl) > 0) limits[h] = (VkDeviceSize)atoll(hl) << 20;
-            rt_log("vk: heap %u limited to %llu MiB (PW_GPU_MEM_LIMIT)", h, (unsigned long long)(limits[h] >> 20));
+            rt_log("vk: heap %u limited to %llu MiB (MKWMP_GPU_MEM_LIMIT)", h, (unsigned long long)(limits[h] >> 20));
         }
         ai.pHeapSizeLimit = limits;
     } else if (!lim && dp.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU && g_vk.has_memory_budget) {
-        // A discrete GPU with PW_GPU_MEM_LIMIT unset: each VRAM heap stops PW_VRAM_MARGIN (MiB) below the driver's
+        // A discrete GPU with MKWMP_GPU_MEM_LIMIT unset: each VRAM heap stops MKWMP_VRAM_MARGIN (MiB) below the driver's
         // budget at start. Past the budget the GTX 1050 Ti's driver moved some of it to system memory and the race's
         // GPU went 29-32 -> 42-49 ms in 6 of 15 runs; heap 0 capped below it, 0 of 4 (wtop1-4).
         VkPhysicalDeviceMemoryBudgetPropertiesEXT b = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
         VkPhysicalDeviceMemoryProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, .pNext = &b};
         vkGetPhysicalDeviceMemoryProperties2(g_vk.phys, &p2);
-        const char *mg = cfg_get("PW_VRAM_MARGIN");
+        const char *mg = cfg_get("MKWMP_VRAM_MARGIN");
         VkDeviceSize margin = (VkDeviceSize)(mg ? atoll(mg) : 300) << 20;
         int any = 0;
         for (uint32_t h = 0; h < g_vk.mem_props.memoryHeapCount; h++) {
@@ -527,7 +527,7 @@ static int create_device(void) {
             // The small device-local heap of a resizable BAR window (214 MiB on the 1050 Ti) keeps its size
             if (!(g_vk.mem_props.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) || size < (1ull << 30)) continue;
             if (b.heapBudget[h] > margin && b.heapBudget[h] - margin < size) limits[h] = b.heapBudget[h] - margin, any = 1;
-            rt_log("vk: heap %u limited to %llu MiB: budget %llu MiB less PW_VRAM_MARGIN (PW_GPU_MEM_LIMIT=0 lifts it)", h,
+            rt_log("vk: heap %u limited to %llu MiB: budget %llu MiB less MKWMP_VRAM_MARGIN (MKWMP_GPU_MEM_LIMIT=0 lifts it)", h,
                    (unsigned long long)(limits[h] >> 20), (unsigned long long)(b.heapBudget[h] >> 20));
         }
         if (any) ai.pHeapSizeLimit = limits;

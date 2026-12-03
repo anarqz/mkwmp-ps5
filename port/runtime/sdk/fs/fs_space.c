@@ -6,7 +6,7 @@
 // main+0x8e9d60 reads the free space alone. The host directory has no size of its own and the dump no control.nacp, so
 // the figures are mkw-neo's (MIT, dm/host/hle_fs.c, its fallback without control data): 256 MiB of data with a 16 MiB
 // journal, and 256 MiB free on any mount.
-// (Kart World) From mkw-recomp 080a9b9a (#1073), unchanged.
+// (MKWMP) From mkw-recomp 080a9b9a (#1073), unchanged.
 #include <stdint.h>
 
 #include "fs.h"

@@ -4,7 +4,7 @@
     return available;
  }
  
-+/* (Port World, P27) Device memory backed by pieces. A VkDeviceMemory is one contiguous run of direct memory; late in
++/* (MKWMP, P27) Device memory backed by pieces. A VkDeviceMemory is one contiguous run of direct memory; late in
 + * a long session of Mario Kart World the direct memory is in ~1,000 holes of ~1 MiB (thousands of textures of 1-2 MiB
 + * made and freed), and allocations of a few MiB failed with ~1 GiB free: images not made, then the title closed or
 + * froze (PS5 runs p146-p161, 2026-11-20/21). With RADV_PS5_UNIT_BACKING=1 an allocation whose contiguous run fails is
@@ -27,7 +27,7 @@
 +static struct radv_ps5_pieces *radv_ps5_pieces_table[1024];
 +static simple_mtx_t radv_ps5_pieces_lock = SIMPLE_MTX_INITIALIZER;
 +static uint64_t radv_ps5_pieces_made, radv_ps5_pieces_count, radv_ps5_pieces_bytes;
-+/* (Port World) P27 visibility: RADV's stderr does not reach the title's log on the console, so the title reads these
++/* (MKWMP) P27 visibility: RADV's stderr does not reach the title's log on the console, so the title reads these
 + * (radv_ps5_pieces_stats). [0] contiguous runs refused, [1] refused with unit backing off, [2] refused in the 32-bit
 + * window, [3] pieces: no virtual granules, [4] no virtual range, [5] no physical memory left, [6] a piece failed to
 + * map, [7] pieced allocations made, [8] pieces live, [9] MiB live, [10] unit backing: 0 unread, 1 off, 2 on */

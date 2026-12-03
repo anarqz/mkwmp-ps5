@@ -1,11 +1,11 @@
-// PW_FLIGHT=1 flight recorder: a ring of the last PW_FLIGHT_FRAMES (600) presents, one record each (interval,
+// MKWMP_FLIGHT=1 flight recorder: a ring of the last MKWMP_FLIGHT_FRAMES (600) presents, one record each (interval,
 // render-thread blocked time per perf kind, event counts) and a 320x180 thumbnail each (gfx_present.c, blitted on the
 // GPU by the present thread). A dump goes to <dir>/<YYYYMMDD-HHMMSS>-f<frame>/: frames.tsv and f<frame>.png per
 // thumbnail, written by a background thread. Triggers: F8 while the game window has focus, a frame interval over
-// PW_FLIGHT_SPIKE_MS (100; 0 off; at most one dump per 10 s), and PW_FLIGHT_AT=<frame>[,<frame>...]. A dump holds
+// MKWMP_FLIGHT_SPIKE_MS (100; 0 off; at most one dump per 10 s), and MKWMP_FLIGHT_AT=<frame>[,<frame>...]. A dump holds
 // the frames up to FLIGHT_POST presents after the trigger, so the aftermath is in it too. tools/flight_view.py reads it.
 //
-// Records come from perf_present (prof_win.c) on the render thread; the counts are differences of the PW_TRACE=perf
+// Records come from perf_present (prof_win.c) on the render thread; the counts are differences of the MKWMP_TRACE=perf
 // running totals and of vk_exec_frame. Off, the only cost is the flight_on branch in perf_present and vk_backend.c.
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,23 +66,23 @@ static unsigned env_u(const char *name, unsigned def) {
     return e && *e ? (unsigned)strtoul(e, NULL, 10) : def;
 }
 
-static void flicker_start(void);   // PW_FLIGHT_FLICKER, below
+static void flicker_start(void);   // MKWMP_FLIGHT_FLICKER, below
 
 void flight_init(void) {
-    if (strcmp(cfg_value("PW_FLIGHT"), "1")) return;
-    ring_n = (int)env_u("PW_FLIGHT_FRAMES", 600);
+    if (strcmp(cfg_value("MKWMP_FLIGHT"), "1")) return;
+    ring_n = (int)env_u("MKWMP_FLIGHT_FRAMES", 600);
     if (ring_n < 64) ring_n = 64;
     if (ring_n > 7200) ring_n = 7200;
     if (!(ring = calloc((size_t)ring_n, sizeof *ring))) { rt_log("flight: no memory for %d records, off", ring_n); return; }
-    spike_ns = (uint64_t)cfg_int("PW_FLIGHT_SPIKE_MS") * 1000000ull;
-    for (const char *p = cfg_get("PW_FLIGHT_AT"); p && *p && n_at < 16;) {
+    spike_ns = (uint64_t)cfg_int("MKWMP_FLIGHT_SPIKE_MS") * 1000000ull;
+    for (const char *p = cfg_get("MKWMP_FLIGHT_AT"); p && *p && n_at < 16;) {
         char *end;
         unsigned long long f = strtoull(p, &end, 10);
         if (end == p) break;
         at_frames[n_at++] = f;
         p = *end == ',' ? end + 1 : end;
     }
-    const char *d = cfg_get("PW_FLIGHT_DIR");
+    const char *d = cfg_get("MKWMP_FLIGHT_DIR");
     char tmp[PLAT_PATH_MAX];
     if (d && *d) snprintf(tmp, sizeof tmp, "%s", d);
     else {   // <exe dir>/../flight: build/flight for build/v121*/mkw
@@ -91,7 +91,7 @@ void flight_init(void) {
         else snprintf(tmp, sizeof tmp, "flight");
     }
     if (!plat_full_path(tmp, base_dir, sizeof base_dir)) snprintf(base_dir, sizeof base_dir, "%s", tmp);
-    thumbs_on = env_u("PW_FLIGHT_THUMBS", 1) != 0;
+    thumbs_on = env_u("MKWMP_FLIGHT_THUMBS", 1) != 0;
     if (thumbs_on) vk_thumbs_enable(ring_n);
     flight_on = 1;
     rt_log("flight: on: last %d frames, %s; dump on F8, on a frame over %llu ms (one per 10 s)%s, to %s", ring_n,
@@ -251,7 +251,7 @@ static void dump_main(void *arg) {
         size_t raw_n = (size_t)(1 + 3 * FLIGHT_THUMB_W) * FLIGHT_THUMB_H;
         PngBufs pb = {malloc(raw_n), malloc(raw_n * 9 / 8 + 64), malloc(sizeof(int32_t) << HBITS)};
         uint8_t *px = malloc((size_t)FLIGHT_THUMB_W * FLIGHT_THUMB_H * 4);
-        // (Port World, 22/11/2026) The frames around the trigger first, copied out at once: on the PS5 each PNG takes
+        // (MKWMP, 22/11/2026) The frames around the trigger first, copied out at once: on the PS5 each PNG takes
         // ~20 ms to the USB disk, and writing 600 oldest first let the presents overwrite the trigger's slots before
         // they were reached (p177: no thumbnails at f4934, f6131, f33256). Up to FL_NEAR frames each side, in memory.
         enum { FL_NEAR = 12 };
@@ -340,12 +340,12 @@ static void trigger(uint64_t frame, uint64_t interval_ns, const char *why) {
 
 void flight_request(void) { __atomic_store_n(&ctl_req, 1, __ATOMIC_RELEASE); }
 
-// ---------------------------------------------------------------- PW_FLIGHT_FLICKER=<score> (Port World, 20/11/2026)
+// ---------------------------------------------------------------- MKWMP_FLIGHT_FLICKER=<score> (MKWMP, 20/11/2026)
 // A one-frame flicker found without anyone watching: a background thread reads every presented frame's thumbnail,
 // averages it to 80x45 and scores each of 8x6 zones as video p122 was scanned (the frame that differs from both its
 // neighbours while they match each other: min(|B-A|, |B-C|) - |C-A|, mean over the zone, 0-255 per channel). A score
 // over the threshold is logged (frame, zone, score) and asks for a dump of the thumbnails around it (at most one per
-// 5 s, PW_FLIGHT_FLICKER_DUMPS of them, default 10); a line a minute counts the events, the number to compare builds
+// 5 s, MKWMP_FLIGHT_FLICKER_DUMPS of them, default 10); a line a minute counts the events, the number to compare builds
 // with. p122's terrain flickers scored 9 and 12 on the video's 192x108 frames. Off: no thread.
 #define FL_W 80
 #define FL_H 45
@@ -367,20 +367,20 @@ static int flicker_small(uint64_t frame, uint8_t *rgba, int16_t out[FL_H][FL_W][
     return 1;
 }
 
-// (Port World, phase 1 of the audit 2026-11-21) PW_FLIGHT_FLICKER_V2 (default 1 when the detector is on; 0: the
-// score as before): only the positive part of each pixel's score counts, the HUD's zones are skipped (PW_FLIGHT_HUD:
+// (MKWMP, phase 1 of the audit 2026-11-21) MKWMP_FLIGHT_FLICKER_V2 (default 1 when the detector is on; 0: the
+// score as before): only the positive part of each pixel's score counts, the HUD's zones are skipped (MKWMP_FLIGHT_HUD:
 // "row,col;row,col..." of the 8x6 grid; default MKW's: the items top left, coins and laps bottom left, the map and the
 // place on the right), a whole picture near black for over a second is logged, and each minute's line gives the score's
 // p99 and p99.9 for the calibration.
 #define FL_HIST 64
 static uint64_t fl_hist[FL_HIST];
 static int fl_v2 = 1;
-static double fl_motion = 6;   // PW_FLIGHT_MOTION: a zone's mean |C-A| over which it is not scored
+static double fl_motion = 6;   // MKWMP_FLIGHT_MOTION: a zone's mean |C-A| over which it is not scored
 static uint64_t fl_read, fl_wait, fl_skip, fl_moving;   // thumbnails read, waits for one on its way, skipped; zones moving
 static uint8_t fl_hud_mask[FL_ZY][FL_ZX];
 static int fl_hud(int zy, int zx) { return fl_hud_mask[zy][zx]; }
 static void fl_hud_parse(void) {
-    const char *e = cfg_get("PW_FLIGHT_HUD");
+    const char *e = cfg_get("MKWMP_FLIGHT_HUD");
     const char *def = "0,0;0,1;5,0;5,1;1,7;2,7;3,7;4,7;5,6;5,7";
     for (const char *p = e && *e ? e : def; *p;) {
         int r, c, k = 0;
@@ -392,7 +392,7 @@ static void fl_hud_parse(void) {
 }
 static void flicker_main(void *arg) {
     double thr = *(double *)arg;
-    unsigned max_dumps = env_u("PW_FLIGHT_FLICKER_DUMPS", 10), dumps = 0;
+    unsigned max_dumps = env_u("MKWMP_FLIGHT_FLICKER_DUMPS", 10), dumps = 0;
     plat_thread_background();
     plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
     uint8_t *rgba = malloc((size_t)FLIGHT_THUMB_W * FLIGHT_THUMB_H * 4);
@@ -403,7 +403,7 @@ static void flicker_main(void *arg) {
     for (;;) {
         plat_sleep_ms(8);
         uint64_t newest = __atomic_load_n(&last_frame, __ATOMIC_ACQUIRE);
-        // (Port World, phase 1) a thumbnail is readable only once its present's fence is done, a few frames after the
+        // (MKWMP, phase 1) a thumbnail is readable only once its present's fence is done, a few frames after the
         // frame was recorded: score up to FL_LAG behind the newest (asking for newer ones failed every time on Linux:
         // lg27-flk scored 0 frames)
         // A frame not readable yet is waited for (lg27-flk: skipping it scored 1-106 frames a minute), one gone from the
@@ -434,7 +434,7 @@ static void flicker_main(void *arg) {
                                 for (int c = 0; c < 3; c++, n++) {
                                     int ab = abs(f[1][y][x][c] - f[0][y][x][c]), cb = abs(f[1][y][x][c] - f[2][y][x][c]);
                                     int d = (ab < cb ? ab : cb) - abs(f[2][y][x][c] - f[0][y][x][c]);
-                                    // (Port World, phase 1) only what B adds beyond A..C counts: a smooth motion puts B
+                                    // (MKWMP, phase 1) only what B adds beyond A..C counts: a smooth motion puts B
                                     // between them (d <= 0), and a negative pixel no longer cancels a local spike
                                     if (fl_v2) s += d > 0 ? d : 0;
                                     else s += d;
@@ -508,16 +508,16 @@ static void flicker_main(void *arg) {
 
 static void flicker_start(void) {
     static double thr;
-    const char *e = cfg_get("PW_FLIGHT_FLICKER");
+    const char *e = cfg_get("MKWMP_FLIGHT_FLICKER");
     if (!e || !*e || (thr = atof(e)) <= 0) return;
-    if (!thumbs_on) { rt_log("flight: PW_FLIGHT_FLICKER needs the thumbnails (PW_FLIGHT_THUMBS)"); return; }
-    const char *v2 = cfg_get("PW_FLIGHT_FLICKER_V2");
+    if (!thumbs_on) { rt_log("flight: MKWMP_FLIGHT_FLICKER needs the thumbnails (MKWMP_FLIGHT_THUMBS)"); return; }
+    const char *v2 = cfg_get("MKWMP_FLIGHT_FLICKER_V2");
     fl_v2 = !v2 || !*v2 || atoi(v2) != 0;
     if (fl_v2) fl_hud_parse();
-    const char *mo = cfg_get("PW_FLIGHT_MOTION");
+    const char *mo = cfg_get("MKWMP_FLIGHT_MOTION");
     if (mo && *mo) fl_motion = atof(mo);
     if (plat_thread_spawn(flicker_main, &thr, "flight flicker", 0))
-        rt_log("flight: flicker detector on: score over %.1f in a 8x6 zone of the 80x45 thumbnail (PW_FLIGHT_FLICKER)", thr);
+        rt_log("flight: flicker detector on: score over %.1f in a 8x6 zone of the 80x45 thumbnail (MKWMP_FLIGHT_FLICKER)", thr);
     else rt_log("flight: cannot start the flicker detector");
 }
 
@@ -531,7 +531,7 @@ void flight_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const u
     r->t_ns = now_ns - t0_ns;
     r->interval_us = (uint32_t)(interval_ns / 1000);
     for (int k = 0; k < PERF_N; k++) r->blocked_us[k] = (uint32_t)(blocked_ns[k] / 1000);
-    // vk_exec_frame grows until vk_exec_frame_log resets it, which PW_TRACE=gfx does right after this call
+    // vk_exec_frame grows until vk_exec_frame_log resets it, which MKWMP_TRACE=gfx does right after this call
     const VkExecFrame *x = &vk_exec_frame;
     int reset = (rt_trace & RT_TRACE_GFX) != 0;
     r->n[C_SUBMITS] = (uint32_t)(x->submits - (reset ? 0 : prev_exec.submits));
@@ -557,8 +557,8 @@ void flight_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const u
     if (key && !key_was) trigger(frame, interval_ns, "F8");
     key_was = key;
     for (int i = 0; i < n_at; i++)
-        if (at_frames[i] == frame) trigger(frame, interval_ns, "PW_FLIGHT_AT");
-    if (__atomic_exchange_n(&ctl_req, 0, __ATOMIC_ACQ_REL)) trigger(frame, interval_ns, "PW_CTL");
+        if (at_frames[i] == frame) trigger(frame, interval_ns, "MKWMP_FLIGHT_AT");
+    if (__atomic_exchange_n(&ctl_req, 0, __ATOMIC_ACQ_REL)) trigger(frame, interval_ns, "MKWMP_CTL");
     uint64_t fl = __atomic_exchange_n(&flicker_req, 0, __ATOMIC_ACQ_REL);
     if (fl) trigger(fl, interval_ns, "flicker");
     __atomic_store_n(&last_frame, frame, __ATOMIC_RELEASE);

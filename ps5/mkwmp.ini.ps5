@@ -1,5 +1,9 @@
-; Port World on PS5: the tested configuration (runs 60-63, 2026-11-18: 15-30 minutes without closing; docs/CONTINUATION_LOG.md).
-; Paths relative to the data folder (mkwps5). ps5/toolchain/ftp_install.sh uploads it as portworld.ini, and the tests
+; MKWMP on PS5: player-mode candidate p163 (2026-11-21). Same as mkwmp.ini.ps5 (the p128 one, kept
+; unchanged so we can go back to it) plus the 128-draw recording chunks (V6). The p163 executable has P21, P18 and
+; P26 on by default. Used with work/references/p163/eboot.bin; p128 stays the reference until the maintainer
+; approves p163.
+; MKWMP on PS5: the tested configuration (runs 60-63, 2026-11-18: 15-30 minutes without closing; docs/CONTINUATION_LOG.md).
+; Paths relative to the data folder (mkwmp). ps5/toolchain/ftp_install.sh uploads it as mkwmp.ini, and the tests
 ; restore it when they finish: it is the one used when the game is launched by hand.
 romfs = Mario Kart World + Update 1.8.0.nup
 ; the game's memory imported into the GPU (no copies), only the part that is in our blocks (run 46)
@@ -23,10 +27,15 @@ resolution = 1080
 ps5_write_watch = 1
 ; command recording on 6 threads in chunks of 192 draws: from 47 to ~57 fps (p88, identical picture)
 replay_par_threads = 6
-replay_par_draws = 192
 ; TESTING ONLY (remove at the end, 2026-11-19): the menu counter adds "< 60 fps" per minute
 perf_overlay_test = 1
-; fixed pace at 60 (2026-11-19): the automatic one jumped between 60, 30 and 15 with 17-19 ms frames (hitches)
-fps = 60
+; (MKWMP, 2026-12-02) automatic: mkw-recomp 0.1.21's controller (port/runtime/core/boot/fps_auto.c) moves only on
+; game time lost; on the console races held 1.00x and the 1% low went from ~29 to 47-56 fps against fps = 60, which
+; also ran the race slower than real time where the console could not hold it. Online, MKWMP's lock forces it anyway.
+fps = auto
 ; without the combined clear of depth layers: p119b, the best measured and good for the maintainer (2026-11-20)
 depth_clear_all = 0
+; V6 (p163): chunks of 128 draws (recording -6 %, +1 fps)
+replay_par_draws = 128
+ps5_tsc = 1
+trim_keep_gpu = 1

@@ -1,0 +1,4 @@
+# Shell scripts, patches and linker scripts run on Linux (WSL included): LF even in a Windows checkout
+*.sh text eol=lf
+*.patch text eol=lf
+*.ld text eol=lf

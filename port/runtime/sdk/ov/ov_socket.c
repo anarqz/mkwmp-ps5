@@ -15,14 +15,14 @@
 // small numbers a console gives. A call that can wait (Poll with a timeout, RecvFrom on a blocking socket) gives its
 // virtual core up meanwhile (kern_core_away), as audio and NVN waits do, so a waiting network thread holds no core.
 //
-// PW_LAN on, LAN only: Bind and SendTo refuse any address outside a local network (lan_only), and GetAddrInfo resolves
+// MKWMP_LAN on, LAN only: Bind and SendTo refuse any address outside a local network (lan_only), and GetAddrInfo resolves
 // nothing, so no datagram can go to a server on the internet.
-// PW_LAN_PEERS: the PCs of a virtual LAN that carries no broadcast (Tailscale, ZeroTier, a VPN), as IPv4 addresses or
+// MKWMP_LAN_PEERS: the PCs of a virtual LAN that carries no broadcast (Tailscale, ZeroTier, a VPN), as IPv4 addresses or
 // names, separated by commas or spaces. A broadcast of the lobby also goes to each of them (ov_lan_peers), and the LAN
 // address is the one of the route to the first (its 100.x Tailscale address, ov_lanaddr.c), so the others can answer.
-// PW_LAN_IP in 127.0.0.0/8: sockets bound to any address bind to it instead, so two instances on one PC (127.0.0.1
-// and 127.0.0.2, each the other's PW_LAN_PEERS) each get their own port 49152 (tests).
-// PW_LAN off (the default) keeps main's stub, a console whose network is down: every socket call -1, errno ENETDOWN,
+// MKWMP_LAN_IP in 127.0.0.0/8: sockets bound to any address bind to it instead, so two instances on one PC (127.0.0.1
+// and 127.0.0.2, each the other's MKWMP_LAN_PEERS) each get their own port 49152 (tests).
+// MKWMP_LAN off (the default) keeps main's stub, a console whose network is down: every socket call -1, errno ENETDOWN,
 // IsInitialized 1, no WSAStartup, so the online menu takes its no-connection path as before (issue #63).
 //
 // eventfd exists only on Linux; Windows answers ENOSYS. In main only gRPC's wakeup_fd_eventfd.cc (main+0x10208c0, the
@@ -106,7 +106,7 @@ static short ev_host(int g) { return (short)(g & 0x3f); }
 static int ev_guest(int h) { return h & 0x3f; }
 #endif
 
-#define NSOCK 64   // ponytail: fixed table; Pia opens a handful, raise it if PW_LOG shows "no free socket"
+#define NSOCK 64   // ponytail: fixed table; Pia opens a handful, raise it if MKWMP_LOG shows "no free socket"
 
 typedef struct {
     int used, nonblock, eventfd;
@@ -122,8 +122,8 @@ static _Thread_local int last_errno;   // per host thread: each guest thread is 
 static void fail(int e) { last_errno = e; }
 
 #define B_ENETDOWN 50   // what main's stub answered: the console's BSD errno for a network that is down
-int ov_lan(void) { return cfg_bool("PW_LAN"); }
-// PW_LAN off: the call fails as main's stub did
+int ov_lan(void) { return cfg_bool("MKWMP_LAN"); }
+// MKWMP_LAN off: the call fails as main's stub did
 #define LAN_OR_DOWN(c)                                                                                                \
     do {                                                                                                               \
         if (!ov_lan()) {                                                                                               \
@@ -238,14 +238,14 @@ static int net_startup(void) {
     return 0;
 }
 
-// ---- PW_LAN_PEERS, parsed again when the setting changes (names resolved then, IPv4 only)
+// ---- MKWMP_LAN_PEERS, parsed again when the setting changes (names resolved then, IPv4 only)
 static PlatMutex peers_lock = PLAT_MUTEX_INIT;
 static char peers_text[512];
 static uint32_t peers[OV_LAN_PEERS_MAX];
 static int npeers = -1;   // -1: not parsed yet
 
 static int peers_get(uint32_t *out, int max) {
-    const char *e = cfg_get("PW_LAN_PEERS");
+    const char *e = cfg_get("MKWMP_LAN_PEERS");
     if (!e) e = "";
     plat_mutex_lock(&peers_lock);
     if (npeers < 0 || strncmp(e, peers_text, sizeof peers_text)) {
@@ -263,7 +263,7 @@ static int peers_get(uint32_t *out, int max) {
             char ip[INET_ADDRSTRLEN] = "?";
             inet_ntop(AF_INET, &a, ip, sizeof ip);
             if (!a.s_addr || !ov_lan_local(a.s_addr)) {
-                rt_log("lan: PW_LAN_PEERS: %s skipped (%s)", t, a.s_addr ? "not a local network address" : "unknown");
+                rt_log("lan: MKWMP_LAN_PEERS: %s skipped (%s)", t, a.s_addr ? "not a local network address" : "unknown");
                 continue;
             }
             peers[npeers++] = a.s_addr;
@@ -288,7 +288,7 @@ int ov_lan_peers(uint32_t addr, uint32_t *out, int max) {
 }
 
 uint32_t ov_lan_bind_address(void) {
-    const char *e = cfg_get("PW_LAN_IP");
+    const char *e = cfg_get("MKWMP_LAN_IP");
     struct in_addr a = {0};
     if (e && *e && inet_pton(AF_INET, e, &a) == 1 && (ntohl(a.s_addr) >> 24) == 127) return a.s_addr;
     return 0;
@@ -510,7 +510,7 @@ static void ov_sendto(Cpu *c) {
     }
     // ponytail: a datagram send does not wait on a LAN, so MSG_DONTWAIT changes nothing here
     mem_commit_range(arg_x(c, 1), arg_x(c, 2));
-    // A broadcast of the LAN lobby: also, one datagram each, to the PCs of PW_LAN_PEERS (a virtual LAN such as
+    // A broadcast of the LAN lobby: also, one datagram each, to the PCs of MKWMP_LAN_PEERS (a virtual LAN such as
     // Tailscale carries no broadcast). Sent: the broadcast's own result may then be a failure, the lobby is reached.
     uint32_t fan[OV_LAN_PEERS_MAX];
     int nfan = to ? ov_lan_peers(to->sin_addr.s_addr, fan, OV_LAN_PEERS_MAX) : 0, fanned = 0;

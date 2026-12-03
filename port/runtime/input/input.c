@@ -1,6 +1,6 @@
 // Host input for nn::hid (runtime/ov_input.c): an SDL3 gamepad (no SDL window needed), the keyboard and the mouse,
 // merged into Switch npad button bits and stick axes. Button order follows libnx HidNpadButton (ISC). The key and pad
-// bindings are the tables in input_map.c (portworld.ini overrides them). The keyboard and the mouse come from the window
+// bindings are the tables in input_map.c (mkwmp.ini overrides them). The keyboard and the mouse come from the window
 // system's back end (input_wsys.h: input_sdl.c), which also owns the cursor capture.
 // Keys and their map: docs/controls.md.
 // The gamepad also rumbles (input_rumble) and, when it has a gyro and an accelerometer, feeds the six-axis sensor from a
@@ -34,7 +34,7 @@ static SDL_Gamepad *pad;
 static uint64_t next_scan;
 static int pad_rumble;               // the open gamepad has rumble motors
 static volatile int32_t pad_labels[4];  // ... and the labels of its south, east, west, north buttons (PAD_LABEL_*), any thread
-static int pad_east_a;               // ... and labels its east face button A (Nintendo layout under PW_PAD_LAYOUT=auto)
+static int pad_east_a;               // ... and labels its east face button A (Nintendo layout under MKWMP_PAD_LAYOUT=auto)
 static int pad_layout = -1;          // PAD_LAYOUT_* in effect for the open gamepad, -1 to pick again; live (cfg_version)
 static unsigned pad_layout_seen;
 static volatile int32_t pad_dz_shown = -1;       // the open gamepad's default left dead zone in tenths of a %, for the menu (any thread), -1 none
@@ -42,7 +42,7 @@ static volatile int32_t pad_layout_shown = -1;   // pad_layout for the menu (any
 static volatile int32_t last_device;           // INPUT_DEVICE_* the player used last, 0 none yet (input_last_device)
 static SDL_JoystickID sensor_pad[8]; // by player: the gamepad whose sensors the motion thread set up, 0 none
 static int sensor_ok[8];             // ... and it has both sensors, enabled
-static int motion_thread;            // 0 not started, 1 running, -1 off (PW_MOTION=0, no SDL)
+static int motion_thread;            // 0 not started, 1 running, -1 off (MKWMP_MOTION=0, no SDL)
 
 // SDL buttons of the gamepad inputs (input_map.h PAD_*), by position; PAD_ZL and PAD_ZR are the triggers (axes).
 static const SDL_GamepadButton pad_sdl[PAD_COUNT] = {
@@ -54,14 +54,14 @@ static const SDL_GamepadButton pad_sdl[PAD_COUNT] = {
     [PAD_DPAD_RIGHT] = SDL_GAMEPAD_BUTTON_DPAD_RIGHT, [PAD_DPAD_DOWN] = SDL_GAMEPAD_BUTTON_DPAD_DOWN,
 };
 
-static float mouse_sens = -1;              // PW_MOUSE_SENS, 0 = mouse camera off; live (cfg_version)
+static float mouse_sens = -1;              // MKWMP_MOUSE_SENS, 0 = mouse camera off; live (cfg_version)
 static unsigned mouse_sens_seen;
 
 static float mouse_sens_get(void) {
     unsigned ver = cfg_version();
     if (mouse_sens >= 0 && ver == mouse_sens_seen) return mouse_sens;
     mouse_sens_seen = ver;
-    double v = cfg_double("PW_MOUSE_SENS");
+    double v = cfg_double("MKWMP_MOUSE_SENS");
     mouse_sens = (float)(v < 0 ? 0 : v > 10 ? 10 : v);
     return mouse_sens;
 }
@@ -94,19 +94,19 @@ static void mouse_camera(int32_t out[2]) {
     out[1] = held[1];
 }
 
-static float dead_zone = -1;               // PW_STICK_DEADZONE as a fraction of full tilt; live (cfg_version)
+static float dead_zone = -1;               // MKWMP_STICK_DEADZONE as a fraction of full tilt; live (cfg_version)
 static unsigned dead_zone_seen;
 
 static float dead_zone_get(void) {
     unsigned ver = cfg_version();
     if (dead_zone >= 0 && ver == dead_zone_seen) return dead_zone;
     dead_zone_seen = ver;
-    double v = cfg_double("PW_STICK_DEADZONE");
+    double v = cfg_double("MKWMP_STICK_DEADZONE");
     dead_zone = (float)(v < 0 ? 0 : v > 40 ? 0.4 : v / 100);
     return dead_zone;
 }
 
-// The dead zone of a gamepad's stick (right: the right one). PW_STICK_DEADZONE when the player set it; else, for an
+// The dead zone of a gamepad's stick (right: the right one). MKWMP_STICK_DEADZONE when the player set it; else, for an
 // Xbox controller, Microsoft's own values for its sticks (XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE 7849 and _RIGHT_ 8689 of
 // 32767: 24 % and 26.5 %), which do not come back to the centre as a Nintendo stick does. An Xbox Elite Series 2 on
 // Linux (xone, 17/11/2026) came to rest at 11-21 % of full tilt after a release and stayed there, the same value for up
@@ -114,7 +114,7 @@ static float dead_zone_get(void) {
 // direction the stick settled; at 25 it stopped. Steam's virtual gamepad (Steam Input, Big Picture) is left at the
 // default: Steam has applied its own dead zone already.
 static float dead_zone_for(SDL_Gamepad *g, int right) {
-    const char *set = cfg_get("PW_STICK_DEADZONE");
+    const char *set = cfg_get("MKWMP_STICK_DEADZONE");
     if (set && *set) return dead_zone_get();
     SDL_GamepadType t = SDL_GetGamepadType(g);
     if ((t == SDL_GAMEPAD_TYPE_XBOX360 || t == SDL_GAMEPAD_TYPE_XBOXONE) && SDL_GetGamepadVendor(g) != 0x28de)
@@ -206,10 +206,10 @@ static void pad_adopt(void) {
     int motion = SDL_GamepadHasSensor(pad, SDL_SENSOR_GYRO) && SDL_GamepadHasSensor(pad, SDL_SENSOR_ACCEL);
     rt_log("input: gamepad \"%s\" (%s, %s, east button %s)", SDL_GetGamepadName(pad), pad_rumble ? "rumble" : "no rumble",
            motion ? "gyro and accelerometer" : "no motion sensors", pad_east_a ? "labelled A" : "not labelled A");
-    const char *set = cfg_get("PW_STICK_DEADZONE");
+    const char *set = cfg_get("MKWMP_STICK_DEADZONE");
     plat_xchg32(&pad_dz_shown, (int32_t)lroundf(dead_zone_for(pad, 0) * 1000));
     rt_log("input: stick dead zones %.1f %% left, %.1f %% right (%s)", dead_zone_for(pad, 0) * 100,
-           dead_zone_for(pad, 1) * 100, set && *set ? "PW_STICK_DEADZONE" : "this controller's default; PW_STICK_DEADZONE sets one");
+           dead_zone_for(pad, 1) * 100, set && *set ? "MKWMP_STICK_DEADZONE" : "this controller's default; MKWMP_STICK_DEADZONE sets one");
 }
 
 // Under lock: the layout of the open gamepad, picked again when a setting or the gamepad changed; logs each change.
@@ -218,7 +218,7 @@ static int pad_layout_get(void) {
     if (pad_layout >= 0 && ver == pad_layout_seen) return pad_layout;
     pad_layout_seen = ver;
     int was = pad_layout;
-    const char *set = cfg_value("PW_PAD_LAYOUT");
+    const char *set = cfg_value("MKWMP_PAD_LAYOUT");
     pad_layout = input_pad_layout_pick(set, pad_east_a);
     if (pad_layout != was)
         rt_log("input: gamepad layout %s (pad_layout = %s)", pad_layout == PAD_LAYOUT_XBOX ? "xbox" : "nintendo", set);
@@ -226,7 +226,7 @@ static int pad_layout_get(void) {
     return pad_layout;
 }
 
-// The PW_BIND_* values last applied, one per line; the tables are built again when one changes (the menu's remapping rows write
+// The MKWMP_BIND_* values last applied, one per line; the tables are built again when one changes (the menu's remapping rows write
 // them while the game runs). Under lock.
 static unsigned binds_seen = ~0u;
 static char binds_applied[4096];
@@ -239,7 +239,7 @@ static void binds_refresh(void) {
     size_t len = 0;
     for (int a = 0; a < ACTION_COUNT; a++) {
         char var[32];
-        snprintf(var, sizeof var, "PW_BIND_%s", input_action_name(a));
+        snprintf(var, sizeof var, "MKWMP_BIND_%s", input_action_name(a));
         const char *s = cfg_get(var);
         len += (size_t)snprintf(now + len, len < sizeof now ? sizeof now - len : 0, "%s\n", s ? s : "");
     }
@@ -248,10 +248,10 @@ static void binds_refresh(void) {
     input_map_configure();
 }
 
-// PW_VIRTUAL_PADS=N (1-8): N virtual SDL gamepads, opened like real ones after them, to try local multiplayer without
+// MKWMP_VIRTUAL_PADS=N (1-8): N virtual SDL gamepads, opened like real ones after them, to try local multiplayer without
 // controllers. They have no input of their own: the script's "p<N>" lines press for their players.
 static void attach_virtual_pads(void) {
-    const char *e = cfg_get("PW_VIRTUAL_PADS");
+    const char *e = cfg_get("MKWMP_VIRTUAL_PADS");
     int n = e ? atoi(e) : 0;
     if (n <= 0) return;
     if (n > INPUT_MAX_PLAYERS) n = INPUT_MAX_PLAYERS;
@@ -262,21 +262,21 @@ static void attach_virtual_pads(void) {
         d.naxes = SDL_GAMEPAD_AXIS_COUNT;
         d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
         d.name = "MKW virtual gamepad";
-        if (!SDL_AttachVirtualJoystick(&d)) rt_fatal("input: PW_VIRTUAL_PADS: cannot attach gamepad %d (%s)", i + 1, SDL_GetError());
+        if (!SDL_AttachVirtualJoystick(&d)) rt_fatal("input: MKWMP_VIRTUAL_PADS: cannot attach gamepad %d (%s)", i + 1, SDL_GetError());
     }
-    rt_log("input: %d virtual gamepads (PW_VIRTUAL_PADS)", n);
+    rt_log("input: %d virtual gamepads (MKWMP_VIRTUAL_PADS)", n);
 }
 
 static void start(void) {
     binds_refresh();
-    const char *e = cfg_get("PW_INPUT");
-    if (e && !strcmp(e, "none")) { state = -1; rt_log("input: disabled (PW_INPUT=none)"); return; }
+    const char *e = cfg_get("MKWMP_INPUT");
+    if (e && !strcmp(e, "none")) { state = -1; rt_log("input: disabled (MKWMP_INPUT=none)"); return; }
     input_wheel_hint();
     if (!SDL_Init(SDL_INIT_GAMEPAD)) { state = -1; rt_log("input: SDL gamepad init failed (%s), keyboard only", SDL_GetError()); }
     else state = 1;
     if (state == 1) {
         attach_virtual_pads();
-        switch2_start();   // Switch 2 controllers over Bluetooth, as virtual gamepads (PW_SWITCH2)
+        switch2_start();   // Switch 2 controllers over Bluetooth, as virtual gamepads (MKWMP_SWITCH2)
         scan_pads();
         input_power_start();   // its own thread: the low battery notice
         if (!pad) rt_log("input: no gamepad (keyboard only until one is connected)");
@@ -310,7 +310,7 @@ static void gamepad_physical(SDL_Gamepad *g, uint8_t pd[PAD_COUNT]) {
     pd[PAD_ZR] = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER_ON;
 }
 
-// A gamepad's buttons (Switch bits after the layout and the PW_BIND_* lines) and sticks.
+// A gamepad's buttons (Switch bits after the layout and the MKWMP_BIND_* lines) and sticks.
 static void gamepad_read(SDL_Gamepad *g, int layout, uint64_t *b, int32_t sl[2], int32_t sr[2]) {
     uint8_t pd[PAD_COUNT] = {0};
     gamepad_physical(g, pd);
@@ -406,7 +406,7 @@ static volatile int32_t g_block;
 static volatile int32_t g_menu;   // the in-game menu, the same way (input_menu)
 
 int input_cursor_allowed(void) {
-    const char *in = cfg_get("PW_INPUT");
+    const char *in = cfg_get("MKWMP_INPUT");
     return g_block != 1 && g_menu != 1 && mouse_sens_get() > 0 && !(in && !strcmp(in, "none"));
 }
 
@@ -430,7 +430,7 @@ static int blocked(volatile int32_t *flag, uint64_t buttons) {
 }
 
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
-    lat_input_read();   // PW_LATENCY: the first read of each frame
+    lat_input_read();   // MKWMP_LATENCY: the first read of each frame
     poll_merged(buttons, lx, ly, rx, ry);
     int text = blocked(&g_block, *buttons), menu = blocked(&g_menu, *buttons);
     if (!text && !menu) return;
@@ -464,7 +464,7 @@ void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, 
         pads_update();
         SDL_Gamepad *g = extra[player];
         if (g && SDL_GamepadConnected(g))
-            gamepad_read(g, input_pad_layout_pick(cfg_value("PW_PAD_LAYOUT"), extra_east_a[player]), &b, sl, sr);
+            gamepad_read(g, input_pad_layout_pick(cfg_value("MKWMP_PAD_LAYOUT"), extra_east_a[player]), &b, sl, sr);
     }
     plat_mutex_unlock(&lock);
     script_apply(&b, sl, sr, player);
@@ -514,7 +514,7 @@ int input_pad_label(int pad_id) {
     return (int)plat_cas32(&pad_labels[pad_id - PAD_SOUTH], 0, 0);
 }
 
-// (Port World) input.h: player 1's controller as the game would read it, for the native overlay (ui/overlay), as
+// (MKWMP) input.h: player 1's controller as the game would read it, for the native overlay (ui/overlay), as
 // anarqz/mkw-recomp's input.c (native-ui, 1e8bfb49)
 int input_pad_state(uint64_t *buttons, int32_t sticks[4], int *guide) {
     uint64_t b = 0;
@@ -585,7 +585,7 @@ int input_pad_power_sdl(int player, char *name, size_t name_size, uint32_t *id, 
 }
 
 int input_rumble_triggers_enabled(void) {
-    return cfg_bool("PW_RUMBLE_TRIGGERS");
+    return cfg_bool("MKWMP_RUMBLE_TRIGGERS");
 }
 
 int input_rumble(int player, uint16_t low, uint16_t high, uint32_t ms) {
@@ -644,20 +644,20 @@ int input_motion_enabled(void) {
     unsigned v = cfg_version();
     if (on < 0 || v != seen) {
         seen = v;
-        on = cfg_bool("PW_MOTION");
+        on = cfg_bool("MKWMP_MOTION");
     }
     return on;
 }
 
 // 250 Hz: the gamepads update (reports read, rumble expiry) and each player's newest gyro and accelerometer sample goes
 // into that player's fusion. Players 2-8 have their own (#302: player 2's gyro did nothing). A player whose gamepad has
-// no sensors (an XInput pad) or who has none takes a DSU server's instead when PW_DSU=1 (dsu.c, #435): player N the
-// server's slot PW_DSU_SLOT + N - 1. Without either, or with motion off (PW_MOTION=0, live), nothing is fed and the
+// no sensors (an XInput pad) or who has none takes a DSU server's instead when MKWMP_DSU=1 (dsu.c, #435): player N the
+// server's slot MKWMP_DSU_SLOT + N - 1. Without either, or with motion off (MKWMP_MOTION=0, live), nothing is fed and the
 // six-axis sensor reads at rest.
 static void motion_main(void *arg) {
     (void)arg;
     int source[INPUT_MAX_PLAYERS] = {0};   // what fed each player last: 0 nothing, 1 its gamepad, 2 DSU (for the log)
-    int first_slot = 0;                    // PW_DSU_SLOT, live
+    int first_slot = 0;                    // MKWMP_DSU_SLOT, live
     unsigned slot_seen = ~0u;
     _Static_assert(sizeof sensor_pad / sizeof sensor_pad[0] == INPUT_MAX_PLAYERS, "one sensor slot per player");
     for (;;) {
@@ -675,7 +675,7 @@ static void motion_main(void *arg) {
         plat_mutex_unlock(&lock);
         if (!input_motion_enabled()) continue;
         uint64_t now = kern_now_ns();
-        if (slot_seen != cfg_version()) slot_seen = cfg_version(), first_slot = cfg_int("PW_DSU_SLOT");
+        if (slot_seen != cfg_version()) slot_seen = cfg_version(), first_slot = cfg_int("MKWMP_DSU_SLOT");
         for (int p = 0; p < INPUT_MAX_PLAYERS; p++) {
             double acc[3], gyro[3];
             int from = 0;   // 1 the gamepad's own sensors, 2 the DSU server (dsu.c), 0 none
@@ -695,12 +695,12 @@ void input_motion_start(void) {
     plat_mutex_lock(&lock);
     if (!state) start();
     if (!motion_thread) {
-        if (!input_motion_enabled()) rt_log("input: motion off (PW_MOTION=0); it can be turned on while the game runs");
+        if (!input_motion_enabled()) rt_log("input: motion off (MKWMP_MOTION=0); it can be turned on while the game runs");
         if (state != 1) motion_thread = -1;
         else {
             if (!plat_thread_spawn(motion_main, NULL, "motion", 0)) rt_fatal("input: cannot start the motion thread");
             motion_thread = 1;
-            dsu_start();   // its own thread, idle until PW_DSU=1 (live)
+            dsu_start();   // its own thread, idle until MKWMP_DSU=1 (live)
         }
     }
     plat_mutex_unlock(&lock);

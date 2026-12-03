@@ -3,7 +3,7 @@
 Why: the layer's logic (futex locks, threads, fibers, the memory model with the console's 16 KiB protection and 64 KiB
 backing, the Vulkan jumps, the DualSense mapping, the sound grains) can run without a console; only the console's own
 services are imitated. Linux x86-64 only: the fibers and the Vulkan jumps are x86-64 assembly, the imitation uses Linux
-calls. SDL3 and Vulkan headers from the system or PW_TEST_INCLUDE (directories separated by ':').
+calls. SDL3 and Vulkan headers from the system or MKWMP_TEST_INCLUDE (directories separated by ':').
 Usage: uv run pytest tests/test_ps5_layer.py
 """
 
@@ -27,7 +27,7 @@ def layer(tmp_path_factory: pytest.TempPathFactory) -> Path:
     cc = shutil.which("gcc") or shutil.which("clang") or shutil.which("cc")
     if not cc:
         pytest.skip("no C compiler")
-    extra = [p for p in os.environ.get("PW_TEST_INCLUDE", "").split(":") if p]
+    extra = [p for p in os.environ.get("MKWMP_TEST_INCLUDE", "").split(":") if p]
     if not any((Path(d) / "SDL3/SDL.h").exists() for d in [*extra, "/usr/include", "/usr/local/include"]):
         pytest.skip("no SDL3 headers")
     exe = tmp_path_factory.mktemp("ps5-layer") / "t_ps5_layer"

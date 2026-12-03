@@ -3,8 +3,8 @@
 // system: the picture fills the display mode, which never resizes, minimises or loses the focus, and nothing closes it
 // but the title's own exit. The swapchain and the present stay gfx_present.c's, as on the desktop.
 //
-// PW_PS5_DISPLAY=<width>x<height> (portworld.ini or the environment): the display mode, 1920x1080 by default (2560x1440 and
-// 3840x2160 where the TV offers them); its 59.94 Hz mode is taken, the 119.88 Hz one with PW_PS5_HZ=120 (frame
+// MKWMP_PS5_DISPLAY=<width>x<height> (mkwmp.ini or the environment): the display mode, 1920x1080 by default (2560x1440 and
+// 3840x2160 where the TV offers them); its 59.94 Hz mode is taken, the 119.88 Hz one with MKWMP_PS5_HZ=120 (frame
 // generation past 60 a second). The game's output lines follow it (gfx_window_lines, patches.c).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
@@ -22,13 +22,13 @@ static int mode_w = 1920, mode_h = 1080, mode_mhz = 59940;
 static void mode_wanted(void) {
     static int done;
     if (__atomic_exchange_n(&done, 1, __ATOMIC_ACQ_REL)) return;
-    const char *e = cfg_get("PW_PS5_DISPLAY");
+    const char *e = cfg_get("MKWMP_PS5_DISPLAY");
     int w = 0, h = 0;
     if (e && sscanf(e, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) mode_w = w, mode_h = h;
 }
 
 static int fast_wanted(void) {
-    const char *e = cfg_get("PW_PS5_HZ");
+    const char *e = cfg_get("MKWMP_PS5_HZ");
     return e && atoi(e) > 61;
 }
 
@@ -59,7 +59,7 @@ int gfx_window_lines(void) {
 
 int gfx_window_monitor_size(int *w, int *h) { return gfx_window_shape(w, h); }
 
-void gfx_window_apply_settings(void) {}   // PW_FULLSCREEN and PW_WINDOW_SIZE mean nothing on one display
+void gfx_window_apply_settings(void) {}   // MKWMP_FULLSCREEN and MKWMP_WINDOW_SIZE mean nothing on one display
 
 void gfx_window_request_close(void) { gfx_window_closed(); }   // the menu's Exit: saves, then the process ends
 
@@ -72,7 +72,7 @@ int wsys_open(void) {
 }
 
 // The plane surface of the display mode of the wanted size; of its modes (largest first, each size's fastest first) the
-// 59.94 Hz one, or the fastest with PW_PS5_HZ=120; the largest mode when none has that size.
+// 59.94 Hz one, or the fastest with MKWMP_PS5_HZ=120; the largest mode when none has that size.
 VkSurfaceKHR wsys_surface(VkInstance inst) {
     mode_wanted();
 #define GET(name) PFN_##name name = (PFN_##name)vkGetInstanceProcAddr(inst, #name)

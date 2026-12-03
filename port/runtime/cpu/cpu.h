@@ -91,11 +91,11 @@ void fnprof_hit(uint64_t addr, uint64_t lr, uint64_t x0);
 #define LD16(a) (*(const u16u *)(uintptr_t)(a))
 #define LD32(a) (*(const u32u *)(uintptr_t)(a))
 #define LD64(a) (*(const u64u *)(uintptr_t)(a))
-// (Port World, PS5) The soft write watch: every store of the game's
+// (MKWMP, PS5) The soft write watch: every store of the game's
 // code marks the 4 KiB pages of its first and last byte in a byte table (platform/ps5_mem.c rt_ww_mark), after the
 // store; plat_mem_written reads and clears the marks. No page protection: the protection watch hung the whole console
 // (run p83f, 2026-11-19). Elsewhere a no-op. The address is evaluated twice: the lifter passes it without side effects.
-#if defined(__PROSPERO__) && !defined(PW_NO_SOFT_WW)
+#if defined(__PROSPERO__) && !defined(MKWMP_NO_SOFT_WW)
 extern uint8_t *rt_ww_mark __attribute__((visibility("hidden")));
 // The table's address, set once before any game code runs and never changed: "const" lets the compiler keep it in a
 // register across stores instead of reading the pointer again after each one (two loads a store, ~1/3 of the code the

@@ -1,9 +1,9 @@
-// Import census (PW_IMPORT_CENSUS=<file>): which functions of the SDK modules (sdk, subsdk0) the game's own code
+// Import census (MKWMP_IMPORT_CENSUS=<file>): which functions of the SDK modules (sdk, subsdk0) the game's own code
 // calls during a run, how often and from which frame on, so the SDK work list follows what MKW really uses rather
 // than its 1 289 imports. Overridden imports never reach guest code and are not
 // listed here: hostfn_report counts those.
 //
-// It rides the function-entry hook of the lifted code (FN_ENTER, g_fnprof), as PW_SEQ_WATCH does: a call counts when
+// It rides the function-entry hook of the lifted code (FN_ENTER, g_fnprof), as MKWMP_SEQ_WATCH does: a call counts when
 // the callee is outside main and the return address inside it, which takes the PLT calls and the game's calls through
 // SDK function pointers alike. No wrapper sits around the call, so threads and preemption behave as without the
 // census; the cost is a range check per guest call and a hash probe per call from main into the SDK.
@@ -30,14 +30,14 @@ volatile int impcensus_on;
 static uint32_t h(uint64_t a) { return (uint32_t)((a >> 2) * 0x9E3779B1u) & (HSIZE - 1); }
 
 void impcensus_init(void) {
-    const char *p = cfg_get("PW_IMPORT_CENSUS");
+    const char *p = cfg_get("MKWMP_IMPORT_CENSUS");
     if (!p || !*p) return;
     const RtLoaded *m = ldr_module(0);
     if (strcmp(m->name, "main")) rt_fatal("impcensus: module 0 is %s, not main", m->name);
     main_lo = m->base, main_hi = m->base + m->size, out_path = p;
     impcensus_on = 1;
     rt_fnprof_set(1);
-    rt_log("impcensus: counting calls from main into the SDK modules (PW_IMPORT_CENSUS=%s)", p);
+    rt_log("impcensus: counting calls from main into the SDK modules (MKWMP_IMPORT_CENSUS=%s)", p);
 }
 
 void impcensus_hit(uint64_t addr, uint64_t lr) {
@@ -65,7 +65,7 @@ void impcensus_write(void) {
     if (!impcensus_on) return;
     FILE *f = fopen(out_path, "w");
     if (!f) { rt_log("impcensus: cannot write %s", out_path); return; }
-    fprintf(f, "# module\toffset\tcalls\tfirst_frame\tsymbol (PW_IMPORT_CENSUS, runtime/core/diag/impcensus.c)\n");
+    fprintf(f, "# module\toffset\tcalls\tfirst_frame\tsymbol (MKWMP_IMPORT_CENSUS, runtime/core/diag/impcensus.c)\n");
     int n = 0;
     for (int i = 0; i < HSIZE; i++) {
         uint64_t a = __atomic_load_n(&keys[i], __ATOMIC_ACQUIRE);

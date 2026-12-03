@@ -2,7 +2,7 @@
 Linux AppImage or the Windows zip. Only the runtime, its libraries and setup/ go in, never anything of the game: a dev
 folder that also holds the built game (mkwgame.*, spirv/, the caches) packs the same release.
 
-Linux: the AppImage's AppRun keeps a copy of mkw in ${XDG_DATA_HOME:-~/.local/share}/portworld, updated when the
+Linux: the AppImage's AppRun keeps a copy of mkw in ${XDG_DATA_HOME:-~/.local/share}/mkwmp, updated when the
 AppImage brings a new one, links setup/ there to the mount (a new path on every start) and starts it with the bundled
 libraries first on the library path. The runtime keeps using the folder of its executable for the game the setup builds,
 its settings and caches, as in the Windows zip; the read-only mount only holds the tools. The libraries come from the
@@ -14,7 +14,7 @@ AArch64 (--target linux-aarch64): the same AppImage from build/dist/linux-aarch6
 (sysroot.py --arch aarch64), packed with this machine's appimagetool and the aarch64 type-2 runtime.
 
 Usage: uv run tools/build/release.py --target linux|linux-aarch64|windows --version 0.1.0
-       writes build/release/portworld-<version>-x86_64.AppImage, -aarch64.AppImage or -windows-x64.zip
+       writes build/release/mkwmp-<version>-x86_64.AppImage, -aarch64.AppImage or -windows-x64.zip
 """
 
 import argparse
@@ -46,7 +46,7 @@ SYSTEM_LIBS = {"libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt
 # The licence files of the libraries bundled (the sysroot's, Debian's copyright files) and of the static zstd.
 LICENSES = {"SDL3": "usr/local/share/doc/SDL3/LICENSE.txt", "libopus": "usr/share/doc/libopus0/copyright",
             "libvpx": "usr/share/doc/libvpx6/copyright", "zstd": "usr/local/share/doc/zstd/LICENSE"}  # fmt: skip
-GAME_MARKER = "PW_RECOMP_" + "GENERATED_FROM_GAME_CODE"
+GAME_MARKER = "MKWMP_RECOMP_" + "GENERATED_FROM_GAME_CODE"
 
 APPRUN = """#!/bin/sh
 # The AppImage's entry (tools/build/release.py): the runtime runs from a copy in the player's data folder, which holds
@@ -60,7 +60,7 @@ if [ "${1:-}" = --prepare-next ]; then
     export LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     exec "$here/setup/python/bin/python3" -I "$here/setup/src/tools/prepare/prepare.py" --runtime "$here" --next "$@"
 fi
-home=${XDG_DATA_HOME:-$HOME/.local/share}/portworld
+home=${XDG_DATA_HOME:-$HOME/.local/share}/mkwmp
 mkdir -p "$home"
 if ! cmp -s "$here/mkw" "$home/mkw"; then
     # a rename, not a write over it: a mkw still running keeps its old file
@@ -74,10 +74,10 @@ exec "$home/mkw" "$@"
 
 DESKTOP = """[Desktop Entry]
 Type=Application
-Name=Port World
+Name=MKWMP
 Comment=Static recompilation of Mario Kart World; builds the game from your own copy
 Exec=AppRun
-Icon=portworld
+Icon=mkwmp
 Categories=Game;
 Terminal=false
 """
@@ -122,7 +122,7 @@ def check_no_game(root: Path) -> None:
 
 def licenses(dst: Path) -> None:
     dst.mkdir()
-    shutil.copy2(ROOT / "LICENSE", dst / "portworld-LICENSE")
+    shutil.copy2(ROOT / "LICENSE", dst / "mkwmp-LICENSE")
     for name, rel in LICENSES.items():
         shutil.copy2(sysroot.SYSROOT / rel, dst / f"{name}-copyright")
 
@@ -143,13 +143,13 @@ def linux(dist: Path, version: str, arch: str = "x86_64") -> Path:
     check_no_game(app)
     (app / "AppRun").write_text(APPRUN)
     (app / "AppRun").chmod(0o755)
-    (app / "portworld.desktop").write_text(DESKTOP)
-    subprocess.run([sys.executable, str(ROOT / "tools/build/icon.py"), str(app / "portworld.png")], check=True)
-    (app / ".DirIcon").symlink_to("portworld.png")
+    (app / "mkwmp.desktop").write_text(DESKTOP)
+    subprocess.run([sys.executable, str(ROOT / "tools/build/icon.py"), str(app / "mkwmp.png")], check=True)
+    (app / ".DirIcon").symlink_to("mkwmp.png")
     # this machine's appimagetool packs either architecture; the runtime is the target's
     tool, runtime = fetch(*PINS["appimagetool"]), fetch(*PINS["runtime" if arch == "x86_64" else f"runtime-{arch}"])
     tool.chmod(0o755)
-    out = OUT / f"portworld-{version}-{arch}.AppImage"
+    out = OUT / f"mkwmp-{version}-{arch}.AppImage"
     # appimagetool is an AppImage itself: extracted and run, no FUSE in a container. Into a .part then renamed: an
     # AppImage of the same name still mounted (a test of it) made mksquashfs fail with "Text file busy" (09/11/2026).
     env = dict(os.environ, ARCH=arch, APPIMAGE_EXTRACT_AND_RUN="1")
@@ -166,15 +166,15 @@ def _glibc_versions(text: str) -> list[str]:
 
 
 def windows(dist: Path, version: str) -> Path:
-    out = OUT / f"portworld-{version}-windows-x64.zip"
+    out = OUT / f"mkwmp-{version}-windows-x64.zip"
     files = [dist / "mkw.exe", *(dist / d for d in WIN_DLLS), *sorted((dist / "setup").rglob("*"))]
     check_no_game(dist / "setup")
-    top = Path("portworld")
+    top = Path("mkwmp")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in files:
             if p.is_file():
                 z.write(p, top / p.relative_to(dist))
-        z.write(ROOT / "LICENSE", top / "licenses/portworld-LICENSE")
+        z.write(ROOT / "LICENSE", top / "licenses/mkwmp-LICENSE")
         # the libraries in mkw.exe and beside it (tools/build/windeps.py keeps each package's licence files)
         for p in sorted((ROOT / "build/win/deps/share/licenses").rglob("*")):
             if p.is_file():

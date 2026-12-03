@@ -16,7 +16,7 @@
 #include "ps5_int.h"
 
 // ---- time
-// (Port World) P3: PW_PS5_TSC (default 0 while A/B testing; 1: anchored TSC; "ab": TSC in B blocks).
+// (MKWMP) P3: MKWMP_PS5_TSC (default 0 while A/B testing; 1: anchored TSC; "ab": TSC in B blocks).
 // On the PS5 console, clock_gettime(CLOCK_MONOTONIC) costs ~20.3 us per call while sceKernelReadTsc() costs ~11.8 ns
 // (PS5_Vulkan/docs/HARDWARE_FINDINGS.md:3262). Anchored to CLOCK_MONOTONIC at boot so plat_sleep_ns's
 // clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, ...) stays in the exact same epoch.
@@ -41,12 +41,12 @@ static PlatScale g_tsc_scale;
 void ps5_tsc_configure(void) {
     int mode = rt_knob("PS5_TSC", "0");
     if (!mode) {
-        rt_logf("ps5: clock clock_gettime (PW_PS5_TSC=0)\n");
+        rt_logf("ps5: clock clock_gettime (MKWMP_PS5_TSC=0)\n");
         return;
     }
     uint64_t hz = sceKernelGetTscFrequency();
     if (!hz) {
-        rt_logf("ps5: PW_PS5_TSC requested but sceKernelGetTscFrequency returned 0; keeping clock_gettime\n");
+        rt_logf("ps5: MKWMP_PS5_TSC requested but sceKernelGetTscFrequency returned 0; keeping clock_gettime\n");
         return;
     }
     uint64_t best_span = UINT64_MAX, bt0 = 0, bns = 0;
@@ -69,7 +69,7 @@ void ps5_tsc_configure(void) {
     uint64_t dt = tc1 > bt0 ? plat_scaled(sc, tc1 - bt0) : 0;
     uint64_t diff = dm > dt ? dm - dt : dt - dm;
     if (!dm || diff * 10 > dm) {
-        rt_logf("ps5: PW_PS5_TSC sanity check failed (mono %.3f ms vs tsc %.3f ms at %.3f MHz); keeping clock_gettime\n",
+        rt_logf("ps5: MKWMP_PS5_TSC sanity check failed (mono %.3f ms vs tsc %.3f ms at %.3f MHz); keeping clock_gettime\n",
                 dm / 1e6, dt / 1e6, hz / 1e6);
         return;
     }
@@ -77,7 +77,7 @@ void ps5_tsc_configure(void) {
     g_ns_base = bns;
     g_tsc_scale = sc;
     __atomic_store_n(&g_tsc_mode, mode, __ATOMIC_RELEASE);
-    rt_logf("ps5: clock %s (PW_PS5_TSC, TSC %.3f MHz, sanity mono %.3f ms vs tsc %.3f ms)\n",
+    rt_logf("ps5: clock %s (MKWMP_PS5_TSC, TSC %.3f MHz, sanity mono %.3f ms vs tsc %.3f ms)\n",
             mode == 2 ? "A/B (B=TSC)" : "TSC", hz / 1e6, dm / 1e6, dt / 1e6);
 }
 #endif
@@ -187,7 +187,7 @@ int plat_mutex_trylock(PlatMutex *m) {
     return 0;
 }
 
-// PW_LOCK_PROF=1: time from finding a lock taken to getting it, per lock, for plat_lock_report (which locks the
+// MKWMP_LOCK_PROF=1: time from finding a lock taken to getting it, per lock, for plat_lock_report (which locks the
 // replay waits on: its recording spent 25-30 % of its wall time off the CPU, rt-k0/rt-k1). Off: one load per contention.
 // Also how long a holder kept a lock that some thread slept waiting for, per the holder's caller: the waits name who
 // waited, not which section to shorten (shadow_lock's ~1 ms waits at the fence, aq-on2, 06/11/2026).
@@ -196,14 +196,14 @@ typedef struct { volatile uintptr_t a, ra, lk; volatile int64_t ns, n; } LpEnt; 
 static LpEnt lp[LP_N], lp_hold[LP_N];
 static int lp_on = -1;
 
-// The locks this thread holds exclusively since PW_LOCK_PROF found its first contention, with when and by whom.
+// The locks this thread holds exclusively since MKWMP_LOCK_PROF found its first contention, with when and by whom.
 #define LH_DEPTH 16
 static __thread struct { const void *m; uintptr_t ra; uint64_t t; } lh[LH_DEPTH];
 static __thread int nlh;
 
 static uint64_t lp_begin(void) {
     if (lp_on < 0) {
-        const char *e = getenv("PW_LOCK_PROF");
+        const char *e = getenv("MKWMP_LOCK_PROF");
         lp_on = e && *e && *e != '0';
     }
     return lp_on ? plat_now_ns() : 0;

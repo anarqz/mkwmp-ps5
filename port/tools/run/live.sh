@@ -2,7 +2,7 @@
 # A game run that stays up for inspection through its control FIFO (runtime/core/base/ctl.c): screenshots, frame dumps,
 # flight dumps and presses go to it with tools/run/ctl.sh, each in seconds, instead of a new run replaying the boot
 # and the menus to reach the screen (60-90 s per look).
-# Usage: tools/run/live.sh NAME [SECONDS]   (default 900; then the run is killed). Extra env (PW_*) passes
+# Usage: tools/run/live.sh NAME [SECONDS]   (default 900; then the run is killed). Extra env (MKWMP_*) passes
 # through; the defaults are those of the race runs (720p romfs overlay, 768 MiB of sparse tiles, BC1 off).
 # Stop: tools/run/ctl.sh NAME stop. Log: build/run/NAME.log, FIFO: build/run/NAME.ctl.
 # LIVE_WRAP: a command build/mkw runs under, e.g. an HDR display for a machine without one:
@@ -27,30 +27,30 @@ if pgrep -x mkw >/dev/null; then echo "live: a build/mkw is already running (one
 # 07/11/2026: four runs launched at 8000 to get past it).
 [ "${MIN_AVAIL:-8500}" -ge 8500 ] || { echo "MIN_AVAIL=${MIN_AVAIL} refused: the floor is 8500 MB; wait for memory instead"; exit 1; }
 tools/run/gpu_ok.sh || exit 1   # no run on a GPU left where the next fault can freeze the desktop
-# The pre-submit checks stop the run before a fault reaches the GPU (vk_guard.c); PW_GPU_GUARD=0 to measure without.
-export PW_GPU_GUARD=${PW_GPU_GUARD:-1}
+# The pre-submit checks stop the run before a fault reaches the GPU (vk_guard.c); MKWMP_GPU_GUARD=0 to measure without.
+export MKWMP_GPU_GUARD=${MKWMP_GPU_GUARD:-1}
 avail=$(tools/run/avail.sh --wait "${MIN_AVAIL:-8500}")   # WAIT_MEM=<min>: wait for it instead of refusing
 [ "$avail" -ge "${MIN_AVAIL:-8500}" ] || { echo "live: only $avail MB available (with the GPU page pool): not starting"; exit 1; }
 mkdir -p build/run
 rm -f "build/run/$n.ctl"
 mkfifo "build/run/$n.ctl"
-export PW_CTL=$PWD/build/run/$n.ctl PW_ROMFS_PATCHES=${PW_ROMFS_PATCHES-build/romfs-res}
-export PW_RESOLUTION=${PW_RESOLUTION:-720}   # the overlay's lines for the game output too (patches.c)
+export MKWMP_CTL=$PWD/build/run/$n.ctl MKWMP_ROMFS_PATCHES=${MKWMP_ROMFS_PATCHES-build/romfs-res}
+export MKWMP_RESOLUTION=${MKWMP_RESOLUTION:-720}   # the overlay's lines for the game output too (patches.c)
 # A run is never the start screen: a prepared player runtime (LIVE_BIN) opens it unless told otherwise (main.c
 # want_launcher; 14/11/2026: seq180d sat on the start screen).
-export PW_NO_LAUNCHER=1
-export PW_SPARSE_MIB=${PW_SPARSE_MIB:-768} PW_GPU_MEM_LIMIT=${PW_GPU_MEM_LIMIT:-4096}
-export PW_FLIGHT=${PW_FLIGHT:-1} PW_FLIGHT_SPIKE_MS=${PW_FLIGHT_SPIKE_MS:-0} PW_FLIGHT_DIR=${PW_FLIGHT_DIR:-$PWD/scratchpad/flight-$n}
-export PW_TRACE=${PW_TRACE:-gfx,present}
-# With PW_SEQ_UNTIL the way to that scene goes at turbo speed and the turbo goes off there (core/hacks/turbo.c).
-[ -z "${PW_SEQ_UNTIL:-}" ] || export PW_TURBO=${PW_TURBO:-until}
+export MKWMP_NO_LAUNCHER=1
+export MKWMP_SPARSE_MIB=${MKWMP_SPARSE_MIB:-768} MKWMP_GPU_MEM_LIMIT=${MKWMP_GPU_MEM_LIMIT:-4096}
+export MKWMP_FLIGHT=${MKWMP_FLIGHT:-1} MKWMP_FLIGHT_SPIKE_MS=${MKWMP_FLIGHT_SPIKE_MS:-0} MKWMP_FLIGHT_DIR=${MKWMP_FLIGHT_DIR:-$PWD/scratchpad/flight-$n}
+export MKWMP_TRACE=${MKWMP_TRACE:-gfx,present}
+# With MKWMP_SEQ_UNTIL the way to that scene goes at turbo speed and the turbo goes off there (core/hacks/turbo.c).
+[ -z "${MKWMP_SEQ_UNTIL:-}" ] || export MKWMP_TURBO=${MKWMP_TURBO:-until}
 # Our runs open their window behind whatever is in use, without the focus; the game is told it has it (it pauses
-# otherwise). PW_BACKGROUND_WINDOW=0 brings the window to the front.
-export PW_BACKGROUND_WINDOW=${PW_BACKGROUND_WINDOW:-1} PW_ASSUME_FOCUS=${PW_ASSUME_FOCUS:-1}
+# otherwise). MKWMP_BACKGROUND_WINDOW=0 brings the window to the front.
+export MKWMP_BACKGROUND_WINDOW=${MKWMP_BACKGROUND_WINDOW:-1} MKWMP_ASSUME_FOCUS=${MKWMP_ASSUME_FOCUS:-1}
 tools/run/kwin-rule.sh --ensure >/dev/null   # the rule that keeps that window minimized and without focus
-# job start runs a systemd service, which does not inherit this shell's environment: the PW_* go by env, and the
+# job start runs a systemd service, which does not inherit this shell's environment: the MKWMP_* go by env, and the
 # SDL_* hints too (SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1: tools/run/vpad.py's pad reaches the unfocused window).
-mapfile -t vars < <(env | grep -E '^(PW_|SDL_|ENABLE_GAMESCOPE_WSI=)')
+mapfile -t vars < <(env | grep -E '^(MKWMP_|SDL_|ENABLE_GAMESCOPE_WSI=)')
 [ -n "${LIVE_LIB:-}" ] && vars+=("LD_LIBRARY_PATH=$(realpath "$LIVE_LIB")")
 JOB_MEM=${JOB_MEM:-7G} tools/run/job.sh start "$n" env "${vars[@]}" bash -c "timeout -s KILL $secs ${LIVE_WRAP:-} $bin > build/run/$n.log 2>&1"
 echo "live: $n up; commands: tools/run/ctl.sh $n frame|shot PATH|dump DIR [ubo]|flight|press <ticks> <button> [hold]|stop"

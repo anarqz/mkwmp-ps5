@@ -15,7 +15,7 @@ any = [
     "\\b(skip|bypass|without|straight|direct|auto.?(boot|start))\\w*\\b.*\\b(laun?ch?er|start ?screen)",
     "\\bdirect(ly)?\\b.*\\bcommand line|--play",
 ]
-reply = "The start screen can be skipped: start the game with `--play` (the same as `PW_NO_LAUNCHER=1`), as the program's argument in a shortcut, Steam, Playnite or LaunchBox. After an update, open it once without `--play`: the start screen is what sets the game up again for the new version."
+reply = "The start screen can be skipped: start the game with `--play` (the same as `MKWMP_NO_LAUNCHER=1`), as the program's argument in a shortcut, Steam, Playnite or LaunchBox. After an update, open it once without `--play`: the start screen is what sets the game up again for the new version."
 
 [[topic]]
 id = "versions"

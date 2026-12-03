@@ -3,14 +3,14 @@
 # rule (2026-11-18) and CLAUDE.md. ShadowMountPlus scans /mnt/ext1/homebrew/<TITLEID>/ and registers the title from there.
 #
 #   ps5/toolchain/ftp_install.sh [ps5_ip[:port]]           (default 192.168.1.100:2121)
-#   PW_FTP_ONLY=title ps5/toolchain/ftp_install.sh         (only eboot.bin/sce_sys/sce_module: what changes with each build)
+#   MKWMP_FTP_ONLY=title ps5/toolchain/ftp_install.sh         (only eboot.bin/sce_sys/sce_module: what changes with each build)
 #
 # Leaves on the console:
 #   /mnt/ext1/homebrew/PPSA99180/{eboot.bin,sce_sys/,sce_module/}
-#   /mnt/ext1/homebrew/PPSA99180/mkwps5/{exefs/,spirv/,profile/,logs/,portworld.ini,<.nup>}
+#   /mnt/ext1/homebrew/PPSA99180/mkwmp/{exefs/,spirv/,profile/,logs/,mkwmp.ini,<.nup>}
 # ShadowMountPlus turns eboot.bin (SELF) into an ELF when installing it: its size changes on the console and mirror uploads it again.
 # The data goes inside the title's folder because a title launched by ShadowMountPlus sees it as /app0 even when it cannot see
-# /mnt (RetroArch, on that console: "root=/app0"); ps5_boot looks in /mnt/usb*/mkwps5, /mnt/ext*/mkwps5 and /app0/mkwps5.
+# /mnt (RetroArch, on that console: "root=/app0"); ps5_boot looks in /mnt/usb*/mkwmp, /mnt/ext*/mkwmp and /app0/mkwmp.
 # Uploads only what is missing or changed size (the .nup is 22 GB), with lftp. Run it only with the maintainer's explicit permission.
 set -euo pipefail
 host=${1:-192.168.1.100:2121}
@@ -40,7 +40,7 @@ put() { echo "uploading $2"; lf "put '$1' -o '$2'"; }
 # the .nup, with curl: lftp "put -c" fails with this server ("file size increased during transfer", 2026-11-18). -C - resumes
 put_resume() { echo "uploading $2 (resumable)"; curl -sS -C - -T "$1" "$ftp$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$2")"; }
 mirror "$title" "$dest"
-# sce_sys always: mirror compares by size, and a new param.json can be the same size (MKW Recomp -> Port World, 909 bytes)
+# sce_sys always: mirror compares by size, and a new param.json can be the same size (MKW Recomp -> MKWMP, 909 bytes)
 for f in param.json icon0.png; do put "$title/sce_sys/$f" "$dest/sce_sys/$f"; done
 # eboot.bin always too: mirror compares only the size (--ignore-time), and two builds can be the same size
 # (title rename, 10 letters both: 2026-11-19, the console kept the old executable)
@@ -49,15 +49,15 @@ put "$title/eboot.bin" "$dest/eboot.bin"
 # from work/refs/ps5-mihawkgen (GPL-3, c57232a), 1.7 MB; uploaded if their size changes
 net="$here/work/refs/ps5-mihawkgen/framegen/models/network.fgw"
 if [[ -f $net ]]; then
-    lf "mkdir -p '$dest/mkwps5/framegen'" 2>/dev/null || true
-    put "$net" "$dest/mkwps5/framegen/network.fgw"
+    lf "mkdir -p '$dest/mkwmp/framegen'" 2>/dev/null || true
+    put "$net" "$dest/mkwmp/framegen/network.fgw"
 fi
-[[ ${PW_FTP_ONLY:-} == title ]] && { echo "title installed in $dest"; exit 0; }
-data=$dest/mkwps5
+[[ ${MKWMP_FTP_ONLY:-} == title ]] && { echo "title installed in $dest"; exit 0; }
+data=$dest/mkwmp
 mirror "$exefs" "$data/exefs"
 mirror "$spirv" "$data/spirv" --exclude-glob '*.glsl'   # the GLSL is for reference, the game does not read it
-ini="$here/ps5/portworld.ini.ps5"   # the tested configuration (run 39); an existing portworld.ini is not overwritten
-lf "cls '$data/portworld.ini'" >/dev/null 2>&1 || put "$ini" "$data/portworld.ini"
+ini="$here/ps5/mkwmp.ini.ps5"   # the tested configuration (run 39); an existing mkwmp.ini is not overwritten
+lf "cls '$data/mkwmp.ini'" >/dev/null 2>&1 || put "$ini" "$data/mkwmp.ini"
 # log_udp: which Mac the title sends a copy of each log line to (ps5_log.c; received by ps5/toolchain/udp_log.py)
 mac=$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || true)
 if [[ -n $mac ]]; then

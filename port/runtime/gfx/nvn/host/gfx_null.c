@@ -25,7 +25,7 @@ GfxStats gfx_stats(void) {
     return s;
 }
 
-// PW_GPU=null|vulkan, default vulkan (rt_config); chosen once.
+// MKWMP_GPU=null|vulkan, default vulkan (rt_config); chosen once.
 const GfxBackend *gfx_backend(void) {
     static const GfxBackend *chosen;
     const GfxBackend *b = __atomic_load_n(&chosen, __ATOMIC_ACQUIRE);
