@@ -195,6 +195,13 @@ static void vk_down(void) {
     g_font_scale = 0;
 }
 
+// ImGui's Vulkan back end ignores a failed call unless it is told: logged (the first 20), so a menu or overlay that
+// stops drawing says why (mkw-recomp 23ec0a90, #950 #1103: a failed buffer allocation used to crash in vkMapMemory).
+static void vk_check(VkResult err) {
+    static int logged;
+    if (err != VK_SUCCESS && logged < 20) rt_log("menu: Vulkan call of the overlay failed: %d (%d logged)", err, ++logged);
+}
+
 static int vk_up(const MenuTarget *t) {
     if (g_vk_ok && g_vk_fmt == t->format) return 1;
     if (g_vk_ok) {   // the swapchain changed format: pipelines for the new one
@@ -213,6 +220,10 @@ static int vk_up(const MenuTarget *t) {
     ii.DescriptorPoolSize = 16;
     ii.MinImageCount = 2;
     ii.ImageCount = 4;   // vertex buffers rotate per recorded frame: more than gfx_present.c's 2 frames in flight
+    // each vertex and index buffer starts at 1 MiB (8 MiB over the 4): opening the menu then does not reallocate
+    // them, the path that crashed in the driver at the menu's first open (mkw-recomp 23ec0a90, #950 #1103)
+    ii.MinAllocationSize = 1 << 20;
+    ii.CheckVkResultFn = vk_check;
     ii.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
     ii.UseDynamicRendering = true;
     g_vk_fmt = t->format;

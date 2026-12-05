@@ -154,3 +154,44 @@ differs; `GEN=$(uv run recomp/versions.py --gen-dir game/exefs)`, the `gen` step
 missing (`gen.py` picks `patches-mkw-190.txt` by itself) and `build.py --gen "$GEN"`; and `extract`, `pairs`,
 `translate` and `pack` run again for the new RomFS (a version stamp in `build/` that clears `build/shaders/index.csv`
 and `build/pipeline-pairs.bin` when it changes).
+
+## 0.1.22 → 0.1.23
+
+Written 2026-12-04 from a read of all 38 commits of `v0.1.22..v0.1.23`. Built for the PS5 from the 1.9.0 dump; not
+run on the console yet.
+
+**The release's performance headline does not reach the PS5.** #1091 (memory priorities and a render-target reserve)
+and #1092 (`MKW_MIRROR_FREE`) keep a small *discrete* card's render targets and buffers out of system memory over PCIe
+(a 3.5 GB card at 1080p: 50 → 33 ms a frame). The PS5 has one pool of GDDR6 and nothing to spill to: it runs
+`memory = import` (no mirrors at all), its texture pool is discrete-only (`vk_default_tex_pool_blocks`), and
+`VK_EXT_pageable_device_local_memory` is a Windows/NVIDIA paging hint. The hybrid-CPU frame chain (#1081) is off by
+default upstream and the PS5's Zen 2 has no slow cores. What does reach the PS5 is a pipeline-cache change from
+0.1.19 this tree had missed, found while taking #1071.
+
+### Taken
+
+| Commits | What | Files here (`port/`) | Notes |
+|---|---|---|---|
+| 122068a3 (pipeline cache part, from 0.1.19) | The pipeline cache is written only when its size changed | `runtime/gfx/vk/pipe/vk_pipeline.c` (`cache_written`) | Every boot rewrote the 75 MB cache its prewarm had only read, and every exit again: 3.4-42 s of fsynced writes on the PS5's drive (2026-12-02), with gfx_shader's read-backs waiting behind them. Needed before 0d1482ed, which moves the first save into the game's load |
+| 0d1482ed (#1071) | The autosave thread starts when the guest does, not at the first present | `runtime/core/boot/boot.c` | What the prewarm compiled is kept even when the start ends before its first frame. This tree's slow-save backoff (a3c1df3) still applies |
+| 37a62f5d (#1090) | The zero stand-ins made once, under a lock | `runtime/gfx/vk/exec/vk_exec_view.c` | RADV faulted when two recording threads made them at once |
+| 23ec0a90 (#950, #1103) | A failed overlay buffer allocation skips a frame instead of mapping freed memory | `runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp`, `runtime/ui/menu/menu.cpp`, `runtime/third_party/README.md` | Buffers start at 1 MiB (4 of them here, not 9: no frame generation), failed calls logged. The PS5 runs under `gpu_mem_limit`, where such an allocation can fail |
+| c275521d (#1068) | An untrapped fault names the access, the faulting code and the stack top | `runtime/core/memory/memory.c` | `ps5_mem.c` already sets `plat_fault_pc` / `plat_fault_ret`; `ps5_sys.c` has `plat_module_of` |
+| 7612881f | `MKWMP_ROMFS_PATCHES=0` no longer skips the resolution overlay | `runtime/sdk/fs/romfs.c` | |
+
+### Left out
+
+| Commits | Why |
+|---|---|
+| d48f47b3 (#1091), 7f826d2c (#1092), 79c6f0c2 | Discrete-GPU VRAM pressure; see above. No mirrors under `memory = import`, no texture pool on the PS5 |
+| 78e67368, e955dc55, eb283e8a (#1081) | Hybrid CPUs (P/E cores); off by default upstream |
+| 4d1bc2d2 (#1081) | Linux power-profiles-daemon |
+| 923b5464 (#1084, #1067) | AMD's Windows driver never finishing compute programs; left out with #1031 in 0.1.22 |
+| 596e5bbb, a1e946d4 | The split-screen line reads a shadow-map census (`MKW_SHADOW_DRAWS`) this tree does not have; issue bot |
+| 1a28605b, fd7ae064 (#1077) | The setup's extracted game folder kept 1.8.0 files of the same size; the PS5 reads the RomFS from the `.nup` itself, and `build.sh` re-extracts `exefs` when the `.nup` changes |
+| 32b461b5 | nvdisasm's stray byte on Windows; the PS5 build runs `spec.py` on Linux |
+| fde0a09e, 4d8d907e | 2880p: the PS5 renders 1080 |
+| f6f7cc21, 5f7c6118, f415ecf7, 21db6a22, c8f12eb2 | Start screen, launcher, RecompLauncher saves: no launcher on the PS5 |
+| 10cb8b17, 104a226d | Screen-edge HUD, not in this tree |
+| 0b3f7404, 5880b449 | Windows compiler warnings, CI |
+| e762c9bc, d9ced41f, b9642c0a, ab451c6c, 9a559dab, cdc36bd9, 07d4e285, a5ecd773, 09849d0c | Changelog, GitHub signatures, docs |

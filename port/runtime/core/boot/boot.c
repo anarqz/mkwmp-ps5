@@ -430,6 +430,10 @@ void rt_boot(void) {
     held = plat_now_ms() - held;
     rt_log("boot: guest starts %llu ms after process start (%llu ms of it waiting for the prewarm)",
            (unsigned long long)(plat_process_uptime_ns() / 1000000), (unsigned long long)held);
+    // The autosave from here, not from the first present (vk_backend.c): what the prewarm built is saved while the game
+    // loads. A start that ended before its first frame compiled it all again at the next (mkw-recomp 0d1482ed, #1071).
+    // An unchanged cache only costs the size query (vk_pipeline_save).
+    vk_pipeline_autosave();
     gfx_window_early();
     rt_guest_start_ns = kern_now_ns();
     kern_run_on_guest_main(guest_main);

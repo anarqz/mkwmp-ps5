@@ -409,7 +409,9 @@ static void overlay_init(void) {
         load_seq++;
         overlay_load(lang);
     }
-    const char *res = patches && *patches ? NULL : romfs_resolution_overlay();
+    // "0" is no patches directory, as overlay_init's first branch reads it: the setting writes its own overlay
+    // (mkw-recomp 7612881f: a run with MKWMP_ROMFS_PATCHES=0 had no resolution overlay)
+    const char *res = patches && *patches && strcmp(patches, "0") ? NULL : romfs_resolution_overlay();
     if (res) {
         load_seq++;
         overlay_load(res);
